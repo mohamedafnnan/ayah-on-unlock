@@ -12,6 +12,7 @@ import android.text.TextDirectionHeuristics
 import android.text.TextPaint
 import android.view.SurfaceHolder
 import org.json.JSONArray
+import org.json.JSONObject
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.random.Random
@@ -53,6 +54,9 @@ class VerseWallpaperService : WallpaperService() {
         private fun loadVerses() {
             if (verses.isNotEmpty()) return
             val text = assets.open("verses.json").bufferedReader().use { it.readText() }
+            val explanations = runCatching {
+                assets.open("ayah_explanations.json").bufferedReader().use { JSONObject(it.readText()) }
+            }.getOrElse { JSONObject() }
             val array = JSONArray(text)
             verses = (0 until array.length()).map { index ->
                 val item = array.getJSONObject(index)
@@ -68,6 +72,7 @@ class VerseWallpaperService : WallpaperService() {
                     surahMeaning = item.optString("surahMeaning"),
                     ayah = item.optInt("ayah"),
                     context = item.optString("context"),
+                    explanation = explanations.optString("${item.optString("surah")}|${item.optInt("ayah")}", ""),
                     words = words
                 )
             }
@@ -117,25 +122,40 @@ class VerseWallpaperService : WallpaperService() {
                     color = primaryText
                     textSize = min(68f * scale, safeWidth / 8.8f)
                     typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
-                    textAlign = Paint.Align.CENTER
+                    // StaticLayout applies its own alignment; CENTER here offsets every line a second time.
+                    textAlign = Paint.Align.LEFT
                 }
                 val englishPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = secondaryText
                     textSize = min(29f * scale, safeWidth / 19f)
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
-                    textAlign = Paint.Align.CENTER
+                    textAlign = Paint.Align.LEFT
                 }
                 val referencePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = secondaryText
                     textSize = max(15f * scale, 21f * scale)
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-                    textAlign = Paint.Align.CENTER
+                    textAlign = Paint.Align.LEFT
                 }
-                val contextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                val explanationPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = secondaryText
-                    textSize = max(14f * scale, 18f * scale)
+                    textSize = min(22f * scale, safeWidth / 28f)
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                    textAlign = Paint.Align.LEFT
                     isSubpixelText = true
+                }
+                val themePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = secondaryText
+                    textSize = 16f * scale
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                    textAlign = Paint.Align.LEFT
+                    isSubpixelText = true
+                }
+                val themeLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = guideText
+                    textSize = 13f * scale
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                    textAlign = Paint.Align.LEFT
                 }
                 val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = guideText
@@ -155,9 +175,17 @@ class VerseWallpaperService : WallpaperService() {
                         english, safeWidth, englishPaint, 5, 15f * scale, TextDirectionHeuristics.LTR
                     )
                 } else null
-                val contextText = historicalContext(verse)
-                val contextLayout = if (showContext) {
-                    buildCenteredLayout(contextText, safeWidth, contextPaint, TextDirectionHeuristics.LTR)
+                val explanation = verse.explanation.trim()
+                val contextPadding = 14f * scale
+                val explanationWidth = max(1f, safeWidth - contextPadding * 2f)
+                val explanationLayout = if (showContext && explanation.isNotBlank()) {
+                    buildCenteredLayout(explanation, explanationWidth, explanationPaint, TextDirectionHeuristics.LTR)
+                } else null
+                val themeText = verse.context.trim()
+                    .replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+                    .let { if (it.endsWith(".")) it else "$it." }
+                val themeLayout = if (showContext) {
+                    buildCenteredLayout(themeText, explanationWidth, themePaint, TextDirectionHeuristics.LTR)
                 } else null
                 val wordLayout = if (showWords) fitWordCards(verse.words, safeWidth, safeHeight, scale) else null
                 val referenceText = "Surah ${verse.surah} · Ayah ${verse.ayah} · ${verse.surahMeaning}"
@@ -165,10 +193,17 @@ class VerseWallpaperService : WallpaperService() {
                     buildCenteredLayout(referenceText, safeWidth, referencePaint, TextDirectionHeuristics.LTR)
                 } else null
                 val guideHeight = guidePaint.fontMetrics.bottom - guidePaint.fontMetrics.top
+                val themeLabelHeight = themeLabelPaint.fontMetrics.bottom - themeLabelPaint.fontMetrics.top
+                val contextPanelGap = 10f * scale
+                val themeTextGap = 5f * scale
+                val contextPanelHeight = if (showContext) {
+                    contextPadding * 2f + (explanationLayout?.let { themeLabelHeight + themeTextGap + it.height + contextPanelGap } ?: 0f) +
+                        themeLabelHeight + themeTextGap + themeLayout!!.height
+                } else 0f
                 val gap = 18f * scale
                 val titleGap = 8f * scale
+                val contextHeadingGap = 8f * scale
                 val cardGap = 12f * scale
-                val contextGap = 10f * scale
 
                 fun coreHeight(): Float = (arabicLayout?.height ?: 0).toFloat() +
                     (if (showArabic && showTranslation) gap else 0f) + (englishLayout?.height ?: 0).toFloat()
@@ -221,7 +256,7 @@ class VerseWallpaperService : WallpaperService() {
                     englishLayout?.let { addSection(it.height.toFloat()) }
                     if (includeReference) addSection(referenceLayout!!.height.toFloat())
                     if (includeWords) addSection(titleGap + guideHeight + cardGap + wordLayout!!.height)
-                    if (includeContext) addSection(titleGap + guideHeight + contextGap + contextLayout!!.height)
+                    if (includeContext) addSection(titleGap + guideHeight + contextHeadingGap + contextPanelHeight)
                     return total
                 }
 
@@ -236,10 +271,10 @@ class VerseWallpaperService : WallpaperService() {
                     if (hasSection) y += gap
                     hasSection = true
                 }
-                fun drawLayoutAtSafeLeft(layout: StaticLayout) {
+                fun drawLayoutAt(layout: StaticLayout, left: Float) {
                     val layoutSave = canvas.save()
                     try {
-                        canvas.translate(safeLeft, y)
+                        canvas.translate(left, y)
                         layout.draw(canvas)
                     } finally {
                         canvas.restoreToCount(layoutSave)
@@ -248,17 +283,17 @@ class VerseWallpaperService : WallpaperService() {
 
                 arabicLayout?.let {
                     beginSection()
-                    drawLayoutAtSafeLeft(it)
+                    drawLayoutAt(it, safeLeft)
                     y += it.height
                 }
                 englishLayout?.let {
                     beginSection()
-                    drawLayoutAtSafeLeft(it)
+                    drawLayoutAt(it, safeLeft)
                     y += it.height
                 }
                 if (includeReference) {
                     beginSection()
-                    drawLayoutAtSafeLeft(referenceLayout!!)
+                    drawLayoutAt(referenceLayout!!, safeLeft)
                     y += referenceLayout.height
                 }
                 if (includeWords) {
@@ -279,9 +314,30 @@ class VerseWallpaperService : WallpaperService() {
                     beginSection()
                     y += titleGap
                     canvas.drawText("CONTEXT", center, y - guidePaint.fontMetrics.top, guidePaint)
-                    y += guideHeight + contextGap
-                    drawLayoutAtSafeLeft(contextLayout!!)
-                    y += contextLayout.height
+                    y += guideHeight + contextHeadingGap
+                    val panelTop = y
+                    val panelRect = android.graphics.RectF(safeLeft, panelTop, safeRight, panelTop + contextPanelHeight)
+                    val panelFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = if (lightBackground) Color.rgb(244, 247, 245) else Color.rgb(31, 36, 33)
+                    }
+                    val panelOutline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = guideText
+                        style = Paint.Style.STROKE
+                        strokeWidth = max(1f, scale)
+                    }
+                    canvas.drawRoundRect(panelRect, 14f * scale, 14f * scale, panelFill)
+                    canvas.drawRoundRect(panelRect, 14f * scale, 14f * scale, panelOutline)
+                    y += contextPadding
+                    explanationLayout?.let {
+                        canvas.drawText("AYAH EXPLANATION", safeLeft + contextPadding, y - themeLabelPaint.fontMetrics.top, themeLabelPaint)
+                        y += themeLabelHeight + themeTextGap
+                        drawLayoutAt(it, safeLeft + contextPadding)
+                        y += it.height + contextPanelGap
+                    }
+                    canvas.drawText("SURAH-WIDE THEME", safeLeft + contextPadding, y - themeLabelPaint.fontMetrics.top, themeLabelPaint)
+                    y += themeLabelHeight + themeTextGap
+                    drawLayoutAt(themeLayout!!, safeLeft + contextPadding)
+                    y = panelTop + contextPanelHeight
                 }
             } finally {
                 canvas.restoreToCount(canvasSave)
@@ -370,26 +426,6 @@ class VerseWallpaperService : WallpaperService() {
                 .build()
         }
 
-        private fun historicalContext(verse: Verse): String {
-            val medinan = setOf(
-                "Al-Baqarah", "Ali 'Imran", "An-Nisa", "Al-Ma'idah", "Al-Anfal", "At-Tawbah",
-                "An-Nur", "Al-Ahzab", "Muhammad", "Al-Fath", "Al-Hujurat", "Al-Hadid",
-                "Al-Mujadila", "Al-Hashr", "Al-Mumtahanah", "As-Saf", "Al-Jumu'ah",
-                "Al-Munafiqun", "At-Taghabun", "At-Talaq", "At-Tahrim", "An-Nasr"
-            ).contains(verse.surah)
-            val period = if (medinan) {
-                "the Madinan period after the Hijrah, when the Muslim community was becoming an organised society"
-            } else {
-                "the Makkan period before the Hijrah, when the first believers faced pressure and opposition"
-            }
-            val purpose = if (medinan) {
-                "It helped shape communal worship, justice, family life, ethics, and responsibility"
-            } else {
-                "It strengthened belief in one God, accountability, patience, and moral courage"
-            }
-            return "Historical setting: ${verse.surah} (\"${verse.surahMeaning}\") is traditionally classified as ${if (medinan) "Madinan" else "Makkan"}, from $period. Theme: ${verse.context}. Its broader purpose was to guide people through that setting—$purpose—while this ayah invites reflection on why this guidance still matters today."
-        }
-
         private fun themeColors(): Pair<Int, Int> {
             return if (getSharedPreferences("wallpaper_settings", MODE_PRIVATE).getString("theme", "black") == "white") {
                 Color.WHITE to Color.WHITE
@@ -436,6 +472,7 @@ class VerseWallpaperService : WallpaperService() {
         val surahMeaning: String,
         val ayah: Int,
         val context: String,
+        val explanation: String,
         val words: List<Word>
     )
 
