@@ -33,7 +33,8 @@ That is all. Once it is selected as your wallpaper, Android starts it automatica
 - All 6,236 Quran ayahs bundled offline.
 - Arabic verse text.
 - Saheeh International English translation.
-- Clearly labeled Surah, ayah number, verse translation, and an expanded context summary.
+- Clearly labeled Surah and ayah reference and full verse translation, with a separate Surah-wide theme in the context card.
+- Ayah-specific plain-language explanations are not bundled in this build.
 - Word-by-word Arabic and English glosses for learning.
 - Transliteration data bundled for future learning features.
 - A responsive shared safe area that centers and scales Arabic and English verse text across phone sizes and orientations.
@@ -44,11 +45,11 @@ That is all. Once it is selected as your wallpaper, Android starts it automatica
 
 Open the app before setting the wallpaper to customize it. You can:
 
-- Choose which sections appear: Arabic verse, English translation, Surah and ayah reference, word-by-word cards, and descriptive context.
+- Choose which sections appear: Arabic verse, English translation, Surah and ayah reference, word-by-word cards, and the Surah-wide theme.
 - Choose a solid black or white background; the text automatically switches to a readable contrasting color.
 - Keep the composition centered inside a shared safe area with clear side margins. Arabic uses right-to-left shaping; long Arabic and English text is reduced or wrapped rather than truncated. On compact screens, lower-priority optional sections yield before the verse and translation.
 
-The wallpaper itself does **not** display the app title. Visible sections are centered within the same safe area. When space is tight, the complete Arabic verse and translation take priority over the reference, word cards, and context. The word-by-word guide uses individual two-line cards, with the Arabic word above its English meaning. The longer context appears at the bottom and explains the passage’s theme, the traditional Makkan or Madinan setting, the broad period of revelation, and why that guidance mattered to the community.
+The wallpaper itself does **not** display the app title. Visible sections are centered within the same safe area. When space is tight, the complete Arabic verse and translation take priority over the reference, word cards, and context card. The context card currently shows only a clearly labeled Surah-wide theme; it is broad chapter-level context, not an ayah-specific explanation or a claim about a specific ayah’s occasion of revelation. The word-by-word guide uses individual two-line cards, with the Arabic word above its English meaning.
 
 The visible Arabic word tokens come from the verified full ayah text rather than private-use font glyphs, so they render correctly without requiring a special Quran font. English word glosses remain attributed to the word-by-word source package documented below.
 

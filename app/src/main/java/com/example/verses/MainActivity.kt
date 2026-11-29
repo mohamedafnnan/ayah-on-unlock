@@ -96,7 +96,7 @@ class MainActivity : Activity() {
         addVisibilityToggle(root, "English translation", "show_translation", true)
         addVisibilityToggle(root, "Surah and ayah reference", "show_reference", true)
         addVisibilityToggle(root, "Word-by-word cards", "show_words", true)
-        addVisibilityToggle(root, "Descriptive context", "show_context", true)
+        addVisibilityToggle(root, "Surah-wide theme (context)", "show_context", true)
 
         root.addView(TextView(this).apply {
             text = "Choose where the wallpaper appears"
