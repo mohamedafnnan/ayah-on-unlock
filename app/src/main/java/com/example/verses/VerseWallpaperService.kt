@@ -4,6 +4,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.util.Log
 import android.service.wallpaper.WallpaperService
 import android.text.Layout
 import android.text.StaticLayout
@@ -17,6 +18,8 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.random.Random
 
+private const val TAG = "VerseWallpaperService"
+
 class VerseWallpaperService : WallpaperService() {
     override fun onCreateEngine(): Engine = VerseEngine()
 
@@ -24,6 +27,8 @@ class VerseWallpaperService : WallpaperService() {
         private var visible = false
         private var currentVerse: Verse? = null
         private var verses: List<Verse> = emptyList()
+        private var malayalamTranslations: Map<Pair<Int, Int>, String> = emptyMap()
+        private val malayalamTypeface by lazy { resources.getFont(R.font.noto_sans_malayalam) }
         private val random = Random(System.currentTimeMillis())
 
         override fun onVisibilityChanged(visible: Boolean) {
@@ -52,30 +57,71 @@ class VerseWallpaperService : WallpaperService() {
         }
 
         private fun loadVerses() {
-            if (verses.isNotEmpty()) return
-            val text = assets.open("verses.json").bufferedReader().use { it.readText() }
-            val explanations = runCatching {
-                assets.open("ayah_explanations.json").bufferedReader().use { JSONObject(it.readText()) }
-            }.getOrElse { JSONObject() }
-            val array = JSONArray(text)
-            verses = (0 until array.length()).map { index ->
-                val item = array.getJSONObject(index)
-                val wordsJson = item.optJSONArray("words") ?: JSONArray()
-                val words = (0 until wordsJson.length()).map { wordIndex ->
-                    val word = wordsJson.getJSONObject(wordIndex)
-                    Word(word.optString("ar"), word.optString("en"), word.optString("tr"))
+            if (verses.isEmpty()) {
+                val text = assets.open("verses.json").bufferedReader().use { it.readText() }
+                val explanations = runCatching {
+                    assets.open("ayah_explanations.json").bufferedReader().use { JSONObject(it.readText()) }
+                }.getOrElse { JSONObject() }
+                val array = JSONArray(text)
+                verses = (0 until array.length()).map { index ->
+                    val item = array.getJSONObject(index)
+                    val location = item.optString("ref").substringAfterLast(' ').split(':')
+                    val chapterNumber = location.getOrNull(0)?.toIntOrNull()
+                        ?: error("Invalid chapter coordinate in verse reference: ${item.optString("ref")}")
+                    val referenceAyah = location.getOrNull(1)?.toIntOrNull()
+                        ?: error("Invalid ayah coordinate in verse reference: ${item.optString("ref")}")
+                    val ayahNumber = item.optInt("ayah")
+                    check(referenceAyah == ayahNumber) { "Verse reference and ayah field disagree" }
+                    val wordsJson = item.optJSONArray("words") ?: JSONArray()
+                    val words = (0 until wordsJson.length()).map { wordIndex ->
+                        val word = wordsJson.getJSONObject(wordIndex)
+                        Word(word.optString("ar"), word.optString("en"), word.optString("tr"))
+                    }
+                    Verse(
+                        arabic = item.optString("ar"),
+                        english = item.optString("en"),
+                        surah = item.optString("surah"),
+                        chapterNumber = chapterNumber,
+                        surahMeaning = item.optString("surahMeaning"),
+                        ayah = ayahNumber,
+                        context = item.optString("context"),
+                        explanation = explanations.optString("${item.optString("surah")}|$ayahNumber", ""),
+                        words = words
+                    )
                 }
-                Verse(
-                    arabic = item.optString("ar"),
-                    english = item.optString("en"),
-                    surah = item.optString("surah"),
-                    surahMeaning = item.optString("surahMeaning"),
-                    ayah = item.optInt("ayah"),
-                    context = item.optString("context"),
-                    explanation = explanations.optString("${item.optString("surah")}|${item.optInt("ayah")}", ""),
-                    words = words
-                )
             }
+            if (malayalamTranslations.isEmpty()) {
+                malayalamTranslations = runCatching { loadMalayalamTranslations() }
+                    .onFailure { Log.w(TAG, "Malayalam translation data is unavailable or invalid; using English when Malayalam is selected", it) }
+                    .getOrDefault(emptyMap())
+            }
+        }
+
+        private fun loadMalayalamTranslations(): Map<Pair<Int, Int>, String> {
+            val array = JSONArray(assets.open("malayalam_translation.json").bufferedReader().use { it.readText() })
+            check(array.length() == 114) { "Expected 114 Malayalam translation chapters" }
+            val translations = HashMap<Pair<Int, Int>, String>(6236)
+            for (chapterIndex in 0 until array.length()) {
+                val chapterNumber = chapterIndex + 1
+                val chapter = array.getJSONObject(chapterIndex)
+                check(chapter.getInt("id") == chapterNumber) { "Malayalam chapter IDs are not sequential" }
+                val ayahs = chapter.getJSONArray("verses")
+                for (ayahIndex in 0 until ayahs.length()) {
+                    val ayahNumber = ayahIndex + 1
+                    val ayah = ayahs.getJSONObject(ayahIndex)
+                    check(ayah.getInt("id") == ayahNumber) { "Malayalam ayah IDs are not sequential" }
+                    val translation = ayah.getString("translation")
+                    check(translation.isNotBlank()) { "Malayalam translation is blank at $chapterNumber:$ayahNumber" }
+                    check(translations.put(chapterNumber to ayahNumber, translation) == null) {
+                        "Duplicate Malayalam translation coordinate $chapterNumber:$ayahNumber"
+                    }
+                }
+            }
+            check(translations.size == 6236 && verses.size == 6236) { "Malayalam translation has an unexpected ayah count" }
+            check(verses.all { translations.containsKey(it.chapterNumber to it.ayah }) ) {
+                "Malayalam translations do not align with the bundled Quran verses"
+            }
+            return translations
         }
 
         private fun chooseVerse() {
@@ -103,6 +149,7 @@ class VerseWallpaperService : WallpaperService() {
             val preferences = getSharedPreferences("wallpaper_settings", MODE_PRIVATE)
             val showArabic = preferences.getBoolean("show_arabic", true)
             val showTranslation = preferences.getBoolean("show_translation", true)
+            val translationLanguage = preferences.getString("translation_language", "english")
             val showReference = preferences.getBoolean("show_reference", true)
             val showWords = preferences.getBoolean("show_words", true)
             val showContext = preferences.getBoolean("show_context", true)
@@ -113,6 +160,17 @@ class VerseWallpaperService : WallpaperService() {
 
             canvas.drawColor(colors.first)
             if (verse == null) return
+            val requestedMalayalam = translationLanguage == "malayalam"
+            val malayalamText = if (requestedMalayalam) {
+                malayalamTranslations[verse.chapterNumber to verse.ayah]
+            } else null
+            // If the bundled translation is malformed or missing, keep the wallpaper usable in English.
+            val useMalayalam = requestedMalayalam && malayalamText != null
+            val translationText = if (useMalayalam) {
+                malayalamText!!.replace(Regex("\\s+"), " ").trim()
+            } else {
+                verse.english.replace(Regex("\\[\\d+\\]"), "").replace(Regex("\\s+"), " ").trim()
+            }
             val canvasSave = canvas.save()
             try {
                 // Measurement and placement use this same safe rectangle; clipping is only a final guard.
@@ -125,10 +183,10 @@ class VerseWallpaperService : WallpaperService() {
                     // StaticLayout applies its own alignment; CENTER here offsets every line a second time.
                     textAlign = Paint.Align.LEFT
                 }
-                val englishPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                val translationPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = secondaryText
-                    textSize = min(29f * scale, safeWidth / 19f)
-                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                    textSize = min(if (useMalayalam) 26f * scale else 29f * scale, safeWidth / 19f)
+                    typeface = if (useMalayalam) malayalamTypeface else Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                     textAlign = Paint.Align.LEFT
                 }
                 val referencePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -146,7 +204,7 @@ class VerseWallpaperService : WallpaperService() {
                 }
                 val themePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = secondaryText
-                    textSize = 16f * scale
+                    textSize = 19f * scale
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                     textAlign = Paint.Align.LEFT
                     isSubpixelText = true
@@ -164,15 +222,19 @@ class VerseWallpaperService : WallpaperService() {
                     textAlign = Paint.Align.CENTER
                 }
 
-                val english = verse.english.replace(Regex("\\[\\d+\\]"), "").replace(Regex("\\s+"), " ").trim()
                 var arabicLayout = if (showArabic) {
                     buildAdaptiveCenteredLayout(
                         verse.arabic, safeWidth, arabicPaint, 2, 24f * scale, TextDirectionHeuristics.RTL
                     )
                 } else null
-                var englishLayout = if (showTranslation) {
+                var translationLayout = if (showTranslation) {
                     buildAdaptiveCenteredLayout(
-                        english, safeWidth, englishPaint, 5, 15f * scale, TextDirectionHeuristics.LTR
+                        translationText,
+                        safeWidth,
+                        translationPaint,
+                        if (useMalayalam) Int.MAX_VALUE else 5,
+                        if (useMalayalam) 17f * scale else 15f * scale,
+                        TextDirectionHeuristics.LTR
                     )
                 } else null
                 val explanation = verse.explanation.trim()
@@ -206,22 +268,24 @@ class VerseWallpaperService : WallpaperService() {
                 val cardGap = 12f * scale
 
                 fun coreHeight(): Float = (arabicLayout?.height ?: 0).toFloat() +
-                    (if (showArabic && showTranslation) gap else 0f) + (englishLayout?.height ?: 0).toFloat()
+                    (if (showArabic && showTranslation) gap else 0f) + (translationLayout?.height ?: 0).toFloat()
 
-                // The complete Arabic and English blocks outrank all optional sections on short screens.
+                // The complete Arabic and selected translation blocks outrank all optional sections.
                 val minimumArabicSize = 18f * scale
-                val minimumEnglishSize = 11f * scale
+                val minimumTranslationSize = if (useMalayalam) 17f * scale else 11f * scale
                 while (coreHeight() > safeHeight &&
                     ((arabicLayout != null && arabicPaint.textSize > minimumArabicSize) ||
-                        (englishLayout != null && englishPaint.textSize > minimumEnglishSize))
+                        (translationLayout != null && translationPaint.textSize > minimumTranslationSize))
                 ) {
                     if (arabicLayout != null && arabicPaint.textSize > minimumArabicSize) {
                         arabicPaint.textSize = max(minimumArabicSize, arabicPaint.textSize - 1.5f * scale)
                         arabicLayout = buildCenteredLayout(verse.arabic, safeWidth, arabicPaint, TextDirectionHeuristics.RTL)
                     }
-                    if (englishLayout != null && englishPaint.textSize > minimumEnglishSize) {
-                        englishPaint.textSize = max(minimumEnglishSize, englishPaint.textSize - 1f * scale)
-                        englishLayout = buildCenteredLayout(english, safeWidth, englishPaint, TextDirectionHeuristics.LTR)
+                    if (translationLayout != null && translationPaint.textSize > minimumTranslationSize) {
+                        translationPaint.textSize = max(minimumTranslationSize, translationPaint.textSize - 1f * scale)
+                        translationLayout = buildCenteredLayout(
+                            translationText, safeWidth, translationPaint, TextDirectionHeuristics.LTR
+                        )
                     }
                 }
                 // Only for an extreme viewport: preserve every character rather than letting the safe-area clip hide text.
@@ -232,9 +296,11 @@ class VerseWallpaperService : WallpaperService() {
                         arabicLayout = buildCenteredLayout(verse.arabic, safeWidth, arabicPaint, TextDirectionHeuristics.RTL)
                         reduced = true
                     }
-                    if (englishLayout != null && englishPaint.textSize > 1f) {
-                        englishPaint.textSize = max(1f, englishPaint.textSize * 0.9f)
-                        englishLayout = buildCenteredLayout(english, safeWidth, englishPaint, TextDirectionHeuristics.LTR)
+                    if (translationLayout != null && translationPaint.textSize > 1f) {
+                        translationPaint.textSize = max(1f, translationPaint.textSize * 0.9f)
+                        translationLayout = buildCenteredLayout(
+                            translationText, safeWidth, translationPaint, TextDirectionHeuristics.LTR
+                        )
                         reduced = true
                     }
                     if (!reduced) break
@@ -253,7 +319,7 @@ class VerseWallpaperService : WallpaperService() {
                         hasSection = true
                     }
                     arabicLayout?.let { addSection(it.height.toFloat()) }
-                    englishLayout?.let { addSection(it.height.toFloat()) }
+                    translationLayout?.let { addSection(it.height.toFloat()) }
                     if (includeReference) addSection(referenceLayout!!.height.toFloat())
                     if (includeWords) addSection(titleGap + guideHeight + cardGap + wordLayout!!.height)
                     if (includeContext) addSection(titleGap + guideHeight + contextHeadingGap + contextPanelHeight)
@@ -286,7 +352,7 @@ class VerseWallpaperService : WallpaperService() {
                     drawLayoutAt(it, safeLeft)
                     y += it.height
                 }
-                englishLayout?.let {
+                translationLayout?.let {
                     beginSection()
                     drawLayoutAt(it, safeLeft)
                     y += it.height
@@ -345,10 +411,10 @@ class VerseWallpaperService : WallpaperService() {
         }
 
         private fun fitWordCards(words: List<Word>, width: Float, height: Float, scale: Float): WordCardLayout {
-            var size = min(20f * scale, width / 22f)
-            val minimumSize = 9f * scale
+            var size = min(23f * scale, width / 20f)
+            val minimumSize = 10f * scale
             var layout = buildWordCards(words, width, size, scale)
-            val maxHeight = height * 0.32f
+            val maxHeight = height * 0.34f
             while (layout.height > maxHeight && size > minimumSize) {
                 size = max(minimumSize, size - 0.75f * scale)
                 layout = buildWordCards(words, width, size, scale)
@@ -359,19 +425,19 @@ class VerseWallpaperService : WallpaperService() {
         private fun buildWordCards(words: List<Word>, width: Float, size: Float, scale: Float): WordCardLayout {
             val arabicPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.rgb(16, 55, 43)
-                textSize = size * 1.20f
+                textSize = size * 1.22f
                 typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
                 textAlign = Paint.Align.CENTER
             }
             val englishPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.rgb(22, 62, 50)
-                textSize = size * 0.72f
+                textSize = size * 0.82f
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                 textAlign = Paint.Align.CENTER
             }
-            val gap = max(7f, 10f * scale)
-            val cardHeight = max(58f, size * 3.25f)
-            val textWidth = max(1f, width - 24f * scale)
+            val gap = 12f * scale
+            val cardHeight = max(64f * scale, size * 3.5f)
+            val textWidth = max(1f, width - 32f * scale)
             val widestArabic = words.maxOfOrNull { arabicPaint.measureText(it.arabic) } ?: 0f
             val widestEnglish = words.maxOfOrNull { englishPaint.measureText(it.english) } ?: 0f
             if (widestArabic > textWidth) arabicPaint.textSize *= textWidth / widestArabic
@@ -380,7 +446,10 @@ class VerseWallpaperService : WallpaperService() {
             var row = mutableListOf<WordCard>()
             var rowWidth = 0f
             words.forEach { word ->
-                val cardWidth = min(width, max(64f * scale, max(arabicPaint.measureText(word.arabic), englishPaint.measureText(word.english)) + 24f * scale))
+                val cardWidth = min(
+                    width,
+                    max(76f * scale, max(arabicPaint.measureText(word.arabic), englishPaint.measureText(word.english)) + 32f * scale)
+                )
                 if (row.isNotEmpty() && rowWidth + gap + cardWidth > width) {
                     rows.add(row)
                     row = mutableListOf()
@@ -469,6 +538,7 @@ class VerseWallpaperService : WallpaperService() {
         val arabic: String,
         val english: String,
         val surah: String,
+        val chapterNumber: Int,
         val surahMeaning: String,
         val ayah: Int,
         val context: String,

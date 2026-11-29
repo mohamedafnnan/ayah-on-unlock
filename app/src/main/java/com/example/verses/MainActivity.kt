@@ -8,13 +8,16 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
-import android.widget.Toast
 import android.view.Gravity
+import android.view.View
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 
 class MainActivity : Activity() {
     private val preferences by lazy { getSharedPreferences("wallpaper_settings", MODE_PRIVATE) }
@@ -40,7 +43,7 @@ class MainActivity : Activity() {
             setTextColor(Color.rgb(20, 58, 47))
         })
         root.addView(TextView(this).apply {
-            text = "A fresh Quran verse whenever your phone wakes, with word-by-word English meanings to help you learn Arabic naturally."
+            text = "A fresh Quran verse whenever your phone wakes, with English word-by-word meanings to help you learn Arabic naturally."
             textSize = 16f
             gravity = Gravity.CENTER
             setPadding(0, (12 * density).toInt(), 0, padding)
@@ -93,7 +96,8 @@ class MainActivity : Activity() {
             setPadding(0, (16 * density).toInt(), 0, (4 * density).toInt())
         })
         addVisibilityToggle(root, "Arabic verse", "show_arabic", true)
-        addVisibilityToggle(root, "English translation", "show_translation", true)
+        addVisibilityToggle(root, "Ayah translation", "show_translation", true)
+        addTranslationLanguageChoice(root, density)
         addVisibilityToggle(root, "Surah and ayah reference", "show_reference", true)
         addVisibilityToggle(root, "Word-by-word cards", "show_words", true)
         addVisibilityToggle(root, "Surah-wide theme (context)", "show_context", true)
@@ -105,14 +109,18 @@ class MainActivity : Activity() {
             setPadding(0, (16 * density).toInt(), 0, (4 * density).toInt())
         })
         root.addView(TextView(this).apply {
-            text = "These buttons target the selected screen directly on supported Android versions."
+            text = "Android controls the final target. In its wallpaper preview, choose “Lock screen” if that option is available. Some devices do not support an independent lock-screen live wallpaper and may apply it to both the home and lock screens."
             textSize = 12f
             setTextColor(Color.DKGRAY)
             setPadding(0, 0, 0, (8 * density).toInt())
         })
-        addWallpaperButton(root, "Home screen only", WallpaperManager.FLAG_SYSTEM, density)
-        addWallpaperButton(root, "Lock screen only", WallpaperManager.FLAG_LOCK, density)
-        addWallpaperButton(root, "Home + lock screen", WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK, density)
+        root.addView(Button(this).apply {
+            text = "Open wallpaper preview"
+            isAllCaps = false
+            setOnClickListener { openWallpaperPreview() }
+        }, LinearLayout.LayoutParams(-1, (54 * density).toInt()).apply {
+            bottomMargin = (8 * density).toInt()
+        })
 
         root.addView(TextView(this).apply {
             text = "Built by Mohamed Afnnan"
@@ -135,7 +143,7 @@ class MainActivity : Activity() {
             setPadding(0, (4 * density).toInt(), 0, 0)
         })
         root.addView(TextView(this).apply {
-            text = "Quran data sources:\nArabic text and Saheeh International translation: quran-json / Tanzil.\nWord-by-word meanings and transliteration: @kmaslesa/holy-quran-word-by-word-full-data."
+            text = "Quran data sources:\nArabic text and Saheeh International translation: quran-json / Tanzil.\nMalayalam ayah translation: QuranEnc.\nWord-by-word meanings and transliteration: @kmaslesa/holy-quran-word-by-word-full-data."
             textSize = 10f
             gravity = Gravity.CENTER
             setTextColor(Color.DKGRAY)
@@ -158,46 +166,57 @@ class MainActivity : Activity() {
         root.addView(toggle)
     }
 
+    private fun addTranslationLanguageChoice(root: LinearLayout, density: Float) {
+        root.addView(TextView(this).apply {
+            text = "Translation language"
+            textSize = 14f
+            setTextColor(Color.rgb(20, 58, 47))
+            setPadding((16 * density).toInt(), (4 * density).toInt(), 0, 0)
+        })
+        val english = RadioButton(this).apply {
+            id = View.generateViewId()
+            tag = "english"
+            text = "English — Saheeh International"
+        }
+        val malayalam = RadioButton(this).apply {
+            id = View.generateViewId()
+            tag = "malayalam"
+            text = "Malayalam — Abdul Hamid Haidar & Kunhi Muhammad"
+        }
+        val group = RadioGroup(this).apply {
+            orientation = RadioGroup.VERTICAL
+            addView(english)
+            addView(malayalam)
+            val selected = preferences.getString("translation_language", "english")
+            check(if (selected == "malayalam") malayalam.id else english.id)
+            setOnCheckedChangeListener { radioGroup, checkedId ->
+                val language = radioGroup.findViewById<RadioButton>(checkedId)?.tag as? String
+                if (language != null) {
+                    preferences.edit().putString("translation_language", language).apply()
+                }
+            }
+        }
+        root.addView(group)
+    }
+
     private fun renderSelection(button: Button, theme: Theme) {
         button.alpha = 1f
         button.contentDescription = "Selected ${theme.label} wallpaper background"
     }
 
-    private fun addWallpaperButton(root: LinearLayout, label: String, flags: Int, density: Float) {
-        root.addView(Button(this).apply {
-            text = label
-            isAllCaps = false
-            setOnClickListener { applyWallpaper(flags, label) }
-        }, LinearLayout.LayoutParams(-1, (54 * density).toInt()).apply {
-            bottomMargin = (8 * density).toInt()
-        })
-    }
-
-    private fun applyWallpaper(flags: Int, label: String) {
+    private fun openWallpaperPreview() {
         val component = ComponentName(this, VerseWallpaperService::class.java)
-        try {
-            val method = WallpaperManager::class.java.getMethod(
-                "setWallpaperComponentWithFlags",
-                ComponentName::class.java,
-                Int::class.javaPrimitiveType!!
-            )
-            method.invoke(WallpaperManager.getInstance(this), component, flags)
-            Toast.makeText(this, "$label applied", Toast.LENGTH_SHORT).show()
-            return
-        } catch (_: Exception) {
-            // Older Android versions do not expose the screen-specific API.
-        }
-        openWallpaperPicker(component, label)
-    }
-
-    private fun openWallpaperPicker(component: ComponentName, label: String) {
-        val intent = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
+        val previewIntent = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
             putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, component)
         }
         try {
-            startActivity(intent)
+            startActivity(previewIntent)
         } catch (_: Exception) {
-            startActivity(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER))
+            try {
+                startActivity(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER))
+            } catch (_: Exception) {
+                Toast.makeText(this, "Unable to open Android's wallpaper preview.", Toast.LENGTH_LONG).show()
+            }
         }
     }
 
