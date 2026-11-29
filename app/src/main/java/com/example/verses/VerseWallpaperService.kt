@@ -62,6 +62,12 @@ class VerseWallpaperService : WallpaperService() {
                 val explanations = runCatching {
                     assets.open("ayah_explanations.json").bufferedReader().use { JSONObject(it.readText()) }
                 }.getOrElse { JSONObject() }
+                val topicIndex = runCatching {
+                    JSONObject(assets.open("ayah_topics.json").bufferedReader().use { it.readText() })
+                }.getOrElse {
+                    Log.w(TAG, "Ayah topic data is unavailable; topic-filtered selection may be empty", it)
+                    JSONObject()
+                }
                 val array = JSONArray(text)
                 verses = (0 until array.length()).map { index ->
                     val item = array.getJSONObject(index)
@@ -77,6 +83,8 @@ class VerseWallpaperService : WallpaperService() {
                         val word = wordsJson.getJSONObject(wordIndex)
                         Word(word.optString("ar"), word.optString("en"), word.optString("tr"))
                     }
+                    val topicJson = topicIndex.optJSONArray("$chapterNumber:$ayahNumber") ?: JSONArray()
+                    val topics = (0 until topicJson.length()).map { topicJson.optString(it) }.toSet()
                     Verse(
                         arabic = item.optString("ar"),
                         english = item.optString("en"),
@@ -86,7 +94,8 @@ class VerseWallpaperService : WallpaperService() {
                         ayah = ayahNumber,
                         context = item.optString("context"),
                         explanation = explanations.optString("${item.optString("surah")}|$ayahNumber", ""),
-                        words = words
+                        words = words,
+                        topics = topics
                     )
                 }
             }
@@ -125,7 +134,23 @@ class VerseWallpaperService : WallpaperService() {
         }
 
         private fun chooseVerse() {
-            if (verses.isNotEmpty()) currentVerse = verses[random.nextInt(verses.size)]
+            if (verses.isEmpty()) return
+            val preferences = getSharedPreferences("wallpaper_settings", MODE_PRIVATE)
+            val topicId = preferences.getString("topic_filter", "all") ?: "all"
+            val category = VerseTopicFilters.category(topicId)
+            val surahSelection = preferences.getString("selected_surahs", "all") ?: "all"
+            val parsedSurahs = surahSelection.split(',').mapNotNull { it.toIntOrNull() }.toSet()
+            val selectedSurahs = if (surahSelection == "all" || parsedSurahs.isEmpty()) null else parsedSurahs
+            val candidates = verses.filter { verse ->
+                (selectedSurahs == null || verse.chapterNumber in selectedSurahs) &&
+                    (category == null || verse.topics.any { it in category.tags })
+            }
+            if (candidates.isEmpty()) {
+                Log.w(TAG, "No ayahs match the selected topic and Surah filters")
+                currentVerse = null
+            } else {
+                currentVerse = candidates[random.nextInt(candidates.size)]
+            }
         }
 
         private fun drawFrame() {
@@ -543,7 +568,8 @@ class VerseWallpaperService : WallpaperService() {
         val ayah: Int,
         val context: String,
         val explanation: String,
-        val words: List<Word>
+        val words: List<Word>,
+        val topics: Set<String>
     )
 
     private data class Word(val arabic: String, val english: String, val transliteration: String)

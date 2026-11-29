@@ -36,6 +36,7 @@ The app does not claim to set a requested screen directly. Android’s wallpaper
 - A bundled Noto Sans Malayalam font with its SIL Open Font License notice.
 - Clearly labeled Surah and ayah references, a separate English Surah-wide theme, and English word-by-word Arabic gloss cards.
 - Transliteration data bundled for future learning features. Ayah-specific explanations are not bundled in this build.
+- Optional ayah-topic filters for hope and confidence in Allah, patience, love and compassion, reminders, and guidance, plus All Surahs or any chosen set of Surahs. The topic tags are suggestions, not tafsir; source and limitations are documented in [QURAN_DATA_SOURCES.md](QURAN_DATA_SOURCES.md).
 - A responsive shared safe area that centers and adapts the Arabic verse and selected translation across phone sizes and orientations.
 - Two selectable solid background colors: Black and White, with automatically contrasting text.
 - A custom Verse on Unlock launcher icon and an in-app link to the source repository.
@@ -44,7 +45,7 @@ The word-by-word glosses remain English in either translation mode. The Surah-wi
 
 ## Customizing the wallpaper
 
-Open the app before setting it as wallpaper. You can choose the ayah translation language, show or hide Arabic and the selected translation, toggle the reference, word cards, and Surah-wide theme, and choose a black or white background.
+Open the app before setting it as wallpaper. You can choose the ayah translation language and topic, select all Surahs or any combination of Surahs, show or hide Arabic and the selected translation, toggle the reference, word cards, and Surah-wide theme, and choose a black or white background. Topic and Surah choices are saved in the app preferences and filter the next randomly selected ayah.
 
 All visible text is measured and centered within the same safe area. Arabic uses right-to-left shaping; both English and Malayalam translations use left-to-right shaping. Malayalam text uses the bundled Noto Sans Malayalam font and wraps within the safe width. Long primary text adapts to fit rather than being intentionally truncated. When vertical space is tight, optional sections are removed in priority order: context first, then word cards, then the reference. The Arabic verse and selected translation retain priority.
 
