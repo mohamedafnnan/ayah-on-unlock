@@ -2,14 +2,19 @@
 
 A free Android live wallpaper that shows a fresh Quran verse whenever your phone wakes. It also shows the English meaning of each word to help you learn Arabic naturally over time.
 
+## Download the APK
+
+**[Download the latest APK from the successful build](https://github.com/mohamedafnnan/verse-on-unlock/actions/runs/46251230498)**
+
+On that page, scroll to **Artifacts**, download **verse-on-unlock-apk**, and extract the ZIP file to get `app-debug.apk`.
+
 ## Install the APK
 
-1. Open the repository’s [Actions page](https://github.com/mohamedafnnan/verse-on-unlock/actions/workflows/build.yml).
-2. Open the newest successful **Build APK** run.
-3. Scroll to **Artifacts** and download **verse-on-unlock-apk**.
-4. Extract the downloaded ZIP file.
-5. Open `app-debug.apk` on your Android phone and install it.
-6. If Android asks, allow your browser or file manager to **install unknown apps**. This is only needed because the APK is downloaded directly rather than through Google Play.
+1. Open the [successful Build APK run](https://github.com/mohamedafnnan/verse-on-unlock/actions/runs/46251230498), or use the [Actions page](https://github.com/mohamedafnnan/verse-on-unlock/actions/workflows/build.yml) for newer builds.
+2. Scroll to **Artifacts** and download **verse-on-unlock-apk**.
+3. Extract the downloaded ZIP file.
+4. Open `app-debug.apk` on your Android phone and install it.
+5. If Android asks, allow your browser or file manager to **install unknown apps**. This is only needed because the APK is downloaded directly rather than through Google Play.
 
 The APK is a debug build for personal testing. It does not require an account, internet connection, overlay permission, notification permission, or an always-running background service.
 
