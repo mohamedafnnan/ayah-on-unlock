@@ -96,12 +96,6 @@ class VerseWallpaperService : WallpaperService() {
             if (verse == null) return
 
             val contentWidth = width - (horizontalMargin * 2f)
-            val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.argb(215, 255, 255, 255)
-                textSize = max(13f, 23f * scale)
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-                letterSpacing = 0.12f
-            }
             val arabicPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
                 textSize = max(25f, min(56f * scale, contentWidth / 10f))
@@ -126,7 +120,6 @@ class VerseWallpaperService : WallpaperService() {
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                 isSubpixelText = true
             }
-            val labelHeight = labelPaint.fontMetrics.bottom - labelPaint.fontMetrics.top
             val arabicHeight = arabicPaint.fontMetrics.bottom - arabicPaint.fontMetrics.top
             val referenceHeight = referencePaint.fontMetrics.bottom - referencePaint.fontMetrics.top
             val english = verse.english.replace(Regex("\\[\\d+\\]"), "").replace(Regex("\\s+"), " ").trim()
@@ -150,12 +143,10 @@ class VerseWallpaperService : WallpaperService() {
                 wordLayout = buildWordLayout(pairs, contentWidth, wordSize)
             }
 
-            val totalHeight = labelHeight + (18f * scale) + arabicHeight + (16f * scale) + englishLayout.height + (14f * scale) + referenceHeight + (8f * scale) + contextLayout.height + (28f * scale) + guideHeight + (12f * scale) + wordLayout.height
+            val totalHeight = arabicHeight + (16f * scale) + englishLayout.height + (14f * scale) + referenceHeight + (8f * scale) + contextLayout.height + (28f * scale) + guideHeight + (12f * scale) + wordLayout.height
             var y = max(28f, (height - totalHeight) / 2f)
             val center = width / 2f
 
-            canvas.drawText("VERSE ON UNLOCK", horizontalMargin, y - labelPaint.fontMetrics.top, labelPaint)
-            y += labelHeight + (18f * scale)
             canvas.drawText(verse.arabic, center, y - arabicPaint.fontMetrics.top, arabicPaint)
             y += arabicHeight + (16f * scale)
             canvas.save()
