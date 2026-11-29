@@ -61,7 +61,8 @@ class MainActivity : Activity() {
         root.addView(selectedLabel)
 
         themes.forEach { theme ->
-            val button = Button(this).apply {
+            val button = Button(this)
+            button.apply {
                 text = theme.label
                 isAllCaps = false
                 setTextColor(Color.WHITE)
@@ -112,6 +113,13 @@ class MainActivity : Activity() {
             textSize = 12f
             gravity = Gravity.CENTER
             setPadding(0, (4 * density).toInt(), 0, 0)
+        })
+        root.addView(TextView(this).apply {
+            text = "Quran data sources:\nArabic text and Saheeh International translation: quran-json / Tanzil.\nWord-by-word meanings and transliteration: @kmaslesa/holy-quran-word-by-word-full-data."
+            textSize = 10f
+            gravity = Gravity.CENTER
+            setTextColor(Color.DKGRAY)
+            setPadding(0, (18 * density).toInt(), 0, 0)
         })
 
         setContentView(root)
