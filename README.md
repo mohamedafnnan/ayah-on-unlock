@@ -6,13 +6,13 @@ Built by [Mohamed Afnnan](https://github.com/mohamedafnnan).
 
 ## Download the APK
 
-**[Download the latest APK from the successful build](https://github.com/mohamedafnnan/verse-on-unlock/actions/runs/46257651955)**
+**[Download the latest APK from the successful build](https://github.com/mohamedafnnan/verse-on-unlock/actions/runs/46262218282)**
 
 On that page, scroll to **Artifacts**, download **verse-on-unlock-apk**, and extract the ZIP file to get `app-debug.apk`.
 
 ## Install the APK
 
-1. Open the [successful Build APK run](https://github.com/mohamedafnnan/verse-on-unlock/actions/runs/46257651955), or use the [Actions page](https://github.com/mohamedafnnan/verse-on-unlock/actions/workflows/build.yml) for newer builds.
+1. Open the [successful Build APK run](https://github.com/mohamedafnnan/verse-on-unlock/actions/runs/46262218282), or use the [Actions page](https://github.com/mohamedafnnan/verse-on-unlock/actions/workflows/build.yml) for newer builds.
 2. Scroll to **Artifacts** and download **verse-on-unlock-apk**.
 3. Extract the downloaded ZIP file.
 4. Open `app-debug.apk` on your Android phone and install it.
