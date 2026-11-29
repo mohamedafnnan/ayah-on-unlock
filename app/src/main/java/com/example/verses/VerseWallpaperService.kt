@@ -7,6 +7,8 @@ import android.graphics.Typeface
 import android.service.wallpaper.WallpaperService
 import android.text.Layout
 import android.text.StaticLayout
+import android.text.TextDirectionHeuristic
+import android.text.TextDirectionHeuristics
 import android.text.TextPaint
 import android.view.SurfaceHolder
 import org.json.JSONArray
@@ -84,9 +86,14 @@ class VerseWallpaperService : WallpaperService() {
             val width = canvas.width.toFloat()
             val height = canvas.height.toFloat()
             val scale = min(width, height) / 1080f
-            val sideMargin = max(64f * scale, width * 0.18f)
-            val contentWidth = width - (sideMargin * 2f)
-            val center = width / 2f
+            val horizontalInset = min(width * 0.14f, max(width * 0.11f, 48f * scale)).toInt()
+            val safeLeft = horizontalInset.toFloat()
+            val safeRight = width - safeLeft
+            val safeWidth = safeRight - safeLeft
+            val safeTop = max(32f * scale, height * 0.04f)
+            val safeBottom = height - max(48f * scale, height * 0.06f)
+            val safeHeight = max(1f, safeBottom - safeTop)
+            val center = (safeLeft + safeRight) / 2f
             val colors = themeColors()
             val preferences = getSharedPreferences("wallpaper_settings", MODE_PRIVATE)
             val showArabic = preferences.getBoolean("show_arabic", true)
@@ -101,127 +108,191 @@ class VerseWallpaperService : WallpaperService() {
 
             canvas.drawColor(colors.first)
             if (verse == null) return
-            canvas.save()
-            canvas.clipRect(sideMargin, 0f, width - sideMargin, height)
+            val canvasSave = canvas.save()
+            try {
+                // Measurement and placement use this same safe rectangle; clipping is only a final guard.
+                canvas.clipRect(safeLeft, safeTop, safeRight, safeBottom)
 
-            val arabicPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = primaryText
-                textSize = max(34f, min(72f * scale, contentWidth / 7.8f))
-                typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
-                textAlign = Paint.Align.CENTER
-            }
-            val englishPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = secondaryText
-                textSize = max(19f, min(29f * scale, contentWidth / 17f))
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
-                textAlign = Paint.Align.CENTER
-            }
-            val referencePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = secondaryText
-                textSize = max(16f, 22f * scale)
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-                textAlign = Paint.Align.CENTER
-            }
-            val contextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = secondaryText
-                textSize = max(15f, 19f * scale)
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
-                isSubpixelText = true
-            }
-            val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = guideText
-                textSize = max(15f, 20f * scale)
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-                textAlign = Paint.Align.CENTER
-            }
+                val arabicPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = primaryText
+                    textSize = min(68f * scale, safeWidth / 8.8f)
+                    typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
+                    textAlign = Paint.Align.CENTER
+                }
+                val englishPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = secondaryText
+                    textSize = min(29f * scale, safeWidth / 19f)
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                    textAlign = Paint.Align.CENTER
+                }
+                val referencePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = secondaryText
+                    textSize = max(15f * scale, 21f * scale)
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                    textAlign = Paint.Align.CENTER
+                }
+                val contextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = secondaryText
+                    textSize = max(14f * scale, 18f * scale)
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                    isSubpixelText = true
+                }
+                val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = guideText
+                    textSize = max(15f * scale, 20f * scale)
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                    textAlign = Paint.Align.CENTER
+                }
 
-            val english = verse.english.replace(Regex("\\[\\d+\\]"), "").replace(Regex("\\s+"), " ").trim()
-            val arabicLayout = if (showArabic) buildCenteredLayout(verse.arabic, contentWidth, arabicPaint, 2) else null
-            val englishLayout = if (showTranslation) buildCenteredLayout(english, contentWidth, englishPaint, 4) else null
-            val contextText = historicalContext(verse)
-            val contextLayout = if (showContext) buildCenteredLayout(contextText, contentWidth, contextPaint, 7) else null
-            val wordLayout = if (showWords) fitWordCards(verse.words, contentWidth, height, scale) else null
-            val referenceText = "Surah ${verse.surah} · Ayah ${verse.ayah} · ${verse.surahMeaning}"
-            val referenceLayout = if (showReference) buildCenteredLayout(referenceText, contentWidth, referencePaint, 3) else null
-            val referenceHeight = referenceLayout?.height?.toFloat() ?: 0f
-            val guideHeight = guidePaint.fontMetrics.bottom - guidePaint.fontMetrics.top
-            val gap = 18f * scale
-            var totalHeight = 0f
-            if (showArabic) totalHeight += arabicLayout!!.height
-            if (showTranslation) totalHeight += gap + englishLayout!!.height
-            if (showReference) totalHeight += gap + referenceHeight
-            if (showWords) totalHeight += 28f * scale + guideHeight + 14f * scale + wordLayout!!.height
-            if (showContext) totalHeight += 28f * scale + contextLayout!!.height
-            var y = max(24f, (height - totalHeight) / 2f)
+                val english = verse.english.replace(Regex("\\[\\d+\\]"), "").replace(Regex("\\s+"), " ").trim()
+                var arabicLayout = if (showArabic) {
+                    buildAdaptiveCenteredLayout(
+                        verse.arabic, safeWidth, arabicPaint, 2, 24f * scale, TextDirectionHeuristics.RTL
+                    )
+                } else null
+                var englishLayout = if (showTranslation) {
+                    buildAdaptiveCenteredLayout(
+                        english, safeWidth, englishPaint, 5, 15f * scale, TextDirectionHeuristics.LTR
+                    )
+                } else null
+                val contextText = historicalContext(verse)
+                val contextLayout = if (showContext) {
+                    buildCenteredLayout(contextText, safeWidth, contextPaint, TextDirectionHeuristics.LTR)
+                } else null
+                val wordLayout = if (showWords) fitWordCards(verse.words, safeWidth, safeHeight, scale) else null
+                val referenceText = "Surah ${verse.surah} · Ayah ${verse.ayah} · ${verse.surahMeaning}"
+                val referenceLayout = if (showReference) {
+                    buildCenteredLayout(referenceText, safeWidth, referencePaint, TextDirectionHeuristics.LTR)
+                } else null
+                val guideHeight = guidePaint.fontMetrics.bottom - guidePaint.fontMetrics.top
+                val gap = 18f * scale
+                val titleGap = 8f * scale
+                val cardGap = 12f * scale
+                val contextGap = 10f * scale
 
-            if (showArabic) {
-                canvas.save()
-                canvas.translate(sideMargin, y)
-                arabicLayout!!.draw(canvas)
-                canvas.restore()
-                y += arabicLayout.height
-            }
+                fun coreHeight(): Float = (arabicLayout?.height ?: 0).toFloat() +
+                    (if (showArabic && showTranslation) gap else 0f) + (englishLayout?.height ?: 0).toFloat()
 
-            if (showTranslation) {
-                y += gap
-                canvas.save()
-                canvas.translate(sideMargin, y)
-                englishLayout!!.draw(canvas)
-                canvas.restore()
-                y += englishLayout.height
-            }
+                // The complete Arabic and English blocks outrank all optional sections on short screens.
+                val minimumArabicSize = 18f * scale
+                val minimumEnglishSize = 11f * scale
+                while (coreHeight() > safeHeight &&
+                    ((arabicLayout != null && arabicPaint.textSize > minimumArabicSize) ||
+                        (englishLayout != null && englishPaint.textSize > minimumEnglishSize))
+                ) {
+                    if (arabicLayout != null && arabicPaint.textSize > minimumArabicSize) {
+                        arabicPaint.textSize = max(minimumArabicSize, arabicPaint.textSize - 1.5f * scale)
+                        arabicLayout = buildCenteredLayout(verse.arabic, safeWidth, arabicPaint, TextDirectionHeuristics.RTL)
+                    }
+                    if (englishLayout != null && englishPaint.textSize > minimumEnglishSize) {
+                        englishPaint.textSize = max(minimumEnglishSize, englishPaint.textSize - 1f * scale)
+                        englishLayout = buildCenteredLayout(english, safeWidth, englishPaint, TextDirectionHeuristics.LTR)
+                    }
+                }
 
-            if (showReference) {
-                y += gap
-                canvas.save()
-                canvas.translate(sideMargin, y)
-                referenceLayout!!.draw(canvas)
-                canvas.restore()
-                y += referenceHeight
-            }
+                var includeReference = showReference
+                var includeWords = showWords
+                var includeContext = showContext
 
-            if (showWords) {
-                y += 28f * scale
-                canvas.drawText("WORD BY WORD", center, y - guidePaint.fontMetrics.top, guidePaint)
-                y += guideHeight + 14f * scale
-                canvas.save()
-                canvas.translate(sideMargin, y)
-                wordLayout!!.draw(canvas)
-                canvas.restore()
-                y += wordLayout.height
-            }
+                fun totalHeight(): Float {
+                    var total = 0f
+                    var hasSection = false
+                    fun addSection(sectionHeight: Float) {
+                        if (hasSection) total += gap
+                        total += sectionHeight
+                        hasSection = true
+                    }
+                    arabicLayout?.let { addSection(it.height.toFloat()) }
+                    englishLayout?.let { addSection(it.height.toFloat()) }
+                    if (includeReference) addSection(referenceLayout!!.height.toFloat())
+                    if (includeWords) addSection(titleGap + guideHeight + cardGap + wordLayout!!.height)
+                    if (includeContext) addSection(titleGap + guideHeight + contextGap + contextLayout!!.height)
+                    return total
+                }
 
-            if (showContext) {
-                y += 28f * scale
-                canvas.drawText("CONTEXT", center, y - guidePaint.fontMetrics.top, guidePaint)
-                y += guideHeight + 10f * scale
-                canvas.save()
-                canvas.translate(sideMargin, y)
-                contextLayout!!.draw(canvas)
-                canvas.restore()
+                // Drop lower-priority optional content before reducing or losing either primary text block.
+                if (totalHeight() > safeHeight) includeContext = false
+                if (totalHeight() > safeHeight) includeWords = false
+                if (totalHeight() > safeHeight) includeReference = false
+
+                var y = safeTop + max(0f, (safeHeight - totalHeight()) / 2f)
+                var hasSection = false
+                fun beginSection() {
+                    if (hasSection) y += gap
+                    hasSection = true
+                }
+                fun drawLayoutAtSafeLeft(layout: StaticLayout) {
+                    val layoutSave = canvas.save()
+                    try {
+                        canvas.translate(safeLeft, y)
+                        layout.draw(canvas)
+                    } finally {
+                        canvas.restoreToCount(layoutSave)
+                    }
+                }
+
+                arabicLayout?.let {
+                    beginSection()
+                    drawLayoutAtSafeLeft(it)
+                    y += it.height
+                }
+                englishLayout?.let {
+                    beginSection()
+                    drawLayoutAtSafeLeft(it)
+                    y += it.height
+                }
+                if (includeReference) {
+                    beginSection()
+                    drawLayoutAtSafeLeft(referenceLayout!!)
+                    y += referenceLayout.height
+                }
+                if (includeWords) {
+                    beginSection()
+                    y += titleGap
+                    canvas.drawText("WORD BY WORD", center, y - guidePaint.fontMetrics.top, guidePaint)
+                    y += guideHeight + cardGap
+                    val wordSave = canvas.save()
+                    try {
+                        canvas.translate(safeLeft, y)
+                        wordLayout!!.draw(canvas)
+                    } finally {
+                        canvas.restoreToCount(wordSave)
+                    }
+                    y += wordLayout.height
+                }
+                if (includeContext) {
+                    beginSection()
+                    y += titleGap
+                    canvas.drawText("CONTEXT", center, y - guidePaint.fontMetrics.top, guidePaint)
+                    y += guideHeight + contextGap
+                    drawLayoutAtSafeLeft(contextLayout!!)
+                    y += contextLayout.height
+                }
+            } finally {
+                canvas.restoreToCount(canvasSave)
             }
-            canvas.restore()
         }
 
         private fun fitWordCards(words: List<Word>, width: Float, height: Float, scale: Float): WordCardLayout {
-            var size = max(13f, min(20f * scale, width / 22f))
+            var size = min(20f * scale, width / 22f)
+            val minimumSize = 9f * scale
             var layout = buildWordCards(words, width, size, scale)
-            val maxHeight = height * 0.46f
-            while (layout.height > maxHeight && size > 10f) {
-                size -= 0.75f
+            val maxHeight = height * 0.32f
+            while (layout.height > maxHeight && size > minimumSize) {
+                size = max(minimumSize, size - 0.75f * scale)
                 layout = buildWordCards(words, width, size, scale)
             }
             return layout
         }
 
         private fun buildWordCards(words: List<Word>, width: Float, size: Float, scale: Float): WordCardLayout {
-            val arabicPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            val arabicPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.rgb(16, 55, 43)
                 textSize = size * 1.20f
                 typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
                 textAlign = Paint.Align.CENTER
             }
-            val englishPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            val englishPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.rgb(22, 62, 50)
                 textSize = size * 0.72f
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
@@ -229,11 +300,16 @@ class VerseWallpaperService : WallpaperService() {
             }
             val gap = max(7f, 10f * scale)
             val cardHeight = max(58f, size * 3.25f)
+            val textWidth = max(1f, width - 24f * scale)
+            val widestArabic = words.maxOfOrNull { arabicPaint.measureText(it.arabic) } ?: 0f
+            val widestEnglish = words.maxOfOrNull { englishPaint.measureText(it.english) } ?: 0f
+            if (widestArabic > textWidth) arabicPaint.textSize *= textWidth / widestArabic
+            if (widestEnglish > textWidth) englishPaint.textSize *= textWidth / widestEnglish
             val rows = mutableListOf<MutableList<WordCard>>()
             var row = mutableListOf<WordCard>()
             var rowWidth = 0f
             words.forEach { word ->
-                val cardWidth = min(width, max(78f * scale, max(arabicPaint.measureText(word.arabic), englishPaint.measureText(word.english)) + 28f * scale))
+                val cardWidth = min(width, max(64f * scale, max(arabicPaint.measureText(word.arabic), englishPaint.measureText(word.english)) + 24f * scale))
                 if (row.isNotEmpty() && rowWidth + gap + cardWidth > width) {
                     rows.add(row)
                     row = mutableListOf()
@@ -246,9 +322,37 @@ class VerseWallpaperService : WallpaperService() {
             return WordCardLayout(rows, cardHeight, gap, width, arabicPaint, englishPaint)
         }
 
-        private fun buildCenteredLayout(text: String, width: Float, paint: Paint, maxLines: Int): StaticLayout {
-            return StaticLayout.Builder.obtain(text, 0, text.length, TextPaint(paint), width.toInt())
-                .setAlignment(Layout.Alignment.ALIGN_CENTER).setIncludePad(true).setMaxLines(maxLines).build()
+        private fun buildAdaptiveCenteredLayout(
+            text: String,
+            width: Float,
+            paint: TextPaint,
+            targetLines: Int,
+            minimumTextSize: Float,
+            textDirection: TextDirectionHeuristic
+        ): StaticLayout {
+            val preferredSize = paint.textSize
+            val minimum = min(preferredSize, minimumTextSize)
+            var layout = buildCenteredLayout(text, width, paint, textDirection)
+            while (layout.lineCount > targetLines && paint.textSize > minimum) {
+                paint.textSize = max(minimum, paint.textSize - max(1f, preferredSize * 0.06f))
+                layout = buildCenteredLayout(text, width, paint, textDirection)
+            }
+            return layout
+        }
+
+        private fun buildCenteredLayout(
+            text: String,
+            width: Float,
+            paint: TextPaint,
+            textDirection: TextDirectionHeuristic
+        ): StaticLayout {
+            return StaticLayout.Builder.obtain(text, 0, text.length, paint, max(1, width.toInt()))
+                .setAlignment(Layout.Alignment.ALIGN_CENTER)
+                .setTextDirection(textDirection)
+                .setIncludePad(true)
+                .setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY)
+                .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE)
+                .build()
         }
 
         private fun historicalContext(verse: Verse): String {
