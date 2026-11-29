@@ -6,13 +6,13 @@ Built by [Mohamed Afnnan](https://github.com/mohamedafnnan).
 
 ## Download the APK
 
-**[Download the latest APK from the successful build](https://github.com/mohamedafnnan/verse-on-unlock/actions/runs/46254602750)**
+**[Download the latest APK from the successful build](https://github.com/mohamedafnnan/verse-on-unlock/actions/runs/46255577659)**
 
 On that page, scroll to **Artifacts**, download **verse-on-unlock-apk**, and extract the ZIP file to get `app-debug.apk`.
 
 ## Install the APK
 
-1. Open the [successful Build APK run](https://github.com/mohamedafnnan/verse-on-unlock/actions/runs/46254602750), or use the [Actions page](https://github.com/mohamedafnnan/verse-on-unlock/actions/workflows/build.yml) for newer builds.
+1. Open the [successful Build APK run](https://github.com/mohamedafnnan/verse-on-unlock/actions/runs/46255577659), or use the [Actions page](https://github.com/mohamedafnnan/verse-on-unlock/actions/workflows/build.yml) for newer builds.
 2. Scroll to **Artifacts** and download **verse-on-unlock-apk**.
 3. Extract the downloaded ZIP file.
 4. Open `app-debug.apk` on your Android phone and install it.
@@ -36,7 +36,7 @@ That is all. Once it is selected as your wallpaper, Android starts it automatica
 - Clearly labeled Surah, ayah number, verse translation, and an expanded context summary.
 - Word-by-word Arabic and English glosses for learning.
 - Transliteration data bundled for future learning features.
-- A responsive layout that centers and scales the content for different phone screen sizes and orientations.
+- A responsive shared safe area that centers and scales Arabic and English verse text across phone sizes and orientations.
 - Two selectable solid background colors: Black and White, with automatically contrasting text.
 - A custom Verse on Unlock launcher icon and an in-app link to the source repository.
 
@@ -46,9 +46,9 @@ Open the app before setting the wallpaper to customize it. You can:
 
 - Choose which sections appear: Arabic verse, English translation, Surah and ayah reference, word-by-word cards, and descriptive context.
 - Choose a solid black or white background; the text automatically switches to a readable contrasting color.
-- Keep the composition centered with a clear margin on both sides. Text and cards scale for different screen sizes and orientations.
+- Keep the composition centered inside a shared safe area with clear side margins. Arabic uses right-to-left shaping; long Arabic and English text is reduced or wrapped rather than truncated. On compact screens, lower-priority optional sections yield before the verse and translation.
 
-The wallpaper itself does **not** display the app title. Every enabled wallpaper section is centered for readability. The word-by-word guide uses individual two-line cards, with the Arabic word above its English meaning. The longer context appears at the bottom and explains the passage’s theme, the traditional Makkan or Madinan setting, the broad period of revelation, and why that guidance mattered to the community.
+The wallpaper itself does **not** display the app title. Visible sections are centered within the same safe area. When space is tight, the complete Arabic verse and translation take priority over the reference, word cards, and context. The word-by-word guide uses individual two-line cards, with the Arabic word above its English meaning. The longer context appears at the bottom and explains the passage’s theme, the traditional Makkan or Madinan setting, the broad period of revelation, and why that guidance mattered to the community.
 
 The visible Arabic word tokens come from the verified full ayah text rather than private-use font glyphs, so they render correctly without requiring a special Quran font. English word glosses remain attributed to the word-by-word source package documented below.
 
@@ -66,7 +66,7 @@ To install a newer version, download the newest successful APK from the [Build A
 
 **The wallpaper does not change:** open the phone’s wallpaper settings, select **Verse on Unlock**, and apply it to the desired screen. Some Android launchers only refresh a live wallpaper when the screen wakes or when the home screen becomes visible.
 
-**The text looks too small:** this version prioritizes showing the full word-by-word line. The verse and learning layout automatically scale to the phone’s screen size.
+**The text looks too small:** this version prioritizes keeping the complete Arabic verse and English translation visible. Text and optional sections adapt to the phone’s screen size.
 
 **I want to remove it:** open Android wallpaper settings and select another wallpaper.
 
