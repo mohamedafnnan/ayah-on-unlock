@@ -6,13 +6,13 @@ Built by [Mohamed Afnnan](https://github.com/mohamedafnnan).
 
 ## Download the APK
 
-**[Download the latest APK from the successful build](https://github.com/mohamedafnnan/verse-on-unlock/actions/runs/46252576456)**
+**[Download the latest APK from the successful build](https://github.com/mohamedafnnan/verse-on-unlock/actions/runs/46253185574)**
 
 On that page, scroll to **Artifacts**, download **verse-on-unlock-apk**, and extract the ZIP file to get `app-debug.apk`.
 
 ## Install the APK
 
-1. Open the [successful Build APK run](https://github.com/mohamedafnnan/verse-on-unlock/actions/runs/46252576456), or use the [Actions page](https://github.com/mohamedafnnan/verse-on-unlock/actions/workflows/build.yml) for newer builds.
+1. Open the [successful Build APK run](https://github.com/mohamedafnnan/verse-on-unlock/actions/runs/46253185574), or use the [Actions page](https://github.com/mohamedafnnan/verse-on-unlock/actions/workflows/build.yml) for newer builds.
 2. Scroll to **Artifacts** and download **verse-on-unlock-apk**.
 3. Extract the downloaded ZIP file.
 4. Open `app-debug.apk` on your Android phone and install it.
@@ -43,9 +43,15 @@ That is all. Once it is selected as your wallpaper, Android starts it automatica
 
 ## Customizing the wallpaper
 
-Open the app before setting the wallpaper to choose a background color theme. The selected theme is saved on the device and used by the live wallpaper. The wallpaper automatically adapts its spacing and text size to the available screen dimensions instead of placing the content at a fixed top position.
+Open the app before setting the wallpaper to customize it. You can:
 
-Every wallpaper refresh includes the Surah name, ayah number, the verse itself, its English translation, and a short chapter-level context line before the word-by-word learning guide.
+- Choose which sections appear: Arabic verse, English translation, Surah and ayah reference, word-by-word cards, and descriptive context.
+- Choose one of the preset background themes or enter any custom background color as a hex value such as `#123C35`.
+- Keep the composition centered with a clear margin on both sides. Text and cards scale for different screen sizes and orientations.
+
+The wallpaper itself does **not** display the app title. Every enabled wallpaper section is centered for readability. The word-by-word guide uses individual two-line cards, with the Arabic word above its English meaning. The longer descriptive context appears at the bottom of the composition.
+
+The visible Arabic word tokens come from the verified full ayah text rather than private-use font glyphs, so they render correctly without requiring a special Quran font. English word glosses remain attributed to the word-by-word source package documented below.
 
 ## Creator
 
