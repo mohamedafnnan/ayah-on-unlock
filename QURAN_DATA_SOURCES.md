@@ -1,0 +1,8 @@
+# Quran data sources
+
+The bundled `app/src/main/assets/verses.json` contains all 6,236 Hafs ayahs with Arabic text, English ayah translation, references, and word-by-word English glosses.
+
+- Arabic text and the Saheeh International English translation: [quran-json](https://github.com/risan/quran-json), served from [quran-json.risanb.com](https://quran-json.risanb.com/). The project documents its source notices and licensing in its repository. The Arabic text includes the Tanzil attribution and CC BY 3.0 terms supplied by the source.
+- Word-by-word Arabic tokens, English glosses, and transliterations: [`@kmaslesa/holy-quran-word-by-word-full-data`](https://www.npmjs.com/package/@kmaslesa/holy-quran-word-by-word-full-data), version 1.0.6, ISC license.
+
+The app displays the data offline and does not make network requests for verses.
