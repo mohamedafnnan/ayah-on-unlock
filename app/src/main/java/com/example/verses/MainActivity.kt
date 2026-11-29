@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import android.view.Gravity
 import android.widget.Button
 import android.widget.CheckBox
@@ -128,13 +129,21 @@ class MainActivity : Activity() {
             }
         })
 
-        root.addView(Button(this).apply {
-            text = "Set Verse on Unlock wallpaper"
-            isAllCaps = false
-            setOnClickListener { openWallpaperPicker() }
-        }, LinearLayout.LayoutParams(-1, (56 * density).toInt()).apply {
-            topMargin = (12 * density).toInt()
+        root.addView(TextView(this).apply {
+            text = "Choose where the wallpaper appears"
+            textSize = 16f
+            setTextColor(Color.rgb(20, 58, 47))
+            setPadding(0, (16 * density).toInt(), 0, (4 * density).toInt())
         })
+        root.addView(TextView(this).apply {
+            text = "These buttons target the selected screen directly on supported Android versions."
+            textSize = 12f
+            setTextColor(Color.DKGRAY)
+            setPadding(0, 0, 0, (8 * density).toInt())
+        })
+        addWallpaperButton(root, "Home screen only", WallpaperManager.FLAG_SYSTEM, density)
+        addWallpaperButton(root, "Lock screen only", WallpaperManager.FLAG_LOCK, density)
+        addWallpaperButton(root, "Home + lock screen", WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK, density)
 
         root.addView(TextView(this).apply {
             text = "Built by Mohamed Afnnan"
@@ -185,8 +194,34 @@ class MainActivity : Activity() {
         button.contentDescription = "Selected ${theme.label} wallpaper background"
     }
 
-    private fun openWallpaperPicker() {
+    private fun addWallpaperButton(root: LinearLayout, label: String, flags: Int, density: Float) {
+        root.addView(Button(this).apply {
+            text = label
+            isAllCaps = false
+            setOnClickListener { applyWallpaper(flags, label) }
+        }, LinearLayout.LayoutParams(-1, (54 * density).toInt()).apply {
+            bottomMargin = (8 * density).toInt()
+        })
+    }
+
+    private fun applyWallpaper(flags: Int, label: String) {
         val component = ComponentName(this, VerseWallpaperService::class.java)
+        try {
+            val method = WallpaperManager::class.java.getMethod(
+                "setWallpaperComponentWithFlags",
+                ComponentName::class.java,
+                Int::class.javaPrimitiveType!!
+            )
+            method.invoke(WallpaperManager.getInstance(this), component, flags)
+            Toast.makeText(this, "$label applied", Toast.LENGTH_SHORT).show()
+            return
+        } catch (_: Exception) {
+            // Older Android versions do not expose the screen-specific API.
+        }
+        openWallpaperPicker(component, label)
+    }
+
+    private fun openWallpaperPicker(component: ComponentName, label: String) {
         val intent = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
             putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, component)
         }
