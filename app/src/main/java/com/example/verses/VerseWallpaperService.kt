@@ -59,142 +59,153 @@ class VerseWallpaperService : WallpaperService() {
                 val wordsJson = item.optJSONArray("words") ?: JSONArray()
                 val words = (0 until wordsJson.length()).map { wordIndex ->
                     val word = wordsJson.getJSONObject(wordIndex)
-                    Word(
-                        arabic = word.optString("ar"),
-                        english = word.optString("en"),
-                        transliteration = word.optString("tr")
-                    )
+                    Word(word.optString("ar"), word.optString("en"), word.optString("tr"))
                 }
                 Verse(
                     arabic = item.optString("ar"),
                     english = item.optString("en"),
                     reference = item.optString("ref"),
+                    surah = item.optString("surah"),
+                    surahMeaning = item.optString("surahMeaning"),
+                    ayah = item.optInt("ayah"),
+                    context = item.optString("context"),
                     words = words
                 )
             }
         }
 
         private fun chooseVerse() {
-            if (verses.isNotEmpty()) {
-                currentVerse = verses[random.nextInt(verses.size)]
-            }
+            if (verses.isNotEmpty()) currentVerse = verses[random.nextInt(verses.size)]
         }
 
         private fun drawFrame() {
-            val holder = surfaceHolder
-            val canvas = try {
-                holder.lockCanvas()
-            } catch (_: Exception) {
-                null
-            } ?: return
-
-            try {
-                drawWallpaper(canvas, currentVerse)
-            } finally {
-                holder.unlockCanvasAndPost(canvas)
-            }
+            val canvas = try { surfaceHolder.lockCanvas() } catch (_: Exception) { null } ?: return
+            try { drawWallpaper(canvas, currentVerse) } finally { surfaceHolder.unlockCanvasAndPost(canvas) }
         }
 
         private fun drawWallpaper(canvas: Canvas, verse: Verse?) {
             val width = canvas.width.toFloat()
             val height = canvas.height.toFloat()
             val scale = min(width, height) / 1080f
-            val margin = 72f * scale
+            val horizontalMargin = max(32f * scale, min(width * 0.09f, 88f * scale))
+            val colors = themeColors()
 
-            canvas.drawRect(
-                0f, 0f, width, height,
-                Paint().apply {
-                    shader = LinearGradient(
-                        0f, 0f, width, height,
-                        Color.rgb(7, 25, 24),
-                        Color.rgb(24, 65, 54),
-                        Shader.TileMode.CLAMP
-                    )
-                }
-            )
-
+            canvas.drawRect(0f, 0f, width, height, Paint().apply {
+                shader = LinearGradient(0f, 0f, width, height, colors.first, colors.second, Shader.TileMode.CLAMP)
+            })
             if (verse == null) return
 
+            val contentWidth = width - (horizontalMargin * 2f)
             val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(168, 211, 190)
-                textSize = 24f * scale
+                color = Color.argb(215, 255, 255, 255)
+                textSize = max(13f, 23f * scale)
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                 letterSpacing = 0.12f
             }
-            canvas.drawText("VERSE ON UNLOCK", margin, margin, labelPaint)
-
             val arabicPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
-                textSize = 54f * scale
+                textSize = max(25f, min(56f * scale, contentWidth / 10f))
                 typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
                 textAlign = Paint.Align.CENTER
             }
-            val arabicY = margin + 118f * scale
-            canvas.drawText(verse.arabic, width / 2f, arabicY, arabicPaint)
-
             val englishPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(224, 239, 231)
-                textSize = 22f * scale
+                color = Color.argb(238, 255, 255, 255)
+                textSize = max(15f, min(23f * scale, contentWidth / 22f))
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                 textAlign = Paint.Align.CENTER
             }
-            val english = verse.english.replace(Regex("\\[\\d+\\]"), "")
-            drawWrappedText(canvas, english, width / 2f, arabicY + 64f * scale, width - 2f * margin, englishPaint, 2)
-
             val referencePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(158, 201, 179)
-                textSize = 18f * scale
+                color = Color.argb(215, 255, 255, 255)
+                textSize = max(13f, 18f * scale)
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.ITALIC)
                 textAlign = Paint.Align.CENTER
             }
-            canvas.drawText(verse.reference, width / 2f, arabicY + 150f * scale, referencePaint)
-
-            val guideTop = arabicY + 205f * scale
-            val guideLabel = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            val contextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(220, 255, 255, 255)
+                textSize = max(12f, 15f * scale)
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                isSubpixelText = true
+            }
+            val labelHeight = labelPaint.fontMetrics.bottom - labelPaint.fontMetrics.top
+            val arabicHeight = arabicPaint.fontMetrics.bottom - arabicPaint.fontMetrics.top
+            val referenceHeight = referencePaint.fontMetrics.bottom - referencePaint.fontMetrics.top
+            val english = verse.english.replace(Regex("\\[\\d+\\]"), "").replace(Regex("\\s+"), " ").trim()
+            val englishLayout = buildCenteredLayout(english, contentWidth, englishPaint)
+            val contextText = "Context: ${verse.context}"
+            val contextLayout = buildCenteredTextLayout(contextText, contentWidth, contextPaint)
+            val pairs = verse.words.joinToString("   ·   ") { word -> "${word.arabic} — ${word.english}" }
+            val guideSize = max(9f, min(17f * scale, contentWidth / 28f))
+            val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.rgb(245, 199, 105)
-                textSize = 17f * scale
+                textSize = guideSize
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             }
-            canvas.drawText("WORD BY WORD", margin, guideTop, guideLabel)
+            val guideHeight = guidePaint.fontMetrics.bottom - guidePaint.fontMetrics.top
 
-            val pairs = verse.words.joinToString("   ·   ") { word ->
-                "${word.arabic} — ${word.english}"
+            val maxWordHeight = height * 0.42f
+            var wordSize = max(8f, min(17f * scale, contentWidth / 28f))
+            var wordLayout = buildWordLayout(pairs, contentWidth, wordSize)
+            while (wordLayout.height > maxWordHeight && wordSize > 8f) {
+                wordSize -= 0.75f
+                wordLayout = buildWordLayout(pairs, contentWidth, wordSize)
             }
-            val availableHeight = height - guideTop - margin
-            var wordSize = 17f * scale
-            var layout = buildLayout(pairs, width - 2f * margin, wordSize)
-            while (layout.height > availableHeight && wordSize > 9f * scale) {
-                wordSize -= 1f * scale
-                layout = buildLayout(pairs, width - 2f * margin, wordSize)
-            }
+
+            val totalHeight = labelHeight + (18f * scale) + arabicHeight + (16f * scale) + englishLayout.height + (14f * scale) + referenceHeight + (8f * scale) + contextLayout.height + (28f * scale) + guideHeight + (12f * scale) + wordLayout.height
+            var y = max(28f, (height - totalHeight) / 2f)
+            val center = width / 2f
+
+            canvas.drawText("VERSE ON UNLOCK", horizontalMargin, y - labelPaint.fontMetrics.top, labelPaint)
+            y += labelHeight + (18f * scale)
+            canvas.drawText(verse.arabic, center, y - arabicPaint.fontMetrics.top, arabicPaint)
+            y += arabicHeight + (16f * scale)
             canvas.save()
-            canvas.translate(margin, guideTop + 28f * scale)
-            layout.draw(canvas)
+            canvas.translate(center - contentWidth / 2f, y)
+            englishLayout.draw(canvas)
+            canvas.restore()
+            y += englishLayout.height + (14f * scale)
+            canvas.drawText("Surah ${verse.surah} · Ayah ${verse.ayah} · ${verse.surahMeaning}", center, y - referencePaint.fontMetrics.top, referencePaint)
+            y += referenceHeight + (8f * scale)
+            canvas.save()
+            canvas.translate(center - contentWidth / 2f, y)
+            contextLayout.draw(canvas)
+            canvas.restore()
+            y += contextLayout.height + (28f * scale)
+            canvas.drawText("WORD BY WORD", horizontalMargin, y - guidePaint.fontMetrics.top, guidePaint)
+            y += guideHeight + (12f * scale)
+            canvas.save()
+            canvas.translate(horizontalMargin, y)
+            wordLayout.draw(canvas)
             canvas.restore()
         }
 
-        private fun drawWrappedText(canvas: Canvas, text: String, centerX: Float, top: Float, maxWidth: Float, paint: Paint, maxLines: Int) {
-            val layout = StaticLayout.Builder.obtain(
-                text, 0, text.length,
-                TextPaint(paint), maxWidth.toInt()
-            ).setAlignment(Layout.Alignment.ALIGN_CENTER).setMaxLines(maxLines).build()
-            canvas.save()
-            canvas.translate(centerX - maxWidth / 2f, top)
-            layout.draw(canvas)
-            canvas.restore()
+        private fun themeColors(): Pair<Int, Int> {
+            return when (getSharedPreferences("wallpaper_settings", MODE_PRIVATE).getString("theme", "forest")) {
+                "midnight" -> Color.rgb(8, 17, 42) to Color.rgb(32, 52, 100)
+                "sand" -> Color.rgb(52, 35, 24) to Color.rgb(126, 83, 47)
+                "rose" -> Color.rgb(51, 24, 38) to Color.rgb(112, 52, 72)
+                else -> Color.rgb(7, 25, 24) to Color.rgb(24, 65, 54)
+            }
         }
 
-        private fun buildLayout(text: String, width: Float, size: Float): StaticLayout {
+        private fun buildCenteredLayout(text: String, width: Float, paint: Paint): StaticLayout {
+            return StaticLayout.Builder.obtain(text, 0, text.length, TextPaint(paint), width.toInt())
+                .setAlignment(Layout.Alignment.ALIGN_CENTER).setIncludePad(true).setMaxLines(4).build()
+        }
+
+        private fun buildCenteredTextLayout(text: String, width: Float, paint: TextPaint): StaticLayout {
+            return StaticLayout.Builder.obtain(text, 0, text.length, paint, width.toInt())
+                .setAlignment(Layout.Alignment.ALIGN_CENTER).setIncludePad(true).setMaxLines(3).build()
+        }
+
+        private fun buildWordLayout(text: String, width: Float, size: Float): StaticLayout {
             val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(232, 244, 237)
+                color = Color.argb(242, 255, 255, 255)
                 textSize = size
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                 isSubpixelText = true
             }
             return StaticLayout.Builder.obtain(text, 0, text.length, paint, width.toInt())
-                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                .setIncludePad(true)
-                .build()
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL).setIncludePad(true).build()
         }
     }
 
@@ -202,12 +213,11 @@ class VerseWallpaperService : WallpaperService() {
         val arabic: String,
         val english: String,
         val reference: String,
+        val surah: String,
+        val surahMeaning: String,
+        val ayah: Int,
+        val context: String,
         val words: List<Word>
     )
-
-    private data class Word(
-        val arabic: String,
-        val english: String,
-        val transliteration: String
-    )
+    private data class Word(val arabic: String, val english: String, val transliteration: String)
 }

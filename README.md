@@ -2,6 +2,8 @@
 
 A free Android live wallpaper that shows a fresh Quran verse whenever your phone wakes. It also shows the English meaning of each word to help you learn Arabic naturally over time.
 
+Built by [Mohamed Afnnan](https://github.com/mohamedafnnan).
+
 ## Download the APK
 
 **[Download the latest APK from the successful build](https://github.com/mohamedafnnan/verse-on-unlock/actions/runs/46251230498)**
@@ -32,10 +34,22 @@ That is all. Once it is selected as your wallpaper, Android starts it automatica
 - All 6,236 Quran ayahs bundled offline.
 - Arabic verse text.
 - Saheeh International English translation.
-- Surah and ayah reference.
+- Clearly labeled Surah, ayah number, verse translation, and a short context summary.
 - Word-by-word Arabic and English glosses for learning.
 - Transliteration data bundled for future learning features.
-- A dark green, low-distraction wallpaper design.
+- A responsive layout that centers and scales the content for different phone screen sizes and orientations.
+- Four selectable background themes: Forest green, Midnight blue, Warm sand, and Rose dusk.
+- A custom Verse on Unlock launcher icon and an in-app link to the source repository.
+
+## Customizing the wallpaper
+
+Open the app before setting the wallpaper to choose a background color theme. The selected theme is saved on the device and used by the live wallpaper. The wallpaper automatically adapts its spacing and text size to the available screen dimensions instead of placing the content at a fixed top position.
+
+Every wallpaper refresh includes the Surah name, ayah number, the verse itself, its English translation, and a short chapter-level context line before the word-by-word learning guide.
+
+## Creator
+
+Verse on Unlock was built by **[Mohamed Afnnan](https://github.com/mohamedafnnan)**. The source code is available in this [GitHub repository](https://github.com/mohamedafnnan/verse-on-unlock).
 
 ## Updating
 
