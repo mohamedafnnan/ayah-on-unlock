@@ -2,9 +2,7 @@ package com.example.verses
 
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.Shader
 import android.graphics.Typeface
 import android.service.wallpaper.WallpaperService
 import android.text.Layout
@@ -96,38 +94,40 @@ class VerseWallpaperService : WallpaperService() {
             val showReference = preferences.getBoolean("show_reference", true)
             val showWords = preferences.getBoolean("show_words", true)
             val showContext = preferences.getBoolean("show_context", true)
+            val lightBackground = preferences.getString("theme", "black") == "white"
+            val primaryText = if (lightBackground) Color.rgb(24, 24, 24) else Color.WHITE
+            val secondaryText = if (lightBackground) Color.rgb(55, 55, 55) else Color.argb(245, 255, 255, 255)
+            val guideText = if (lightBackground) Color.rgb(16, 78, 58) else Color.rgb(255, 211, 116)
 
-            canvas.drawRect(0f, 0f, width, height, Paint().apply {
-                shader = LinearGradient(0f, 0f, width, height, colors.first, colors.second, Shader.TileMode.CLAMP)
-            })
+            canvas.drawColor(colors.first)
             if (verse == null) return
 
             val arabicPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE
+                color = primaryText
                 textSize = max(34f, min(72f * scale, contentWidth / 7.8f))
                 typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
                 textAlign = Paint.Align.CENTER
             }
             val englishPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.argb(245, 255, 255, 255)
+                color = secondaryText
                 textSize = max(19f, min(29f * scale, contentWidth / 17f))
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                 textAlign = Paint.Align.CENTER
             }
             val referencePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.argb(225, 255, 255, 255)
+                color = secondaryText
                 textSize = max(16f, 22f * scale)
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                 textAlign = Paint.Align.CENTER
             }
             val contextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.argb(230, 255, 255, 255)
+                color = secondaryText
                 textSize = max(15f, 19f * scale)
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                 isSubpixelText = true
             }
             val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(255, 211, 116)
+                color = guideText
                 textSize = max(15f, 20f * scale)
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                 textAlign = Paint.Align.CENTER
@@ -249,23 +249,10 @@ class VerseWallpaperService : WallpaperService() {
         }
 
         private fun themeColors(): Pair<Int, Int> {
-            val custom = getSharedPreferences("wallpaper_settings", MODE_PRIVATE).getString("custom_color", null)
-            if (!custom.isNullOrBlank()) {
-                try {
-                    val start = Color.parseColor(custom)
-                    val end = Color.rgb(
-                        min(255, (Color.red(start) * 1.25f).toInt() + 10),
-                        min(255, (Color.green(start) * 1.25f).toInt() + 10),
-                        min(255, (Color.blue(start) * 1.25f).toInt() + 10)
-                    )
-                    return start to end
-                } catch (_: IllegalArgumentException) { }
-            }
-            return when (getSharedPreferences("wallpaper_settings", MODE_PRIVATE).getString("theme", "forest")) {
-                "midnight" -> Color.rgb(8, 17, 42) to Color.rgb(32, 52, 100)
-                "sand" -> Color.rgb(52, 35, 24) to Color.rgb(126, 83, 47)
-                "rose" -> Color.rgb(51, 24, 38) to Color.rgb(112, 52, 72)
-                else -> Color.rgb(7, 25, 24) to Color.rgb(24, 65, 54)
+            return if (getSharedPreferences("wallpaper_settings", MODE_PRIVATE).getString("theme", "black") == "white") {
+                Color.WHITE to Color.WHITE
+            } else {
+                Color.BLACK to Color.BLACK
             }
         }
     }

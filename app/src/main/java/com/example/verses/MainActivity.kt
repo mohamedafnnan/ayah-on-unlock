@@ -12,7 +12,6 @@ import android.widget.Toast
 import android.view.Gravity
 import android.widget.Button
 import android.widget.CheckBox
-import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -20,10 +19,8 @@ import android.widget.TextView
 class MainActivity : Activity() {
     private val preferences by lazy { getSharedPreferences("wallpaper_settings", MODE_PRIVATE) }
     private val themes = listOf(
-        Theme("Forest green", "forest", Color.rgb(7, 25, 24), Color.rgb(24, 65, 54)),
-        Theme("Midnight blue", "midnight", Color.rgb(8, 17, 42), Color.rgb(32, 52, 100)),
-        Theme("Warm sand", "sand", Color.rgb(52, 35, 24), Color.rgb(126, 83, 47)),
-        Theme("Rose dusk", "rose", Color.rgb(51, 24, 38), Color.rgb(112, 52, 72))
+        Theme("Black", "black", Color.BLACK, Color.BLACK),
+        Theme("White", "white", Color.WHITE, Color.WHITE)
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -68,7 +65,7 @@ class MainActivity : Activity() {
             button.apply {
                 text = theme.label
                 isAllCaps = false
-                setTextColor(Color.WHITE)
+                setTextColor(if (theme.key == "white") Color.BLACK else Color.WHITE)
                 background = GradientDrawable(
                     GradientDrawable.Orientation.LEFT_RIGHT,
                     intArrayOf(theme.startColor, theme.endColor)
@@ -83,7 +80,7 @@ class MainActivity : Activity() {
             root.addView(button, LinearLayout.LayoutParams(-1, (52 * density).toInt()).apply {
                 bottomMargin = (8 * density).toInt()
             })
-            if (preferences.getString("theme", "forest") == theme.key) {
+            if (preferences.getString("theme", "black") == theme.key) {
                 selectedLabel.text = "Selected: ${theme.label}"
                 renderSelection(button, theme)
             }
@@ -100,34 +97,6 @@ class MainActivity : Activity() {
         addVisibilityToggle(root, "Surah and ayah reference", "show_reference", true)
         addVisibilityToggle(root, "Word-by-word cards", "show_words", true)
         addVisibilityToggle(root, "Descriptive context", "show_context", true)
-
-        root.addView(TextView(this).apply {
-            text = "Use any background color"
-            textSize = 16f
-            setTextColor(Color.rgb(20, 58, 47))
-            setPadding(0, (16 * density).toInt(), 0, (4 * density).toInt())
-        })
-        val colorInput = EditText(this).apply {
-            hint = "Enter a color, for example #123C35"
-            setText(preferences.getString("custom_color", ""))
-            inputType = android.text.InputType.TYPE_CLASS_TEXT
-            setSingleLine(true)
-        }
-        root.addView(colorInput, LinearLayout.LayoutParams(-1, (54 * density).toInt()))
-        root.addView(Button(this).apply {
-            text = "Apply custom color"
-            isAllCaps = false
-            setOnClickListener {
-                val value = colorInput.text.toString().trim()
-                try {
-                    Color.parseColor(value)
-                    preferences.edit().putString("custom_color", value).apply()
-                    colorInput.error = null
-                } catch (_: IllegalArgumentException) {
-                    colorInput.error = "Use a valid color such as #123C35"
-                }
-            }
-        })
 
         root.addView(TextView(this).apply {
             text = "Choose where the wallpaper appears"

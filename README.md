@@ -37,7 +37,7 @@ That is all. Once it is selected as your wallpaper, Android starts it automatica
 - Word-by-word Arabic and English glosses for learning.
 - Transliteration data bundled for future learning features.
 - A responsive layout that centers and scales the content for different phone screen sizes and orientations.
-- Four selectable background themes: Forest green, Midnight blue, Warm sand, and Rose dusk.
+- Two selectable solid background colors: Black and White, with automatically contrasting text.
 - A custom Verse on Unlock launcher icon and an in-app link to the source repository.
 
 ## Customizing the wallpaper
@@ -45,7 +45,7 @@ That is all. Once it is selected as your wallpaper, Android starts it automatica
 Open the app before setting the wallpaper to customize it. You can:
 
 - Choose which sections appear: Arabic verse, English translation, Surah and ayah reference, word-by-word cards, and descriptive context.
-- Choose one of the preset background themes or enter any custom background color as a hex value such as `#123C35`.
+- Choose a solid black or white background; the text automatically switches to a readable contrasting color.
 - Keep the composition centered with a clear margin on both sides. Text and cards scale for different screen sizes and orientations.
 
 The wallpaper itself does **not** display the app title. Every enabled wallpaper section is centered for readability. The word-by-word guide uses individual two-line cards, with the Arabic word above its English meaning. The longer descriptive context appears at the bottom of the composition.
