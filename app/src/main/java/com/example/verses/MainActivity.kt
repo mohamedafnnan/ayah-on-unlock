@@ -9,9 +9,11 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
-import android.view.View
 import android.widget.Button
+import android.widget.CheckBox
+import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 
 class MainActivity : Activity() {
@@ -86,6 +88,46 @@ class MainActivity : Activity() {
             }
         }
 
+        root.addView(TextView(this).apply {
+            text = "Choose what appears"
+            textSize = 16f
+            setTextColor(Color.rgb(20, 58, 47))
+            setPadding(0, (16 * density).toInt(), 0, (4 * density).toInt())
+        })
+        addVisibilityToggle(root, "Arabic verse", "show_arabic", true)
+        addVisibilityToggle(root, "English translation", "show_translation", true)
+        addVisibilityToggle(root, "Surah and ayah reference", "show_reference", true)
+        addVisibilityToggle(root, "Word-by-word cards", "show_words", true)
+        addVisibilityToggle(root, "Descriptive context", "show_context", true)
+
+        root.addView(TextView(this).apply {
+            text = "Use any background color"
+            textSize = 16f
+            setTextColor(Color.rgb(20, 58, 47))
+            setPadding(0, (16 * density).toInt(), 0, (4 * density).toInt())
+        })
+        val colorInput = EditText(this).apply {
+            hint = "Enter a color, for example #123C35"
+            setText(preferences.getString("custom_color", ""))
+            inputType = android.text.InputType.TYPE_CLASS_TEXT
+            setSingleLine(true)
+        }
+        root.addView(colorInput, LinearLayout.LayoutParams(-1, (54 * density).toInt()))
+        root.addView(Button(this).apply {
+            text = "Apply custom color"
+            isAllCaps = false
+            setOnClickListener {
+                val value = colorInput.text.toString().trim()
+                try {
+                    Color.parseColor(value)
+                    preferences.edit().putString("custom_color", value).apply()
+                    colorInput.error = null
+                } catch (_: IllegalArgumentException) {
+                    colorInput.error = "Use a valid color such as #123C35"
+                }
+            }
+        })
+
         root.addView(Button(this).apply {
             text = "Set Verse on Unlock wallpaper"
             isAllCaps = false
@@ -122,7 +164,20 @@ class MainActivity : Activity() {
             setPadding(0, (18 * density).toInt(), 0, 0)
         })
 
-        setContentView(root)
+        val scroll = ScrollView(this)
+        scroll.addView(root)
+        setContentView(scroll)
+    }
+
+    private fun addVisibilityToggle(root: LinearLayout, label: String, key: String, defaultValue: Boolean) {
+        val toggle = CheckBox(this).apply {
+            text = label
+            isChecked = preferences.getBoolean(key, defaultValue)
+            setOnCheckedChangeListener { _, checked ->
+                preferences.edit().putBoolean(key, checked).apply()
+            }
+        }
+        root.addView(toggle)
     }
 
     private fun renderSelection(button: Button, theme: Theme) {
