@@ -1,0 +1,61 @@
+# Verse on Unlock
+
+A free Android live wallpaper that shows a fresh Quran verse whenever your phone wakes. It also shows the English meaning of each word to help you learn Arabic naturally over time.
+
+## Install the APK
+
+1. Open the repository’s [Actions page](https://github.com/mohamedafnnan/verse-on-unlock/actions/workflows/build.yml).
+2. Open the newest successful **Build APK** run.
+3. Scroll to **Artifacts** and download **verse-on-unlock-apk**.
+4. Extract the downloaded ZIP file.
+5. Open `app-debug.apk` on your Android phone and install it.
+6. If Android asks, allow your browser or file manager to **install unknown apps**. This is only needed because the APK is downloaded directly rather than through Google Play.
+
+The APK is a debug build for personal testing. It does not require an account, internet connection, overlay permission, notification permission, or an always-running background service.
+
+## Set it as your wallpaper
+
+1. Open **Verse on Unlock** after installation.
+2. Tap **Set Verse on Unlock wallpaper**.
+3. Confirm the Android wallpaper preview.
+4. Choose **Home screen**, **Lock screen**, or **Home and lock screens**.
+
+That is all. Once it is selected as your wallpaper, Android starts it automatically. The app picks a fresh verse when the wallpaper becomes visible after your phone wakes.
+
+## What is included
+
+- All 6,236 Quran ayahs bundled offline.
+- Arabic verse text.
+- Saheeh International English translation.
+- Surah and ayah reference.
+- Word-by-word Arabic and English glosses for learning.
+- Transliteration data bundled for future learning features.
+- A dark green, low-distraction wallpaper design.
+
+## Updating
+
+To install a newer version, download the newest successful APK from the [Build APK workflow](https://github.com/mohamedafnnan/verse-on-unlock/actions/workflows/build.yml) and install it over the existing version. Your current wallpaper selection should remain available; if it is not active, open the app and set it again.
+
+## Troubleshooting
+
+**The APK will not install:** enable **Install unknown apps** for the browser or file manager you used to open it, then try again.
+
+**The wallpaper does not change:** open the phone’s wallpaper settings, select **Verse on Unlock**, and apply it to the desired screen. Some Android launchers only refresh a live wallpaper when the screen wakes or when the home screen becomes visible.
+
+**The text looks too small:** this version prioritizes showing the full word-by-word line. The verse and learning layout automatically scale to the phone’s screen size.
+
+**I want to remove it:** open Android wallpaper settings and select another wallpaper.
+
+## Build from source
+
+The project is a standard Android Gradle project. GitHub Actions builds the debug APK automatically with Java 17, Gradle 8.7, and Android Gradle Plugin 8.5.2. To build locally with Gradle installed:
+
+```bash
+gradle assembleDebug
+```
+
+The APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
+
+## Quran data attribution
+
+See [QURAN_DATA_SOURCES.md](QURAN_DATA_SOURCES.md) for the Arabic text, English translation, word-by-word data sources, and license information.
