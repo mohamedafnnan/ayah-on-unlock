@@ -90,6 +90,12 @@ class VerseWallpaperService : WallpaperService() {
             val contentWidth = width - (sideMargin * 2f)
             val center = width / 2f
             val colors = themeColors()
+            val preferences = getSharedPreferences("wallpaper_settings", MODE_PRIVATE)
+            val showArabic = preferences.getBoolean("show_arabic", true)
+            val showTranslation = preferences.getBoolean("show_translation", true)
+            val showReference = preferences.getBoolean("show_reference", true)
+            val showWords = preferences.getBoolean("show_words", true)
+            val showContext = preferences.getBoolean("show_context", true)
 
             canvas.drawRect(0f, 0f, width, height, Paint().apply {
                 shader = LinearGradient(0f, 0f, width, height, colors.first, colors.second, Shader.TileMode.CLAMP)
@@ -127,42 +133,63 @@ class VerseWallpaperService : WallpaperService() {
                 textAlign = Paint.Align.CENTER
             }
 
-            val arabicHeight = arabicPaint.fontMetrics.bottom - arabicPaint.fontMetrics.top
             val english = verse.english.replace(Regex("\\[\\d+\\]"), "").replace(Regex("\\s+"), " ").trim()
-            val englishLayout = buildCenteredLayout(english, contentWidth, englishPaint, 4)
-            val contextLayout = buildCenteredLayout("Context: ${verse.context}", contentWidth, contextPaint, 3)
-            val wordLayout = fitWordCards(verse.words, contentWidth, height, scale)
+            val arabicHeight = arabicPaint.fontMetrics.bottom - arabicPaint.fontMetrics.top
+            val englishLayout = if (showTranslation) buildCenteredLayout(english, contentWidth, englishPaint, 4) else null
+            val contextText = "This passage comes from a chapter focused on ${verse.context}. Reflect on how this message can shape faith, character, and everyday life."
+            val contextLayout = if (showContext) buildCenteredLayout(contextText, contentWidth, contextPaint, 5) else null
+            val wordLayout = if (showWords) fitWordCards(verse.words, contentWidth, height, scale) else null
             val referenceHeight = referencePaint.fontMetrics.bottom - referencePaint.fontMetrics.top
             val guideHeight = guidePaint.fontMetrics.bottom - guidePaint.fontMetrics.top
-            val fixedHeight = arabicHeight + 18f * scale + englishLayout.height + 18f * scale + referenceHeight + 14f * scale + contextLayout.height + 28f * scale + guideHeight + 14f * scale
-            val totalHeight = fixedHeight + wordLayout.height
+            val gap = 18f * scale
+            var totalHeight = 0f
+            if (showArabic) totalHeight += arabicHeight
+            if (showTranslation) totalHeight += gap + englishLayout!!.height
+            if (showReference) totalHeight += gap + referenceHeight
+            if (showWords) totalHeight += 28f * scale + guideHeight + 14f * scale + wordLayout!!.height
+            if (showContext) totalHeight += 28f * scale + contextLayout!!.height
             var y = max(24f, (height - totalHeight) / 2f)
 
-            canvas.drawText(verse.arabic, center, y - arabicPaint.fontMetrics.top, arabicPaint)
-            y += arabicHeight + 18f * scale
+            if (showArabic) {
+                canvas.drawText(verse.arabic, center, y - arabicPaint.fontMetrics.top, arabicPaint)
+                y += arabicHeight
+            }
 
-            canvas.save()
-            canvas.translate(center - contentWidth / 2f, y)
-            englishLayout.draw(canvas)
-            canvas.restore()
-            y += englishLayout.height + 18f * scale
+            if (showTranslation) {
+                y += gap
+                canvas.save()
+                canvas.translate(center - contentWidth / 2f, y)
+                englishLayout!!.draw(canvas)
+                canvas.restore()
+                y += englishLayout.height
+            }
 
-            canvas.drawText("Surah ${verse.surah} · Ayah ${verse.ayah} · ${verse.surahMeaning}", center, y - referencePaint.fontMetrics.top, referencePaint)
-            y += referenceHeight + 14f * scale
+            if (showReference) {
+                y += gap
+                canvas.drawText("Surah ${verse.surah} · Ayah ${verse.ayah} · ${verse.surahMeaning}", center, y - referencePaint.fontMetrics.top, referencePaint)
+                y += referenceHeight
+            }
 
-            canvas.save()
-            canvas.translate(center - contentWidth / 2f, y)
-            contextLayout.draw(canvas)
-            canvas.restore()
-            y += contextLayout.height + 28f * scale
+            if (showWords) {
+                y += 28f * scale
+                canvas.drawText("WORD BY WORD", center, y - guidePaint.fontMetrics.top, guidePaint)
+                y += guideHeight + 14f * scale
+                canvas.save()
+                canvas.translate(sideMargin, y)
+                wordLayout!!.draw(canvas)
+                canvas.restore()
+                y += wordLayout.height
+            }
 
-            canvas.drawText("WORD BY WORD", center, y - guidePaint.fontMetrics.top, guidePaint)
-            y += guideHeight + 14f * scale
-
-            canvas.save()
-            canvas.translate(sideMargin, y)
-            wordLayout.draw(canvas)
-            canvas.restore()
+            if (showContext) {
+                y += 28f * scale
+                canvas.drawText("CONTEXT", center, y - guidePaint.fontMetrics.top, guidePaint)
+                y += guideHeight + 10f * scale
+                canvas.save()
+                canvas.translate(center - contentWidth / 2f, y)
+                contextLayout!!.draw(canvas)
+                canvas.restore()
+            }
         }
 
         private fun fitWordCards(words: List<Word>, width: Float, height: Float, scale: Float): WordCardLayout {
@@ -214,6 +241,18 @@ class VerseWallpaperService : WallpaperService() {
         }
 
         private fun themeColors(): Pair<Int, Int> {
+            val custom = getSharedPreferences("wallpaper_settings", MODE_PRIVATE).getString("custom_color", null)
+            if (!custom.isNullOrBlank()) {
+                try {
+                    val start = Color.parseColor(custom)
+                    val end = Color.rgb(
+                        min(255, (Color.red(start) * 1.25f).toInt() + 10),
+                        min(255, (Color.green(start) * 1.25f).toInt() + 10),
+                        min(255, (Color.blue(start) * 1.25f).toInt() + 10)
+                    )
+                    return start to end
+                } catch (_: IllegalArgumentException) { }
+            }
             return when (getSharedPreferences("wallpaper_settings", MODE_PRIVATE).getString("theme", "forest")) {
                 "midnight" -> Color.rgb(8, 17, 42) to Color.rgb(32, 52, 100)
                 "sand" -> Color.rgb(52, 35, 24) to Color.rgb(126, 83, 47)
@@ -234,7 +273,7 @@ class VerseWallpaperService : WallpaperService() {
         private val englishPaint: Paint
     ) {
         val height: Float
-            get() = rows.size * cardHeight + max(0f, rows.size - 1) * gap
+            get() = rows.size * cardHeight + max(0, rows.size - 1).toFloat() * gap
 
         fun draw(canvas: Canvas) {
             rows.forEachIndexed { rowIndex, row ->
