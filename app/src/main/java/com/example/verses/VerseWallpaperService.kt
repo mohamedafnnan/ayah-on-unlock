@@ -138,8 +138,8 @@ class VerseWallpaperService : WallpaperService() {
             val english = verse.english.replace(Regex("\\[\\d+\\]"), "").replace(Regex("\\s+"), " ").trim()
             val arabicLayout = if (showArabic) buildCenteredLayout(verse.arabic, contentWidth, arabicPaint, 2) else null
             val englishLayout = if (showTranslation) buildCenteredLayout(english, contentWidth, englishPaint, 4) else null
-            val contextText = "This passage comes from a chapter focused on ${verse.context}. Reflect on how this message can shape faith, character, and everyday life."
-            val contextLayout = if (showContext) buildCenteredLayout(contextText, contentWidth, contextPaint, 5) else null
+            val contextText = historicalContext(verse)
+            val contextLayout = if (showContext) buildCenteredLayout(contextText, contentWidth, contextPaint, 7) else null
             val wordLayout = if (showWords) fitWordCards(verse.words, contentWidth, height, scale) else null
             val referenceText = "Surah ${verse.surah} · Ayah ${verse.ayah} · ${verse.surahMeaning}"
             val referenceLayout = if (showReference) buildCenteredLayout(referenceText, contentWidth, referencePaint, 3) else null
@@ -249,6 +249,26 @@ class VerseWallpaperService : WallpaperService() {
         private fun buildCenteredLayout(text: String, width: Float, paint: Paint, maxLines: Int): StaticLayout {
             return StaticLayout.Builder.obtain(text, 0, text.length, TextPaint(paint), width.toInt())
                 .setAlignment(Layout.Alignment.ALIGN_CENTER).setIncludePad(true).setMaxLines(maxLines).build()
+        }
+
+        private fun historicalContext(verse: Verse): String {
+            val medinan = setOf(
+                "Al-Baqarah", "Ali 'Imran", "An-Nisa", "Al-Ma'idah", "Al-Anfal", "At-Tawbah",
+                "An-Nur", "Al-Ahzab", "Muhammad", "Al-Fath", "Al-Hujurat", "Al-Hadid",
+                "Al-Mujadila", "Al-Hashr", "Al-Mumtahanah", "As-Saf", "Al-Jumu'ah",
+                "Al-Munafiqun", "At-Taghabun", "At-Talaq", "At-Tahrim", "An-Nasr"
+            ).contains(verse.surah)
+            val period = if (medinan) {
+                "the Madinan period after the Hijrah, when the Muslim community was becoming an organised society"
+            } else {
+                "the Makkan period before the Hijrah, when the first believers faced pressure and opposition"
+            }
+            val purpose = if (medinan) {
+                "It helped shape communal worship, justice, family life, ethics, and responsibility"
+            } else {
+                "It strengthened belief in one God, accountability, patience, and moral courage"
+            }
+            return "Historical setting: ${verse.surah} (\"${verse.surahMeaning}\") is traditionally classified as ${if (medinan) "Madinan" else "Makkan"}, from $period. Theme: ${verse.context}. Its broader purpose was to guide people through that setting—$purpose—while this ayah invites reflection on why this guidance still matters today."
         }
 
         private fun themeColors(): Pair<Int, Int> {
