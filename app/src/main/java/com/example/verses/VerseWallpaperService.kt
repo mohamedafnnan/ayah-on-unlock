@@ -118,7 +118,7 @@ class VerseWallpaperService : WallpaperService() {
                 }
             }
             check(translations.size == 6236 && verses.size == 6236) { "Malayalam translation has an unexpected ayah count" }
-            check(verses.all { translations.containsKey(it.chapterNumber to it.ayah }) ) {
+            check(verses.all { translations.containsKey(it.chapterNumber to it.ayah) }) {
                 "Malayalam translations do not align with the bundled Quran verses"
             }
             return translations
