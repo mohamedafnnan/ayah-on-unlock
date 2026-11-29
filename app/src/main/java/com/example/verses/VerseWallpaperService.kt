@@ -258,7 +258,7 @@ class VerseWallpaperService : WallpaperService() {
                     } finally {
                         canvas.restoreToCount(wordSave)
                     }
-                    y += wordLayout.height
+                    y += wordLayout!!.height
                 }
                 if (includeContext) {
                     beginSection()
