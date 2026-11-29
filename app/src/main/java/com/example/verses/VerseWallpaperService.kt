@@ -189,6 +189,21 @@ class VerseWallpaperService : WallpaperService() {
                         englishLayout = buildCenteredLayout(english, safeWidth, englishPaint, TextDirectionHeuristics.LTR)
                     }
                 }
+                // Only for an extreme viewport: preserve every character rather than letting the safe-area clip hide text.
+                while (coreHeight() > safeHeight) {
+                    var reduced = false
+                    if (arabicLayout != null && arabicPaint.textSize > 1f) {
+                        arabicPaint.textSize = max(1f, arabicPaint.textSize * 0.9f)
+                        arabicLayout = buildCenteredLayout(verse.arabic, safeWidth, arabicPaint, TextDirectionHeuristics.RTL)
+                        reduced = true
+                    }
+                    if (englishLayout != null && englishPaint.textSize > 1f) {
+                        englishPaint.textSize = max(1f, englishPaint.textSize * 0.9f)
+                        englishLayout = buildCenteredLayout(english, safeWidth, englishPaint, TextDirectionHeuristics.LTR)
+                        reduced = true
+                    }
+                    if (!reduced) break
+                }
 
                 var includeReference = showReference
                 var includeWords = showWords
