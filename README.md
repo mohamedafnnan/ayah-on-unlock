@@ -6,13 +6,13 @@ Built by [Mohamed Afnnan](https://github.com/mohamedafnnan).
 
 ## Download the APK
 
-**[Download the latest APK from the successful build](https://github.com/mohamedafnnan/verse-on-unlock/actions/runs/46253510677)**
+**[Download the latest APK from the successful build](https://github.com/mohamedafnnan/verse-on-unlock/actions/runs/46253970576)**
 
 On that page, scroll to **Artifacts**, download **verse-on-unlock-apk**, and extract the ZIP file to get `app-debug.apk`.
 
 ## Install the APK
 
-1. Open the [successful Build APK run](https://github.com/mohamedafnnan/verse-on-unlock/actions/runs/46253510677), or use the [Actions page](https://github.com/mohamedafnnan/verse-on-unlock/actions/workflows/build.yml) for newer builds.
+1. Open the [successful Build APK run](https://github.com/mohamedafnnan/verse-on-unlock/actions/runs/46253970576), or use the [Actions page](https://github.com/mohamedafnnan/verse-on-unlock/actions/workflows/build.yml) for newer builds.
 2. Scroll to **Artifacts** and download **verse-on-unlock-apk**.
 3. Extract the downloaded ZIP file.
 4. Open `app-debug.apk` on your Android phone and install it.
@@ -23,9 +23,8 @@ The APK is a debug build for personal testing. It does not require an account, i
 ## Set it as your wallpaper
 
 1. Open **Verse on Unlock** after installation.
-2. Tap **Set Verse on Unlock wallpaper**.
-3. Confirm the Android wallpaper preview.
-4. Choose **Home screen**, **Lock screen**, or **Home and lock screens**.
+2. Choose **Home screen only**, **Lock screen only**, or **Home + lock screen**.
+3. On supported Android versions, the selected screen is applied directly. On older versions, confirm the Android wallpaper preview and choose the desired screen there.
 
 That is all. Once it is selected as your wallpaper, Android starts it automatically. The app picks a fresh verse when the wallpaper becomes visible after your phone wakes.
 
