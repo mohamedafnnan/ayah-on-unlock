@@ -33,7 +33,7 @@ That is all. Once it is selected as your wallpaper, Android starts it automatica
 - All 6,236 Quran ayahs bundled offline.
 - Arabic verse text.
 - Saheeh International English translation.
-- Clearly labeled Surah, ayah number, verse translation, and a short context summary.
+- Clearly labeled Surah, ayah number, verse translation, and an expanded context summary.
 - Word-by-word Arabic and English glosses for learning.
 - Transliteration data bundled for future learning features.
 - A responsive layout that centers and scales the content for different phone screen sizes and orientations.
@@ -48,7 +48,7 @@ Open the app before setting the wallpaper to customize it. You can:
 - Choose a solid black or white background; the text automatically switches to a readable contrasting color.
 - Keep the composition centered with a clear margin on both sides. Text and cards scale for different screen sizes and orientations.
 
-The wallpaper itself does **not** display the app title. Every enabled wallpaper section is centered for readability. The word-by-word guide uses individual two-line cards, with the Arabic word above its English meaning. The longer descriptive context appears at the bottom of the composition.
+The wallpaper itself does **not** display the app title. Every enabled wallpaper section is centered for readability. The word-by-word guide uses individual two-line cards, with the Arabic word above its English meaning. The longer context appears at the bottom and explains the passage’s theme, the traditional Makkan or Madinan setting, the broad period of revelation, and why that guidance mattered to the community.
 
 The visible Arabic word tokens come from the verified full ayah text rather than private-use font glyphs, so they render correctly without requiring a special Quran font. English word glosses remain attributed to the word-by-word source package documented below.
 
