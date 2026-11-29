@@ -84,7 +84,7 @@ class VerseWallpaperService : WallpaperService() {
             val width = canvas.width.toFloat()
             val height = canvas.height.toFloat()
             val scale = min(width, height) / 1080f
-            val sideMargin = max(44f * scale, width * 0.12f)
+            val sideMargin = max(64f * scale, width * 0.18f)
             val contentWidth = width - (sideMargin * 2f)
             val center = width / 2f
             val colors = themeColors()
@@ -101,6 +101,8 @@ class VerseWallpaperService : WallpaperService() {
 
             canvas.drawColor(colors.first)
             if (verse == null) return
+            canvas.save()
+            canvas.clipRect(sideMargin, 0f, width - sideMargin, height)
 
             val arabicPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = primaryText
@@ -154,7 +156,7 @@ class VerseWallpaperService : WallpaperService() {
 
             if (showArabic) {
                 canvas.save()
-                canvas.translate(center - contentWidth / 2f, y)
+                canvas.translate(sideMargin, y)
                 arabicLayout!!.draw(canvas)
                 canvas.restore()
                 y += arabicLayout.height
@@ -163,7 +165,7 @@ class VerseWallpaperService : WallpaperService() {
             if (showTranslation) {
                 y += gap
                 canvas.save()
-                canvas.translate(center - contentWidth / 2f, y)
+                canvas.translate(sideMargin, y)
                 englishLayout!!.draw(canvas)
                 canvas.restore()
                 y += englishLayout.height
@@ -172,7 +174,7 @@ class VerseWallpaperService : WallpaperService() {
             if (showReference) {
                 y += gap
                 canvas.save()
-                canvas.translate(center - contentWidth / 2f, y)
+                canvas.translate(sideMargin, y)
                 referenceLayout!!.draw(canvas)
                 canvas.restore()
                 y += referenceHeight
@@ -194,10 +196,11 @@ class VerseWallpaperService : WallpaperService() {
                 canvas.drawText("CONTEXT", center, y - guidePaint.fontMetrics.top, guidePaint)
                 y += guideHeight + 10f * scale
                 canvas.save()
-                canvas.translate(center - contentWidth / 2f, y)
+                canvas.translate(sideMargin, y)
                 contextLayout!!.draw(canvas)
                 canvas.restore()
             }
+            canvas.restore()
         }
 
         private fun fitWordCards(words: List<Word>, width: Float, height: Float, scale: Float): WordCardLayout {
