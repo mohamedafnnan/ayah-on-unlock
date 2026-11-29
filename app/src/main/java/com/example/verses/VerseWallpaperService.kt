@@ -86,7 +86,7 @@ class VerseWallpaperService : WallpaperService() {
             val width = canvas.width.toFloat()
             val height = canvas.height.toFloat()
             val scale = min(width, height) / 1080f
-            val sideMargin = max(34f * scale, min(width * 0.10f, 96f * scale))
+            val sideMargin = max(44f * scale, width * 0.12f)
             val contentWidth = width - (sideMargin * 2f)
             val center = width / 2f
             val colors = themeColors()
@@ -102,7 +102,7 @@ class VerseWallpaperService : WallpaperService() {
             })
             if (verse == null) return
 
-            val arabicPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            val arabicPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
                 textSize = max(34f, min(72f * scale, contentWidth / 7.8f))
                 typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
@@ -114,7 +114,7 @@ class VerseWallpaperService : WallpaperService() {
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                 textAlign = Paint.Align.CENTER
             }
-            val referencePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            val referencePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.argb(225, 255, 255, 255)
                 textSize = max(16f, 22f * scale)
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
@@ -134,16 +134,18 @@ class VerseWallpaperService : WallpaperService() {
             }
 
             val english = verse.english.replace(Regex("\\[\\d+\\]"), "").replace(Regex("\\s+"), " ").trim()
-            val arabicHeight = arabicPaint.fontMetrics.bottom - arabicPaint.fontMetrics.top
+            val arabicLayout = if (showArabic) buildCenteredLayout(verse.arabic, contentWidth, arabicPaint, 2) else null
             val englishLayout = if (showTranslation) buildCenteredLayout(english, contentWidth, englishPaint, 4) else null
             val contextText = "This passage comes from a chapter focused on ${verse.context}. Reflect on how this message can shape faith, character, and everyday life."
             val contextLayout = if (showContext) buildCenteredLayout(contextText, contentWidth, contextPaint, 5) else null
             val wordLayout = if (showWords) fitWordCards(verse.words, contentWidth, height, scale) else null
-            val referenceHeight = referencePaint.fontMetrics.bottom - referencePaint.fontMetrics.top
+            val referenceText = "Surah ${verse.surah} · Ayah ${verse.ayah} · ${verse.surahMeaning}"
+            val referenceLayout = if (showReference) buildCenteredLayout(referenceText, contentWidth, referencePaint, 3) else null
+            val referenceHeight = referenceLayout?.height?.toFloat() ?: 0f
             val guideHeight = guidePaint.fontMetrics.bottom - guidePaint.fontMetrics.top
             val gap = 18f * scale
             var totalHeight = 0f
-            if (showArabic) totalHeight += arabicHeight
+            if (showArabic) totalHeight += arabicLayout!!.height
             if (showTranslation) totalHeight += gap + englishLayout!!.height
             if (showReference) totalHeight += gap + referenceHeight
             if (showWords) totalHeight += 28f * scale + guideHeight + 14f * scale + wordLayout!!.height
@@ -151,8 +153,11 @@ class VerseWallpaperService : WallpaperService() {
             var y = max(24f, (height - totalHeight) / 2f)
 
             if (showArabic) {
-                canvas.drawText(verse.arabic, center, y - arabicPaint.fontMetrics.top, arabicPaint)
-                y += arabicHeight
+                canvas.save()
+                canvas.translate(center - contentWidth / 2f, y)
+                arabicLayout!!.draw(canvas)
+                canvas.restore()
+                y += arabicLayout.height
             }
 
             if (showTranslation) {
@@ -166,7 +171,10 @@ class VerseWallpaperService : WallpaperService() {
 
             if (showReference) {
                 y += gap
-                canvas.drawText("Surah ${verse.surah} · Ayah ${verse.ayah} · ${verse.surahMeaning}", center, y - referencePaint.fontMetrics.top, referencePaint)
+                canvas.save()
+                canvas.translate(center - contentWidth / 2f, y)
+                referenceLayout!!.draw(canvas)
+                canvas.restore()
                 y += referenceHeight
             }
 
