@@ -1,6 +1,6 @@
 # Verse on Unlock
 
-A free Android live wallpaper that shows a fresh Quran verse whenever your phone wakes. It also shows the English meaning of each word to help you learn Arabic naturally over time.
+A free Android live wallpaper that shows a fresh Quran verse whenever your phone wakes. The ayah translation can be shown in English or Malayalam, and word-by-word English meanings help you learn Arabic naturally over time.
 
 Built by [Mohamed Afnnan](https://github.com/mohamedafnnan).
 
@@ -22,36 +22,33 @@ The APK is a debug build for personal testing. It does not require an account, i
 
 ## Set it as your wallpaper
 
-1. Open **Verse on Unlock** after installation.
-2. Choose **Home screen only**, **Lock screen only**, or **Home + lock screen**.
-3. On supported Android versions, the selected screen is applied directly. On older versions, confirm the Android wallpaper preview and choose the desired screen there.
+1. Open **Verse on Unlock** and choose **English — Saheeh International** or **Malayalam — Abdul Hamid Haidar & Kunhi Muhammad** under **Translation language**. The choice is saved immediately.
+2. Tap **Open wallpaper preview** and confirm the wallpaper in Android’s system UI.
+3. If the system preview offers a **Lock screen** target, choose it there. Independent lock-screen live wallpaper support varies by Android version and device manufacturer. If the option is absent, the app cannot force a lock-only wallpaper; the system may apply it to the home and lock screens together.
 
-That is all. Once it is selected as your wallpaper, Android starts it automatically. The app picks a fresh verse when the wallpaper becomes visible after your phone wakes.
+The app does not claim to set a requested screen directly. Android’s wallpaper preview makes the final target selection.
 
 ## What is included
 
-- All 6,236 Quran ayahs bundled offline.
-- Arabic verse text.
-- Saheeh International English translation.
-- Clearly labeled Surah and ayah reference and full verse translation, with a separate Surah-wide theme in the context card.
-- Ayah-specific plain-language explanations are not bundled in this build.
-- Word-by-word Arabic and English glosses for learning.
-- Transliteration data bundled for future learning features.
-- A responsive shared safe area that centers and scales Arabic and English verse text across phone sizes and orientations.
+- All 6,236 Quran ayahs and translations bundled for offline display.
+- Arabic verse text and Saheeh International English ayah translation.
+- The complete QuranEnc Malayalam edition, **Malayalam Translation - Abdul Hamid Haidar and Kunhi Muhammad**, version **1.0.3**, used as the offline ayah-level translation choice. See [QURAN_DATA_SOURCES.md](QURAN_DATA_SOURCES.md) for source links and republication notes.
+- A bundled Noto Sans Malayalam font with its SIL Open Font License notice.
+- Clearly labeled Surah and ayah references, a separate English Surah-wide theme, and English word-by-word Arabic gloss cards.
+- Transliteration data bundled for future learning features. Ayah-specific explanations are not bundled in this build.
+- A responsive shared safe area that centers and adapts the Arabic verse and selected translation across phone sizes and orientations.
 - Two selectable solid background colors: Black and White, with automatically contrasting text.
 - A custom Verse on Unlock launcher icon and an in-app link to the source repository.
 
+The word-by-word glosses remain English in either translation mode. The Surah-wide theme is broad English chapter-level context, not an ayah-specific explanation, tafsir, translation explanation, historical occasion of revelation, or Malayalam translation.
+
 ## Customizing the wallpaper
 
-Open the app before setting the wallpaper to customize it. You can:
+Open the app before setting it as wallpaper. You can choose the ayah translation language, show or hide Arabic and the selected translation, toggle the reference, word cards, and Surah-wide theme, and choose a black or white background.
 
-- Choose which sections appear: Arabic verse, English translation, Surah and ayah reference, word-by-word cards, and the Surah-wide theme.
-- Choose a solid black or white background; the text automatically switches to a readable contrasting color.
-- Keep the composition centered inside a shared safe area with clear side margins. Arabic uses right-to-left shaping; long Arabic and English text is reduced or wrapped rather than truncated. On compact screens, lower-priority optional sections yield before the verse and translation.
+All visible text is measured and centered within the same safe area. Arabic uses right-to-left shaping; both English and Malayalam translations use left-to-right shaping. Malayalam text uses the bundled Noto Sans Malayalam font and wraps within the safe width. Long primary text adapts to fit rather than being intentionally truncated. When vertical space is tight, optional sections are removed in priority order: context first, then word cards, then the reference. The Arabic verse and selected translation retain priority.
 
-The wallpaper itself does **not** display the app title. Visible sections are centered within the same safe area. When space is tight, the complete Arabic verse and translation take priority over the reference, word cards, and context card. The context card currently shows only a clearly labeled Surah-wide theme; it is broad chapter-level context, not an ayah-specific explanation or a claim about a specific ayah’s occasion of revelation. The word-by-word guide uses individual two-line cards, with the Arabic word above its English meaning.
-
-The visible Arabic word tokens come from the verified full ayah text rather than private-use font glyphs, so they render correctly without requiring a special Quran font. English word glosses remain attributed to the word-by-word source package documented below.
+The wallpaper itself does **not** display the app title. The visible Arabic word tokens come from the verified full ayah text rather than private-use font glyphs. English word glosses remain attributed to the word-by-word source package documented below.
 
 ## Creator
 
@@ -59,15 +56,17 @@ Verse on Unlock was built by **[Mohamed Afnnan](https://github.com/mohamedafnnan
 
 ## Updating
 
-To install a newer version, download the newest successful APK from the [Build APK workflow](https://github.com/mohamedafnnan/verse-on-unlock/actions/workflows/build.yml) and install it over the existing version. Your current wallpaper selection should remain available; if it is not active, open the app and set it again.
+To install a newer version, download the newest successful APK from the [Build APK workflow](https://github.com/mohamedafnnan/verse-on-unlock/actions/workflows/build.yml) and install it over the existing version. Your current wallpaper selection and translation-language preference should remain available; if the wallpaper is not active, open the app and confirm it again in Android’s wallpaper preview.
 
 ## Troubleshooting
 
 **The APK will not install:** enable **Install unknown apps** for the browser or file manager you used to open it, then try again.
 
-**The wallpaper does not change:** open the phone’s wallpaper settings, select **Verse on Unlock**, and apply it to the desired screen. Some Android launchers only refresh a live wallpaper when the screen wakes or when the home screen becomes visible.
+**The wallpaper does not change:** open the phone’s wallpaper settings, select Verse on Unlock, and confirm it in the system preview. Some Android launchers only refresh a live wallpaper when the screen wakes or when the home screen becomes visible.
 
-**The text looks too small:** this version prioritizes keeping the complete Arabic verse and English translation visible. Text and optional sections adapt to the phone’s screen size.
+**I cannot choose lock screen only:** independent lock-screen live wallpapers are device-dependent. If Android’s wallpaper preview does not offer that target, the app cannot add or force it; the system may apply the wallpaper to both screens.
+
+**The text looks too small:** primary Arabic and translation text have priority over optional sections and adapt to screen size. Optional content can disappear on compact displays.
 
 **I want to remove it:** open Android wallpaper settings and select another wallpaper.
 
@@ -83,4 +82,4 @@ The APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Quran data attribution
 
-See [QURAN_DATA_SOURCES.md](QURAN_DATA_SOURCES.md) for the Arabic text, English translation, word-by-word data sources, and license information.
+See [QURAN_DATA_SOURCES.md](QURAN_DATA_SOURCES.md) for source URLs, edition details, and license information for the Arabic text, English and Malayalam translations, word-by-word data, and bundled Malayalam font.
