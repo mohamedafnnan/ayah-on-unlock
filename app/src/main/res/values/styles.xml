@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="WidgetTranslationEnglish">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">#F4F6F1</item>
+    </style>
+    <style name="WidgetTranslationMalayalam">
+        <item name="android:fontFamily">@font/noto_sans_malayalam</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">#F4F6F1</item>
+    </style>
+</resources>
