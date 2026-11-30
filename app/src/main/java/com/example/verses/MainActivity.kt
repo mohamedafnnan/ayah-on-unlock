@@ -6,349 +6,723 @@ import android.app.WallpaperManager
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.RadioButton
-import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONArray
-import org.json.JSONObject
 
 class MainActivity : Activity() {
     private val preferences by lazy { getSharedPreferences("wallpaper_settings", MODE_PRIVATE) }
-    private val themes = listOf(
-        Theme("Black", "black", Color.BLACK, Color.BLACK),
-        Theme("White", "white", Color.WHITE, Color.WHITE)
-    )
+    private val catalog by lazy { VerseCatalog.load(assets) }
+    private val malayalamTranslations by lazy { loadMalayalamTranslations() }
+    private lateinit var pageHost: FrameLayout
+    private lateinit var bottomNavigation: LinearLayout
+    private var activeTab = TAB_WALLPAPER
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val density = resources.displayMetrics.density
-        val padding = (24 * density).toInt()
+        window.statusBarColor = COLOR_BACKGROUND
+        window.navigationBarColor = Color.WHITE
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
+            View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(padding, padding, padding, padding)
+            setBackgroundColor(COLOR_BACKGROUND)
         }
-
-        root.addView(TextView(this).apply {
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(18), dp(22), dp(12))
+        }
+        header.addView(TextView(this).apply {
             text = "Verse on Unlock"
-            textSize = 28f
-            gravity = Gravity.CENTER
-            setTextColor(Color.rgb(20, 58, 47))
+            textSize = 25f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(COLOR_GREEN)
+            contentDescription = "Verse on Unlock"
         })
-        root.addView(TextView(this).apply {
-            text = "A fresh Quran verse whenever your phone wakes, with English word-by-word meanings to help you learn Arabic naturally."
-            textSize = 16f
-            gravity = Gravity.CENTER
-            setPadding(0, (12 * density).toInt(), 0, padding)
-        })
-
-        root.addView(TextView(this).apply {
-            text = "Wallpaper background"
-            textSize = 16f
-            setTextColor(Color.rgb(20, 58, 47))
-            setPadding(0, 0, 0, (8 * density).toInt())
-        })
-
-        val selectedLabel = TextView(this).apply {
-            textSize = 13f
-            setPadding(0, (8 * density).toInt(), 0, (16 * density).toInt())
-            gravity = Gravity.CENTER
-        }
-        root.addView(selectedLabel)
-
-        themes.forEach { theme ->
-            val button = Button(this)
-            button.apply {
-                text = theme.label
-                isAllCaps = false
-                setTextColor(if (theme.key == "white") Color.BLACK else Color.WHITE)
-                background = GradientDrawable(
-                    GradientDrawable.Orientation.LEFT_RIGHT,
-                    intArrayOf(theme.startColor, theme.endColor)
-                ).apply { cornerRadius = 18f * density }
-                setPadding((16 * density).toInt(), 0, (16 * density).toInt(), 0)
-                setOnClickListener {
-                    preferences.edit().putString("theme", theme.key).apply()
-                    selectedLabel.text = "Selected: ${theme.label}"
-                    renderSelection(button, theme)
-                }
-            }
-            root.addView(button, LinearLayout.LayoutParams(-1, (52 * density).toInt()).apply {
-                bottomMargin = (8 * density).toInt()
-            })
-            if (preferences.getString("theme", "black") == theme.key) {
-                selectedLabel.text = "Selected: ${theme.label}"
-                renderSelection(button, theme)
-            }
-        }
-
-        root.addView(TextView(this).apply {
-            text = "Choose what appears"
-            textSize = 16f
-            setTextColor(Color.rgb(20, 58, 47))
-            setPadding(0, (16 * density).toInt(), 0, (4 * density).toInt())
-        })
-        addVisibilityToggle(root, "Arabic verse", "show_arabic", true)
-        addVisibilityToggle(root, "Ayah translation", "show_translation", true)
-        addTranslationLanguageChoice(root, density)
-        addVerseSelectionControls(root, density)
-        addVisibilityToggle(root, "Surah and ayah reference", "show_reference", true)
-        addVisibilityToggle(root, "Word-by-word cards", "show_words", true)
-        addVisibilityToggle(root, "Surah-wide theme (context)", "show_context", true)
-
-        root.addView(TextView(this).apply {
-            text = "Choose where the wallpaper appears"
-            textSize = 16f
-            setTextColor(Color.rgb(20, 58, 47))
-            setPadding(0, (16 * density).toInt(), 0, (4 * density).toInt())
-        })
-        root.addView(TextView(this).apply {
-            text = "Android controls the final target. In its wallpaper preview, choose “Lock screen” if that option is available. Some devices do not support an independent lock-screen live wallpaper and may apply it to both the home and lock screens."
-            textSize = 12f
-            setTextColor(Color.DKGRAY)
-            setPadding(0, 0, 0, (8 * density).toInt())
-        })
-        root.addView(Button(this).apply {
-            text = "Open wallpaper preview"
-            isAllCaps = false
-            setOnClickListener { openWallpaperPreview() }
-        }, LinearLayout.LayoutParams(-1, (54 * density).toInt()).apply {
-            bottomMargin = (8 * density).toInt()
-        })
-
-        root.addView(TextView(this).apply {
-            text = "Built by Mohamed Afnnan"
-            textSize = 13f
-            gravity = Gravity.CENTER
-            setPadding(0, padding, 0, (4 * density).toInt())
-        })
-        root.addView(Button(this).apply {
-            text = "⌘  View the source on GitHub"
-            isAllCaps = false
-            setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_github, 0, 0, 0)
-            setOnClickListener {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/mohamedafnnan/verse-on-unlock")))
-            }
-        })
-        root.addView(TextView(this).apply {
-            text = "You can change the color or remove the wallpaper anytime from Android's wallpaper settings."
-            textSize = 12f
-            gravity = Gravity.CENTER
-            setPadding(0, (4 * density).toInt(), 0, 0)
-        })
-        root.addView(TextView(this).apply {
-            text = "Quran data sources:\nArabic text and Saheeh International translation: quran-json / Tanzil.\nMalayalam ayah translation: QuranEnc.\nWord-by-word meanings and transliteration: @kmaslesa/holy-quran-word-by-word-full-data.\nAyah topic tags: QSAC by Ahmad Bilal, CC BY 4.0; AI-assisted and human-reviewed."
-            textSize = 10f
-            gravity = Gravity.CENTER
-            setTextColor(Color.DKGRAY)
-            setPadding(0, (18 * density).toInt(), 0, 0)
-        })
-
-        val scroll = ScrollView(this)
-        scroll.addView(root)
-        setContentView(scroll)
-    }
-
-    private fun addVisibilityToggle(root: LinearLayout, label: String, key: String, defaultValue: Boolean) {
-        val toggle = CheckBox(this).apply {
-            text = label
-            isChecked = preferences.getBoolean(key, defaultValue)
-            setOnCheckedChangeListener { _, checked ->
-                preferences.edit().putBoolean(key, checked).apply()
-            }
-        }
-        root.addView(toggle)
-    }
-
-    private fun addTranslationLanguageChoice(root: LinearLayout, density: Float) {
-        root.addView(TextView(this).apply {
-            text = "Translation language"
+        header.addView(TextView(this).apply {
+            text = "A calmer way to meet an ayah each day."
             textSize = 14f
-            setTextColor(Color.rgb(20, 58, 47))
-            setPadding((16 * density).toInt(), (4 * density).toInt(), 0, 0)
+            setTextColor(COLOR_SECONDARY)
+            setPadding(0, dp(4), 0, 0)
         })
-        val english = RadioButton(this).apply {
-            id = View.generateViewId()
-            tag = "english"
-            text = "English — Saheeh International"
+        root.addView(header)
+
+        pageHost = FrameLayout(this)
+        root.addView(pageHost, LinearLayout.LayoutParams(-1, 0, 1f))
+        bottomNavigation = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.WHITE)
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            elevation = dp(8).toFloat()
         }
-        val malayalam = RadioButton(this).apply {
-            id = View.generateViewId()
-            tag = "malayalam"
-            text = "Malayalam — Abdul Hamid Haidar & Kunhi Muhammad"
+        root.addView(bottomNavigation, LinearLayout.LayoutParams(-1, dp(64)))
+        setContentView(root)
+        showTab(TAB_WALLPAPER)
+    }
+
+    private fun showTab(tab: String) {
+        activeTab = tab
+        renderBottomNavigation()
+        pageHost.removeAllViews()
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(4), dp(18), dp(24))
         }
-        val group = RadioGroup(this).apply {
-            orientation = RadioGroup.VERTICAL
-            addView(english)
-            addView(malayalam)
-            val selected = preferences.getString("translation_language", "english")
-            check(if (selected == "malayalam") malayalam.id else english.id)
-            setOnCheckedChangeListener { radioGroup, checkedId ->
-                val language = radioGroup.findViewById<RadioButton>(checkedId)?.tag as? String
-                if (language != null) {
-                    preferences.edit().putString("translation_language", language).apply()
+        when (tab) {
+            TAB_BROWSE -> buildBrowsePage(content)
+            TAB_SAVED -> buildSavedPage(content)
+            else -> buildWallpaperPage(content)
+        }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+            addView(content, ViewGroup.LayoutParams(-1, -2))
+        }
+        pageHost.addView(scroll, FrameLayout.LayoutParams(-1, -1))
+    }
+
+    private fun renderBottomNavigation() {
+        bottomNavigation.removeAllViews()
+        listOf(TAB_WALLPAPER to "Wallpaper", TAB_BROWSE to "Browse", TAB_SAVED to "Saved").forEach { (tab, label) ->
+            val selected = activeTab == tab
+            val item = TextView(this).apply {
+                text = label
+                textSize = 14f
+                gravity = Gravity.CENTER
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setTextColor(if (selected) Color.WHITE else COLOR_GREEN)
+                background = rounded(if (selected) COLOR_GREEN else Color.TRANSPARENT, 18, if (selected) null else COLOR_BORDER)
+                minHeight = dp(48)
+                setPadding(dp(12), 0, dp(12), 0)
+                isFocusable = true
+                isClickable = true
+                contentDescription = if (selected) "$label tab selected" else "Open $label tab"
+                setOnClickListener { showTab(tab) }
+            }
+            bottomNavigation.addView(item, LinearLayout.LayoutParams(0, -1, 1f).apply {
+                leftMargin = dp(4)
+                rightMargin = dp(4)
+            })
+        }
+    }
+
+    private fun buildWallpaperPage(page: LinearLayout) {
+        addPageTitle(page, "Your wallpaper", "Choose the rhythm and content that feel right for you.")
+
+        val refreshCard = addCard(page, "Ayah refresh", "Timers run while the wallpaper is visible; elapsed time is checked again when it becomes visible.")
+        val refreshOptions = listOf(
+            0 to "On each screen wake",
+            1 to "Every 1 minute",
+            5 to "Every 5 minutes",
+            15 to "Every 15 minutes",
+            30 to "Every 30 minutes",
+            60 to "Every hour",
+            360 to "Every 6 hours",
+            720 to "Every 12 hours",
+            1440 to "Once a day"
+        )
+        val refreshSpinner = spinner(refreshOptions.map { it.second }, refreshOptions.indexOfFirst {
+            it.first == preferences.getInt("refresh_interval_minutes", 0)
+        }.coerceAtLeast(0))
+        refreshSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            private var firstCallback = true
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                val minutes = refreshOptions[position].first
+                if (firstCallback) {
+                    firstCallback = false
+                    return
+                }
+                if (preferences.getInt("refresh_interval_minutes", 0) != minutes) {
+                    preferences.edit().putInt("refresh_interval_minutes", minutes).apply()
+                    Toast.makeText(this@MainActivity, "Refresh timing saved", Toast.LENGTH_SHORT).show()
                 }
             }
         }
-        root.addView(group)
-    }
+        refreshCard.addView(refreshSpinner)
+        refreshCard.addView(caption("Choose from each unlock to once a day. The timer pauses when the wallpaper is not visible."))
 
-    private fun addVerseSelectionControls(root: LinearLayout, density: Float) {
-        root.addView(TextView(this).apply {
-            text = "Choose ayah topics and Surahs"
-            textSize = 16f
-            setTextColor(Color.rgb(20, 58, 47))
-            setPadding(0, (16 * density).toInt(), 0, (4 * density).toInt())
-        })
-        root.addView(TextView(this).apply {
-            text = "Choose one topic or all ayahs. Topic labels group third-party tags and may be imperfect; they are suggestions, not tafsir."
+        val selectionCard = addCard(page, "Choose verses", "Topic and Surah filters work together.")
+        val topicOptions = listOf("all" to "All ayahs") + VerseTopicFilters.categories.map { it.id to it.label }
+        val savedTopic = preferences.getString("topic_filter", "all") ?: "all"
+        val topicPosition = topicOptions.indexOfFirst { it.first == savedTopic }.coerceAtLeast(0)
+        val topicSpinner = spinner(topicLabels(topicOptions, selectedSurahsOrAll()), topicPosition)
+        val summary = caption("")
+        summary.setTextColor(COLOR_GREEN)
+        summary.setPadding(0, dp(10), 0, dp(2))
+        val examples = TextView(this).apply {
             textSize = 12f
-            setTextColor(Color.DKGRAY)
-            setPadding(0, 0, 0, (4 * density).toInt())
-        })
+            setTextColor(COLOR_SECONDARY)
+            setPadding(0, 0, 0, dp(8))
+        }
+        selectionCard.addView(fieldLabel("Topic"))
+        selectionCard.addView(topicSpinner)
+        val surahButton = secondaryButton(surahButtonLabel()) { }
+        surahButton.tag = "surah_picker_button"
+        surahButton.setOnClickListener {
+            showSurahPicker {
+                surahButton.text = surahButtonLabel()
+                updateSelectionSummary(summary, examples)
+                topicSpinner.adapter = topicAdapter(topicOptions, selectedSurahsOrAll())
+                topicSpinner.setSelection(topicOptions.indexOfFirst { it.first == activeTopic() }.coerceAtLeast(0))
+            }
+        }
+        selectionCard.addView(fieldLabel("Surahs"))
+        selectionCard.addView(surahButton, fullWidthParams())
+        selectionCard.addView(summary)
+        selectionCard.addView(examples)
+        updateSelectionSummary(summary, examples)
+        topicSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            private var firstCallback = true
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                val topicId = topicOptions[position].first
+                if (firstCallback) {
+                    firstCallback = false
+                    return
+                }
+                val surahs = selectedSurahsOrAll()
+                if (applyFilters(topicId, surahs)) updateSelectionSummary(summary, examples)
+            }
+        }
+        selectionCard.addView(secondaryButton("Browse matching ayahs") { showTab(TAB_BROWSE) }, fullWidthParams())
+        selectionCard.addView(caption("Topic labels are community suggestions, not tafsir; some tags may be imperfect."))
 
-        val topicGroup = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL }
-        val topicChoices = listOf("all" to "All topics (all ayahs)") +
-            VerseTopicFilters.categories.map { it.id to it.label }
-        val topicIds = mutableMapOf<Int, String>()
-        topicChoices.forEach { (id, label) ->
-            val radio = RadioButton(this).apply {
-                this.id = View.generateViewId()
-                tag = id
+        val favoritesCard = addCard(page, "Favorites", "Save ayahs from Browse, then optionally use only saved ayahs in rotation.")
+        favoritesCard.addView(caption("${favoriteKeys().size} saved ayahs"))
+        addFavoritesOnlyControl(favoritesCard)
+        favoritesCard.addView(secondaryButton("View saved ayahs") { showTab(TAB_SAVED) }, fullWidthParams())
+
+        val displayCard = addCard(page, "Wallpaper layout", "Keep it simple, or show the learning details you use.")
+        displayCard.addView(settingToggle("Arabic verse", "show_arabic", true))
+        displayCard.addView(settingToggle("Ayah translation", "show_translation", true))
+        displayCard.addView(settingToggle("Word-by-word cards", "show_words", true))
+        displayCard.addView(settingToggle("Surah-wide context", "show_context", true))
+        displayCard.addView(settingToggle("Surah and ayah reference", "show_reference", true))
+        displayCard.addView(settingToggle("Minimal layout (hide word cards and context)", "minimal_layout", false))
+        displayCard.addView(settingToggle("Auto-page long translations every 8 seconds", "ayah_carousel", true))
+        displayCard.addView(caption("For a long ayah, the full Arabic verse stays visible while its selected translation advances in readable pages. The same carousel setting applies wherever Android shows this wallpaper."))
+        displayCard.addView(fieldLabel("Translation language"))
+        displayCard.addView(translationLanguageSpinner())
+        displayCard.addView(caption("Arabic and the selected translation keep priority when space is tight. Word-by-word glosses remain in English."))
+
+        val appearanceCard = addCard(page, "Background", "Text color adjusts to contrast with the selected background.")
+        val backgroundRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf("black" to "Black", "white" to "White").forEach { (key, label) ->
+            val selected = preferences.getString("theme", "black") == key
+            val button = Button(this).apply {
                 text = label
-                topicIds[this.id] = id
+                isAllCaps = false
+                setTextColor(if (key == "black") Color.WHITE else COLOR_GREEN)
+                background = rounded(if (key == "black") COLOR_GREEN else Color.WHITE, 16, COLOR_BORDER)
+                minHeight = dp(48)
+                setOnClickListener {
+                    preferences.edit().putString("theme", key).apply()
+                    showTab(TAB_WALLPAPER)
+                }
+                contentDescription = if (selected) "$label background selected" else "Use $label background"
             }
-            topicGroup.addView(radio)
+            backgroundRow.addView(button, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                rightMargin = dp(8)
+            })
         }
-        val initialTopic = preferences.getString("topic_filter", "all") ?: "all"
-        val initialId = topicIds.entries.firstOrNull { it.value == initialTopic }?.key ?: topicIds.entries.first().key
-        topicGroup.check(initialId)
-        topicGroup.setOnCheckedChangeListener { group, checkedId ->
-            val topicId = topicIds[checkedId] ?: "all"
-            val surahs = selectedSurahsOrAll()
-            if (!hasMatchingAyah(topicId, surahs)) {
-                Toast.makeText(this, "No ayahs with that topic match the selected Surahs.", Toast.LENGTH_LONG).show()
-                val previous = preferences.getString("topic_filter", "all") ?: "all"
-                topicGroup.check(topicIds.entries.firstOrNull { it.value == previous }?.key ?: initialId)
-            } else {
-                preferences.edit().putString("topic_filter", topicId).apply()
-            }
-        }
-        root.addView(topicGroup)
+        appearanceCard.addView(backgroundRow)
+        appearanceCard.addView(primaryButton("Open wallpaper preview") { openWallpaperPreview() }, fullWidthParams())
 
-        root.addView(TextView(this).apply {
-            text = "QSAC topic labels are AI-assisted and human-reviewed. See the source and license in Quran data sources."
-            textSize = 11f
-            setTextColor(Color.DKGRAY)
-            setPadding((16 * density).toInt(), 0, 0, (8 * density).toInt())
-        })
-        val surahButton = Button(this).apply {
-            isAllCaps = false
-            setOnClickListener { showSurahPicker { text = it } }
-        }
-        fun updateSurahLabel() {
-            val selected = selectedSurahsOrAll()
-            surahButton.text = if (selected == null) {
-                "Surahs: All (114)"
-            } else {
-                val names = readSurahList().filter { it.first in selected }.map { it.second }
-                val preview = names.take(2).joinToString(", ")
-                "Surahs: ${selected.size} selected" + if (preview.isNotBlank()) " — $preview${if (names.size > 2) "…" else ""}" else ""
-            }
-        }
-        updateSurahLabel()
-        root.addView(surahButton, LinearLayout.LayoutParams(-1, (52 * density).toInt()))
+        page.addView(caption("The Android wallpaper preview decides whether the wallpaper applies to the lock screen, home screen, or both."))
+        val aboutCard = addCard(page, "About and sources", "Quran text, translations, word-by-word data, topics, and font credits.")
+        aboutCard.addView(secondaryButton("View source on GitHub") {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/mohamedafnnan/verse-on-unlock")))
+        }, fullWidthParams())
     }
 
-    private fun showSurahPicker(onUpdated: (String) -> Unit) {
-        val surahs = readSurahList()
-        if (surahs.isEmpty()) return
-        val saved = selectedSurahsOrAll()
-        val checked = BooleanArray(surahs.size) { saved != null && surahs[it].first in saved }
+    private fun buildBrowsePage(page: LinearLayout) {
+        addPageTitle(page, "Browse ayahs", "Search a reference, explore your current filters, and save verses to revisit.")
+        val searchCard = addCard(page, "Find by reference", "Try 2:255, 2 255, or a Surah name and ayah such as Al-Baqara 255.")
+        val referenceInput = EditText(this).apply {
+            hint = "Surah:Ayah  ·  e.g. 2:255"
+            textSize = 16f
+            singleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+            setTextColor(COLOR_TEXT)
+            setHintTextColor(COLOR_SECONDARY)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = rounded(Color.WHITE, 14, COLOR_BORDER)
+            contentDescription = "Search by Surah and ayah reference"
+        }
+        searchCard.addView(referenceInput, fullWidthParams())
+        val resultPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        searchCard.addView(resultPanel)
+        val findButton = primaryButton("Find ayah") {
+            val verse = VerseCatalog.parseReference(referenceInput.text.toString(), catalog)
+            resultPanel.removeAllViews()
+            if (verse == null) {
+                resultPanel.addView(caption("No matching reference found. Check the Surah and ayah number."))
+            } else {
+                showAyahDetails(resultPanel, verse)
+            }
+        }
+        searchCard.addView(findButton, fullWidthParams())
+        referenceInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                findButton.performClick()
+                true
+            } else false
+        }
+
+        val matchesCard = addCard(page, "Your matching set", "Based on the topic and Surah filters on the Wallpaper tab.")
+        val matching = currentMatches()
+        matchesCard.addView(TextView(this).apply {
+            text = "${matching.size} ayahs match"
+            textSize = 18f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(COLOR_GREEN)
+            setPadding(0, 0, 0, dp(6))
+        })
+        matchesCard.addView(caption(if (matching.size > PREVIEW_LIMIT) "Showing the first $PREVIEW_LIMIT in Quran order." else "Select a verse to view its translation, save it, or queue it for the wallpaper."))
+        matching.take(PREVIEW_LIMIT).forEach { verse ->
+            val row = TextView(this).apply {
+                text = "${verse.reference}\n${displayTranslation(verse).take(145)}${if (displayTranslation(verse).length > 145) "…" else ""}"
+                textSize = 13f
+                setTextColor(COLOR_TEXT)
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                background = rounded(Color.WHITE, 12, COLOR_BORDER)
+                isFocusable = true
+                isClickable = true
+                setOnClickListener {
+                    resultPanel.removeAllViews()
+                    showAyahDetails(resultPanel, verse)
+                    referenceInput.setText(verse.key)
+                    referenceInput.setSelection(referenceInput.text.length)
+                    searchCard.requestFocus()
+                }
+                contentDescription = "Open ${verse.reference}"
+            }
+            val params = fullWidthParams().apply { topMargin = dp(6) }
+            matchesCard.addView(row, params)
+        }
+        if (matching.isEmpty()) matchesCard.addView(caption("No ayahs match these filters. Choose a broader topic or more Surahs."))
+        val reports = reportEntries()
+        if (reports.isNotEmpty()) {
+            val reportCard = addCard(page, "Topic-tag feedback", "Saved locally on this phone; nothing is sent unless you choose to share it.")
+            reportCard.addView(caption("${reports.size} report${if (reports.size == 1) "" else "s"} saved"))
+            reportCard.addView(secondaryButton("Share feedback") { shareTopicReports() }, fullWidthParams())
+        }
+    }
+
+    private fun buildSavedPage(page: LinearLayout) {
+        val saved = favoriteKeys()
+        addPageTitle(page, "Saved ayahs", "Your favorites stay on this phone and can be used in verse rotation.")
+        val controlCard = addCard(page, "Rotation", "Favorites-only rotation still respects your selected topic and Surahs.")
+        addFavoritesOnlyControl(controlCard)
+        controlCard.addView(caption("${saved.size} saved ayahs"))
+        if (saved.isNotEmpty()) {
+            controlCard.addView(secondaryButton("Remove all favorites") {
+                AlertDialog.Builder(this)
+                    .setTitle("Remove all favorites?")
+                    .setMessage("This clears the saved ayah list on this phone.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Remove all") { _, _ ->
+                        preferences.edit().putStringSet("favorite_ayahs", emptySet()).putBoolean("favorites_only", false).putBoolean("force_refresh", true).apply()
+                        showTab(TAB_SAVED)
+                    }
+                    .show()
+            }, fullWidthParams())
+        }
+
+        val favoriteVerses = catalog.filter { it.key in saved }
+        if (favoriteVerses.isEmpty()) {
+            val empty = addCard(page, "No favorites yet", "Find an ayah in Browse and tap Save to keep it here.")
+            empty.addView(primaryButton("Browse ayahs") { showTab(TAB_BROWSE) }, fullWidthParams())
+        } else {
+            favoriteVerses.forEach { verse ->
+                val card = addCard(page, verse.reference, "Saved ayah")
+                card.addView(TextView(this).apply {
+                    text = verse.arabic
+                    textSize = 22f
+                    gravity = Gravity.CENTER
+                    textDirection = View.TEXT_DIRECTION_RTL
+                    setTextColor(COLOR_TEXT)
+                    setPadding(0, dp(4), 0, dp(8))
+                })
+                card.addView(caption(displayTranslation(verse)))
+                val actions = horizontalActions()
+                actions.addView(secondaryButton("Show next") { queueVerse(verse) }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { rightMargin = dp(6) })
+                actions.addView(secondaryButton("Remove") {
+                    setFavorite(verse, false)
+                    showTab(TAB_SAVED)
+                }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { leftMargin = dp(6) })
+                card.addView(actions)
+            }
+        }
+        if (reportEntries().isNotEmpty()) {
+            val feedback = addCard(page, "Topic-tag feedback", "Review your locally saved flags before sharing them.")
+            feedback.addView(caption("${reportEntries().size} report${if (reportEntries().size == 1) "" else "s"}"))
+            feedback.addView(secondaryButton("Share feedback") { shareTopicReports() }, fullWidthParams())
+        }
+    }
+
+    private fun showAyahDetails(parent: LinearLayout, verse: CatalogAyah) {
+        val category = VerseTopicFilters.category(activeTopic())
+        val detail = addCard(parent, verse.reference, if (category == null) "Ayah" else "Current topic: ${category.label}")
+        detail.addView(TextView(this).apply {
+            text = verse.arabic
+            textSize = 26f
+            gravity = Gravity.CENTER
+            textDirection = View.TEXT_DIRECTION_RTL
+            setTextColor(COLOR_TEXT)
+            setPadding(0, dp(6), 0, dp(10))
+        })
+        detail.addView(TextView(this).apply {
+            text = displayTranslation(verse)
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setTextColor(COLOR_TEXT)
+            setPadding(dp(4), 0, dp(4), dp(12))
+        })
+        val actions = horizontalActions()
+        val favoriteButton = secondaryButton(if (verse.key in favoriteKeys()) "♥ Saved" else "♡ Save") { }
+        favoriteButton.setOnClickListener {
+            val save = verse.key !in favoriteKeys()
+            setFavorite(verse, save)
+            favoriteButton.text = if (save) "♥ Saved" else "♡ Save"
+        }
+        actions.addView(favoriteButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply { rightMargin = dp(6) })
+        actions.addView(primaryButton("Show next") { queueVerse(verse) }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { leftMargin = dp(6) })
+        detail.addView(actions)
+        if (category != null) {
+            detail.addView(secondaryButton("Flag this topic tag") { recordTopicReport(verse, category.id) }, fullWidthParams())
+        }
+    }
+
+    private fun addFavoritesOnlyControl(parent: LinearLayout) {
+        val toggle = CheckBox(this).apply {
+            text = "Rotate favorites only"
+            textSize = 15f
+            setTextColor(COLOR_TEXT)
+            minHeight = dp(48)
+            isChecked = preferences.getBoolean("favorites_only", false)
+        }
+        toggle.setOnCheckedChangeListener { _, checked ->
+            if (checked) {
+                val favoriteSet = favoriteKeys()
+                val eligible = currentMatches().any { it.key in favoriteSet }
+                if (!eligible) {
+                    toggle.isChecked = false
+                    Toast.makeText(this, "Save at least one ayah that matches the current filters first.", Toast.LENGTH_LONG).show()
+                    return@setOnCheckedChangeListener
+                }
+            }
+            preferences.edit().putBoolean("favorites_only", checked).putBoolean("force_refresh", true).apply()
+        }
+        parent.addView(toggle)
+        parent.addView(caption("Only saved ayahs that match your current filters are eligible."))
+    }
+
+    private fun settingToggle(label: String, key: String, defaultValue: Boolean): CheckBox = CheckBox(this).apply {
+        text = label
+        textSize = 15f
+        setTextColor(COLOR_TEXT)
+        minHeight = dp(48)
+        isChecked = preferences.getBoolean(key, defaultValue)
+        setOnCheckedChangeListener { _, checked -> preferences.edit().putBoolean(key, checked).apply() }
+    }
+
+    private fun applyFilters(topicId: String, surahs: Set<Int>?): Boolean {
+        val matching = VerseCatalog.filter(catalog, topicId, surahs)
+        if (matching.isEmpty()) {
+            Toast.makeText(this, "No ayahs match that combination. Choose another topic or more Surahs.", Toast.LENGTH_LONG).show()
+            return false
+        }
+        preferences.edit()
+            .putString("topic_filter", topicId)
+            .putString("selected_surahs", surahs?.sorted()?.joinToString(",") ?: "all")
+            .putBoolean("force_refresh", true)
+            .apply()
+        if (preferences.getBoolean("favorites_only", false) && matching.none { it.key in favoriteKeys() }) {
+            preferences.edit().putBoolean("favorites_only", false).apply()
+            Toast.makeText(this, "No saved ayahs matched; favorites-only rotation was turned off.", Toast.LENGTH_LONG).show()
+        }
+        return true
+    }
+
+    private fun updateSelectionSummary(summary: TextView, examples: TextView) {
+        val matches = currentMatches()
+        summary.text = "${matches.size} ayahs match your selection"
+        examples.text = matches.take(4).joinToString(" · ") { it.key }
+        val button = pageHost.findViewWithTag<Button>("surah_picker_button")
+        if (button != null) button.text = surahButtonLabel()
+    }
+
+    private fun currentMatches(): List<CatalogAyah> = VerseCatalog.filter(catalog, activeTopic(), selectedSurahsOrAll())
+
+    private fun activeTopic(): String = preferences.getString("topic_filter", "all") ?: "all"
+
+    private fun selectedSurahsOrAll(): Set<Int>? {
+        val value = preferences.getString("selected_surahs", "all") ?: "all"
+        if (value == "all" || value.isBlank()) return null
+        return value.split(',').mapNotNull { it.toIntOrNull() }.toSet().takeIf { it.isNotEmpty() }
+    }
+
+    private fun showSurahPicker(onUpdated: () -> Unit) {
+        val surahs = catalog.distinctBy { it.chapterNumber }.sortedBy { it.chapterNumber }
+        val selected = selectedSurahsOrAll()
+        val checked = BooleanArray(surahs.size) { index -> selected != null && surahs[index].chapterNumber in selected }
+        val topicCounts = VerseCatalog.filter(catalog, activeTopic(), null).groupingBy { it.chapterNumber }.eachCount()
+        val labels = surahs.map { "${it.chapterNumber}. ${it.surahName} · ${topicCounts[it.chapterNumber] ?: 0}" }.toTypedArray()
         val dialog = AlertDialog.Builder(this)
             .setTitle("Choose one or more Surahs")
-            .setMultiChoiceItems(surahs.map { "${it.first}. ${it.second}" }.toTypedArray(), checked) { _, index, isChecked ->
+            .setMultiChoiceItems(labels, checked) { _, index, isChecked ->
                 checked[index] = isChecked
             }
             .setNegativeButton("Cancel", null)
             .setNeutralButton("All Surahs") { _, _ ->
-                preferences.edit().putString("selected_surahs", "all").apply()
-                onUpdated("Surahs: All (114)")
+                if (applyFilters(activeTopic(), null)) onUpdated()
             }
             .setPositiveButton("Apply", null)
             .create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val selected = surahs.filterIndexed { index, _ -> checked[index] }.map { it.first }.toSet()
-                if (selected.isEmpty()) {
-                    Toast.makeText(this, "Select at least one Surah, or use All Surahs.", Toast.LENGTH_LONG).show()
-                } else {
-                    val topic = preferences.getString("topic_filter", "all") ?: "all"
-                    if (!hasMatchingAyah(topic, selected)) {
-                        Toast.makeText(this, "Those Surahs have no ayahs tagged with the selected topic. Choose more Surahs or change the topic.", Toast.LENGTH_LONG).show()
-                    } else {
-                        preferences.edit().putString("selected_surahs", selected.sorted().joinToString(",")).apply()
-                        val names = surahs.filter { it.first in selected }.map { it.second }
-                        val preview = names.take(2).joinToString(", ")
-                        onUpdated("Surahs: ${selected.size} selected" + if (preview.isNotBlank()) " — $preview${if (names.size > 2) "…" else ""}" else "")
-                        dialog.dismiss()
-                    }
+                val chosen = surahs.filterIndexed { index, _ -> checked[index] }.map { it.chapterNumber }.toSet()
+                if (chosen.isEmpty()) {
+                    Toast.makeText(this, "Select at least one Surah, or choose All Surahs.", Toast.LENGTH_LONG).show()
+                } else if (applyFilters(activeTopic(), chosen)) {
+                    onUpdated()
+                    dialog.dismiss()
                 }
             }
         }
         dialog.show()
     }
 
-    private fun selectedSurahsOrAll(): Set<Int>? {
-        val saved = preferences.getString("selected_surahs", "all") ?: "all"
-        if (saved == "all" || saved.isBlank()) return null
-        val parsed = saved.split(',').mapNotNull { it.toIntOrNull() }.toSet()
-        return parsed.takeIf { it.isNotEmpty() }
+    private fun surahButtonLabel(): String {
+        val selected = selectedSurahsOrAll() ?: return "All Surahs"
+        val names = catalog.distinctBy { it.chapterNumber }.filter { it.chapterNumber in selected }.sortedBy { it.chapterNumber }
+        val head = names.take(2).joinToString(", ") { it.surahName }
+        return "${selected.size} selected" + if (head.isBlank()) "" else " · $head${if (names.size > 2) "…" else ""}"
     }
 
-    private fun readSurahList(): List<Pair<Int, String>> = runCatching {
-        val verses = JSONArray(assets.open("verses.json").bufferedReader().use { it.readText() })
-        (0 until verses.length()).map { verses.getJSONObject(it) }.map { item ->
-            val location = item.optString("ref").substringAfterLast(' ').split(':')
-            location[0].toInt() to item.optString("surah")
-        }.distinctBy { it.first }.sortedBy { it.first }
-    }.getOrDefault(emptyList())
+    private fun topicLabels(options: List<Pair<String, String>>, surahs: Set<Int>?): List<String> =
+        options.map { (id, label) -> "$label · ${VerseCatalog.filter(catalog, id, surahs).size}" }
 
-    private fun hasMatchingAyah(topicId: String, selectedSurahs: Set<Int>?): Boolean = runCatching {
-        val verses = JSONArray(assets.open("verses.json").bufferedReader().use { it.readText() })
-        if (topicId == "all") {
-            return@runCatching (0 until verses.length()).any { index ->
-                val item = verses.getJSONObject(index)
-                val chapter = item.optString("ref").substringAfterLast(' ').substringBefore(':').toIntOrNull()
-                selectedSurahs == null || (chapter != null && chapter in selectedSurahs)
+    private fun topicAdapter(options: List<Pair<String, String>>, surahs: Set<Int>?): ArrayAdapter<String> =
+        ArrayAdapter(this, android.R.layout.simple_spinner_item, topicLabels(options, surahs)).apply {
+            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        }
+
+    private fun queueVerse(verse: CatalogAyah) {
+        preferences.edit().putString("next_ayah", verse.key).putBoolean("force_refresh", true).apply()
+        Toast.makeText(this, "${verse.key} is queued for the next wallpaper refresh.", Toast.LENGTH_LONG).show()
+    }
+
+    private fun favoriteKeys(): Set<String> = preferences.getStringSet("favorite_ayahs", emptySet())?.toSet() ?: emptySet()
+
+    private fun setFavorite(verse: CatalogAyah, favorite: Boolean) {
+        val updated = favoriteKeys().toMutableSet()
+        if (favorite) updated.add(verse.key) else updated.remove(verse.key)
+        preferences.edit().putStringSet("favorite_ayahs", updated).apply()
+        if (preferences.getBoolean("favorites_only", false)) {
+            if (currentMatches().none { it.key in updated }) {
+                preferences.edit().putBoolean("favorites_only", false).putBoolean("force_refresh", true).apply()
+                Toast.makeText(this, "Favorites-only rotation turned off because none remain in the current filters.", Toast.LENGTH_LONG).show()
+            } else if (!favorite) requestWallpaperRefresh()
+        }
+    }
+
+    private fun reportEntries(): Set<String> =
+        preferences.getStringSet("topic_mismatch_reports", emptySet())?.toSet() ?: emptySet()
+
+    private fun recordTopicReport(verse: CatalogAyah, topicId: String) {
+        val category = VerseTopicFilters.category(topicId) ?: return
+        val reports = reportEntries().toMutableSet()
+        reports.add("${verse.key} | ${category.label}")
+        preferences.edit().putStringSet("topic_mismatch_reports", reports).apply()
+        Toast.makeText(this, "Flag saved on this phone. Share it from Browse or Saved if you choose.", Toast.LENGTH_LONG).show()
+    }
+
+    private fun shareTopicReports() {
+        val reports = reportEntries().sorted()
+        if (reports.isEmpty()) {
+            Toast.makeText(this, "No topic feedback to share yet.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "Verse on Unlock topic-tag feedback")
+            putExtra(Intent.EXTRA_TEXT, "Topic-tag feedback for review:\n" + reports.joinToString("\n") { "• $it" } +
+                "\n\nShared by the user from Verse on Unlock; reports are suggestions, not authoritative corrections.")
+        }
+        runCatching { startActivity(Intent.createChooser(intent, "Share topic feedback")) }
+            .onFailure { Toast.makeText(this, "Unable to open the share menu.", Toast.LENGTH_LONG).show() }
+    }
+
+    private fun displayTranslation(verse: CatalogAyah): String {
+        return if (preferences.getString("translation_language", "english") == "malayalam") {
+            malayalamTranslations[verse.key] ?: verse.english
+        } else verse.english
+    }
+
+    private fun loadMalayalamTranslations(): Map<String, String> = runCatching {
+        val chapters = JSONArray(assets.open("malayalam_translation.json").bufferedReader().use { it.readText() })
+        buildMap {
+            for (chapterIndex in 0 until chapters.length()) {
+                val chapter = chapters.getJSONObject(chapterIndex)
+                val chapterNumber = chapter.getInt("id")
+                val ayahs = chapter.getJSONArray("verses")
+                for (ayahIndex in 0 until ayahs.length()) {
+                    val ayah = ayahs.getJSONObject(ayahIndex)
+                    put("$chapterNumber:${ayah.getInt("id")}", ayah.getString("translation"))
+                }
             }
         }
-        val category = VerseTopicFilters.category(topicId) ?: return@runCatching false
-        val topicIndex = JSONObject(assets.open("ayah_topics.json").bufferedReader().use { it.readText() })
-        val keys = topicIndex.keys()
-        while (keys.hasNext()) {
-            val key = keys.next()
-            val chapter = key.substringBefore(':').toIntOrNull() ?: continue
-            if (selectedSurahs != null && chapter !in selectedSurahs) continue
-            val tags = topicIndex.optJSONArray(key) ?: JSONArray()
-            if ((0 until tags.length()).any { tags.optString(it) in category.tags }) return@runCatching true
-        }
-        false
-    }.getOrDefault(false)
+    }.getOrDefault(emptyMap())
 
-    private fun renderSelection(button: Button, theme: Theme) {
-        button.alpha = 1f
-        button.contentDescription = "Selected ${theme.label} wallpaper background"
+    private fun addPageTitle(page: LinearLayout, title: String, subtitle: String) {
+        page.addView(TextView(this).apply {
+            text = title
+            textSize = 22f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(COLOR_TEXT)
+            setPadding(0, dp(8), 0, dp(4))
+        })
+        page.addView(TextView(this).apply {
+            text = subtitle
+            textSize = 14f
+            setTextColor(COLOR_SECONDARY)
+            setPadding(0, 0, 0, dp(16))
+        })
+    }
+
+    private fun addCard(parent: LinearLayout, title: String, subtitle: String): LinearLayout {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            background = rounded(Color.WHITE, 20, COLOR_BORDER)
+        }
+        parent.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+        card.addView(TextView(this).apply {
+            text = title
+            textSize = 17f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(COLOR_GREEN)
+        })
+        if (subtitle.isNotBlank()) {
+            card.addView(TextView(this).apply {
+                text = subtitle
+                textSize = 12f
+                setTextColor(COLOR_SECONDARY)
+                setPadding(0, dp(4), 0, dp(10))
+            })
+        } else {
+            card.addView(View(this), LinearLayout.LayoutParams(1, dp(8)))
+        }
+        return card
+    }
+
+    private fun caption(value: String): TextView = TextView(this).apply {
+        text = value
+        textSize = 12f
+        setTextColor(COLOR_SECONDARY)
+        setPadding(0, dp(6), 0, dp(6))
+    }
+
+    private fun fieldLabel(value: String): TextView = TextView(this).apply {
+        text = value
+        textSize = 13f
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        setTextColor(COLOR_TEXT)
+        setPadding(0, dp(8), 0, dp(4))
+    }
+
+    private fun spinner(labels: List<String>, selected: Int): android.widget.Spinner {
+        val spinner = android.widget.Spinner(this)
+        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, labels).apply {
+            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        }
+        spinner.adapter = adapter
+        spinner.setSelection(selected.coerceIn(0, labels.lastIndex))
+        spinner.contentDescription = "Select an option"
+        return spinner
+    }
+
+    private fun translationLanguageSpinner(): android.widget.Spinner {
+        val choices = listOf(
+            "english" to "English — Saheeh International",
+            "malayalam" to "Malayalam — Abdul Hamid Haidar & Kunhi Muhammad"
+        )
+        val current = preferences.getString("translation_language", "english") ?: "english"
+        val spinner = spinner(choices.map { it.second }, choices.indexOfFirst { it.first == current }.coerceAtLeast(0))
+        spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            private var firstCallback = true
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                val language = choices[position].first
+                if (firstCallback) {
+                    firstCallback = false
+                    return
+                }
+                if (preferences.getString("translation_language", "english") != language) {
+                    preferences.edit().putString("translation_language", language).apply()
+                }
+            }
+        }
+        return spinner
+    }
+
+    private fun settingButton(label: String, primary: Boolean, onClick: () -> Unit): Button = Button(this).apply {
+        text = label
+        isAllCaps = false
+        textSize = 14f
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        setTextColor(if (primary) Color.WHITE else COLOR_GREEN)
+        background = rounded(if (primary) COLOR_GREEN else Color.WHITE, 14, if (primary) null else COLOR_BORDER)
+        minHeight = dp(48)
+        minimumHeight = dp(48)
+        setPadding(dp(14), 0, dp(14), 0)
+        setOnClickListener { onClick() }
+    }
+
+    private fun primaryButton(label: String, onClick: () -> Unit): Button = settingButton(label, true, onClick)
+    private fun secondaryButton(label: String, onClick: () -> Unit): Button = settingButton(label, false, onClick)
+
+    private fun horizontalActions(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+    }
+
+    private fun fullWidthParams(): LinearLayout.LayoutParams = LinearLayout.LayoutParams(-1, dp(48)).apply {
+        topMargin = dp(6)
+        bottomMargin = dp(4)
+    }
+
+    private fun rounded(fill: Int, radiusDp: Int, stroke: Int?): GradientDrawable = GradientDrawable().apply {
+        setColor(fill)
+        cornerRadius = dp(radiusDp).toFloat()
+        if (stroke != null) setStroke(dp(1), stroke)
+    }
+
+    private fun requestWallpaperRefresh() {
+        preferences.edit().putBoolean("force_refresh", true).apply()
     }
 
     private fun openWallpaperPreview() {
@@ -367,5 +741,17 @@ class MainActivity : Activity() {
         }
     }
 
-    private data class Theme(val label: String, val key: String, val startColor: Int, val endColor: Int)
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    companion object {
+        private const val TAB_WALLPAPER = "wallpaper"
+        private const val TAB_BROWSE = "browse"
+        private const val TAB_SAVED = "saved"
+        private const val PREVIEW_LIMIT = 40
+        private const val COLOR_BACKGROUND = 0xFFF4F6F1.toInt()
+        private const val COLOR_GREEN = 0xFF1D493D.toInt()
+        private const val COLOR_TEXT = 0xFF202923.toInt()
+        private const val COLOR_SECONDARY = 0xFF5B685F.toInt()
+        private const val COLOR_BORDER = 0xFFDCE4DC.toInt()
+    }
 }
