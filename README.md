@@ -1,6 +1,6 @@
 # Verse on Unlock
 
-A free Android live wallpaper that shows a fresh Quran verse whenever your phone wakes. The ayah translation can be shown in English or Malayalam, and word-by-word English meanings help you learn Arabic naturally over time.
+A free Android app with a live wallpaper and resizable home-screen Quran verse widget. The ayah translation can be shown in English or Malayalam, and word-by-word English meanings help you learn Arabic naturally over time.
 
 Built by [Mohamed Afnnan](https://github.com/mohamedafnnan).
 
@@ -43,6 +43,7 @@ The app does not claim to set a requested screen directly. Android’s wallpaper
 - Optional eight-second translation pages for long ayahs. When the selected translation takes more than four lines, it advances in pages while the complete Arabic ayah remains on screen.
 - Optional minimal layout that hides word cards and Surah context without changing their individual saved display settings.
 - Topic-tag feedback can be flagged and stays on the phone until the user explicitly shares it through Android’s share menu.
+- A resizable 2×2 or wider home-screen verse widget with the selected translation and a **New ayah** action.
 - A responsive shared safe area that centers and adapts the Arabic verse and selected translation across phone sizes and orientations.
 - Two selectable solid background colors: Black and White, with automatically contrasting text.
 - A custom Verse on Unlock launcher icon and an in-app link to the source repository.
@@ -60,6 +61,12 @@ Refresh timing applies while the wallpaper is visible. The timer pauses when hid
 All visible text is measured and centered within the same safe area. Arabic uses right-to-left shaping; both English and Malayalam translations use left-to-right shaping. Malayalam text uses the bundled Noto Sans Malayalam font and wraps within the safe width. Long primary text adapts to fit rather than being intentionally truncated. When vertical space is tight, optional sections are removed in priority order: context first, then word cards, then the reference. The Arabic verse and selected translation retain priority.
 
 The wallpaper itself does **not** display the app title. The visible Arabic word tokens come from the verified full ayah text rather than private-use font glyphs. English word glosses remain attributed to the word-by-word source package documented below.
+
+## Use the home-screen widget
+
+On the Wallpaper tab, tap **Add home-screen widget**. If the launcher does not support the pin shortcut, long-press the home screen, open **Widgets**, and choose **Verse on Unlock**. Resize the widget to a compact or wider shape. It uses the app’s active topic and Surah filters, favorites-only setting, and translation language. Each widget keeps its own current ayah; **New ayah** refreshes that widget without consuming the wallpaper’s queued-ayah action.
+
+Android controls periodic widget updates and may defer them. The widget is not guaranteed to change on every screen unlock; tap **New ayah** when you want an immediate change. This does not change the separate live-wallpaper visibility and refresh behavior.
 
 ## Creator
 

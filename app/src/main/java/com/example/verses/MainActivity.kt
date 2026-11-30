@@ -3,6 +3,7 @@ package com.example.verses
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.WallpaperManager
+import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Color
@@ -10,6 +11,8 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
@@ -31,6 +34,16 @@ class MainActivity : Activity() {
     private val preferences by lazy { getSharedPreferences("wallpaper_settings", MODE_PRIVATE) }
     private val catalog by lazy { VerseCatalog.load(assets) }
     private val malayalamTranslations by lazy { loadMalayalamTranslations() }
+    private val widgetUpdateHandler = Handler(Looper.getMainLooper())
+    private val widgetUpdateRunnable = Runnable { VerseWidgetProvider.refreshAll(this) }
+    private val widgetPreferenceListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == "last_ayah_key" || key == "last_ayah_refresh_ms" || key == "force_refresh" ||
+            key?.startsWith("widget_verse_current_") == true
+        ) return@OnSharedPreferenceChangeListener
+        widgetUpdateHandler.removeCallbacks(widgetUpdateRunnable)
+        widgetUpdateHandler.postDelayed(widgetUpdateRunnable, 120L)
+    }
+    private var widgetPreferenceListenerRegistered = false
     private lateinit var pageHost: FrameLayout
     private lateinit var bottomNavigation: LinearLayout
     private var activeTab = TAB_WALLPAPER
@@ -77,6 +90,22 @@ class MainActivity : Activity() {
         root.addView(bottomNavigation, LinearLayout.LayoutParams(-1, dp(64)))
         setContentView(root)
         showTab(TAB_WALLPAPER)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!widgetPreferenceListenerRegistered) {
+            preferences.registerOnSharedPreferenceChangeListener(widgetPreferenceListener)
+            widgetPreferenceListenerRegistered = true
+        }
+    }
+
+    override fun onPause() {
+        if (widgetPreferenceListenerRegistered) {
+            preferences.unregisterOnSharedPreferenceChangeListener(widgetPreferenceListener)
+            widgetPreferenceListenerRegistered = false
+        }
+        super.onPause()
     }
 
     private fun showTab(tab: String) {
@@ -249,6 +278,9 @@ class MainActivity : Activity() {
         appearanceCard.addView(primaryButton("Open wallpaper preview") { openWallpaperPreview() }, fullWidthParams())
 
         page.addView(caption("The Android wallpaper preview decides whether the wallpaper applies to the lock screen, home screen, or both."))
+        val widgetCard = addCard(page, "Home-screen verse widget", "A resizable card with Arabic, your selected translation, and a New ayah button.")
+        widgetCard.addView(caption("Android controls scheduled widget updates. They are best-effort and are not guaranteed to change on every screen unlock."))
+        widgetCard.addView(primaryButton("Add home-screen widget") { requestAddWidget() }, fullWidthParams())
         val aboutCard = addCard(page, "About and sources", "Quran text, translations, word-by-word data, topics, and font credits.")
         aboutCard.addView(secondaryButton("View source on GitHub") {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/mohamedafnnan/verse-on-unlock")))
@@ -738,6 +770,15 @@ class MainActivity : Activity() {
             } catch (_: Exception) {
                 Toast.makeText(this, "Unable to open Android's wallpaper preview.", Toast.LENGTH_LONG).show()
             }
+        }
+    }
+
+    private fun requestAddWidget() {
+        val manager = AppWidgetManager.getInstance(this)
+        if (manager.isRequestPinAppWidgetSupported) {
+            manager.requestPinAppWidget(ComponentName(this, VerseWidgetProvider::class.java), null, null)
+        } else {
+            Toast.makeText(this, "Long-press the home screen, open Widgets, then choose Verse on Unlock.", Toast.LENGTH_LONG).show()
         }
     }
 
