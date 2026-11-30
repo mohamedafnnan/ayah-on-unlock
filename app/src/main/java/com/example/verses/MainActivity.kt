@@ -261,7 +261,7 @@ class MainActivity : Activity() {
         val referenceInput = EditText(this).apply {
             hint = "Surah:Ayah  ·  e.g. 2:255"
             textSize = 16f
-            singleLine = true
+            setSingleLine(true)
             inputType = InputType.TYPE_CLASS_TEXT
             imeOptions = EditorInfo.IME_ACTION_SEARCH
             setTextColor(COLOR_TEXT)
