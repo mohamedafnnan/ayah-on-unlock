@@ -7,7 +7,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
-import android.os.Build
 import android.util.Log
 import android.widget.RemoteViews
 import org.json.JSONArray
@@ -141,16 +140,10 @@ class VerseWidgetProvider : AppWidgetProvider() {
             } else {
                 verse.english
             }.replace(Regex("\\s+"), " ").trim()
-            val views = RemoteViews(context.packageName, layoutForWidget(manager, widgetId)).apply {
+            val views = RemoteViews(context.packageName, layoutForWidget(manager, widgetId, malayalam)).apply {
                 setTextViewText(R.id.widget_arabic, verse.arabic)
                 setTextViewText(R.id.widget_translation, translation)
                 setTextViewText(R.id.widget_reference, verse.reference)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    setTextViewTextAppearance(
-                        R.id.widget_translation,
-                        if (malayalam) R.style.WidgetTranslationMalayalam else R.style.WidgetTranslationEnglish
-                    )
-                }
 
                 val refreshIntent = Intent(context, VerseWidgetProvider::class.java).apply {
                     action = ACTION_NEW_AYAH
@@ -176,10 +169,16 @@ class VerseWidgetProvider : AppWidgetProvider() {
             manager.updateAppWidget(widgetId, views)
         }
 
-        private fun layoutForWidget(manager: AppWidgetManager, widgetId: Int): Int {
+        private fun layoutForWidget(manager: AppWidgetManager, widgetId: Int, malayalam: Boolean): Int {
             val options = manager.getAppWidgetOptions(widgetId)
             val minimumWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
-            return if (minimumWidth >= 250) R.layout.widget_verse_wide else R.layout.widget_verse
+            val wide = minimumWidth >= 250
+            return when {
+                wide && malayalam -> R.layout.widget_verse_wide_malayalam
+                wide -> R.layout.widget_verse_wide
+                malayalam -> R.layout.widget_verse_malayalam
+                else -> R.layout.widget_verse
+            }
         }
 
         private fun catalog(context: Context): List<CatalogAyah> = cachedCatalog ?: synchronized(cacheLock) {
