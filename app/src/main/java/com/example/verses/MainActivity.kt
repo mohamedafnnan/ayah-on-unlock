@@ -250,18 +250,14 @@ class MainActivity : Activity() {
         val tabs = listOf(
             TAB_HOME to "Home",
             TAB_BROWSE to "Qur’an",
-            TAB_TOPICS to "Topics",
-            TAB_DICTIONARY to "Dictionary",
             TAB_SAVED to "Library",
-            TAB_STATS to "Stats",
             TAB_DUAS to "Duas",
             TAB_PRAYER_HUB to "Prayer & Qibla",
             TAB_MORE to "More",
             TAB_ABOUT to "About"
         )
         val icons = mapOf(
-            TAB_HOME to "⌂", TAB_BROWSE to "۞", TAB_TOPICS to "◈", TAB_DICTIONARY to "⌕",
-            TAB_SAVED to "▣", TAB_STATS to "◔", TAB_DUAS to "◉", TAB_PRAYER_HUB to "☼",
+            TAB_HOME to "⌂", TAB_BROWSE to "۞", TAB_SAVED to "▣", TAB_DUAS to "◉", TAB_PRAYER_HUB to "☼",
             TAB_MORE to "⋮", TAB_ABOUT to "ⓘ"
         )
         navigationItems.removeAllViews()
@@ -286,7 +282,7 @@ class MainActivity : Activity() {
             navigationItems.addView(item, LinearLayout.LayoutParams(dp(96), dp(60)))
         }
         navigationItems.post {
-            val index = tabs.indexOfFirst { it.first == activeTab }
+            val index = tabs.indexOfFirst { it.first == activeTab || (it.first == TAB_PRAYER_HUB && activeTab in setOf(TAB_PRAYER, TAB_QIBLA)) }
             if (index >= 0 && navigationScroll.width > 0) {
                 val item = navigationItems.getChildAt(index)
                 navigationScroll.scrollTo((item.left - (navigationScroll.width - item.width) / 2).coerceAtLeast(0), 0)
@@ -304,7 +300,7 @@ class MainActivity : Activity() {
             prayerCard.addView(primaryButton("Set prayer location") { showTab(TAB_PRAYER) }, fullWidthParams())
         } else {
             prayerCard.addView(TextView(this).apply {
-                text = "${prayerGlyph(nextPrayer.name)}  ${nextPrayer.name}  ·  ${TimeNumerals.format(this@MainActivity, nextPrayer.time)}"
+                text = "${prayerGlyph(nextPrayer.name)}  ${nextPrayer.name}  ·  ${TimeNumerals.format(this@MainActivity, nextPrayer.time)}  ·  ${prayerCountdown(nextPrayer.time)}"
                 textSize = 24f
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setTextColor(COLOR_GREEN)
@@ -368,9 +364,8 @@ class MainActivity : Activity() {
         }
 
         val quickCard = addCard(page, "Quick actions", "Keep the common tasks close.")
-        quickCard.addView(primaryButton("Open widgets") { showTab(TAB_WIDGETS) }, fullWidthParams())
-        quickCard.addView(textButton("Open Qibla compass") { showTab(TAB_QIBLA) }, fullWidthParams())
-        quickCard.addView(textButton("Manage wallpaper settings") { showTab(TAB_WALLPAPER) }, fullWidthParams())
+        quickCard.addView(primaryButton("Open More tools") { showTab(TAB_MORE) }, fullWidthParams())
+        quickCard.addView(textButton("Open Prayer & Qibla") { showTab(TAB_PRAYER_HUB) }, fullWidthParams())
     }
 
     private fun buildWidgetsPage(page: LinearLayout) {
@@ -688,18 +683,25 @@ class MainActivity : Activity() {
     }
 
     private fun buildMorePage(page: LinearLayout) {
-        addPageTitle(page, "More", "Open the less-frequent tools and appearance settings.")
+        addPageTitle(page, "More", "Tools, discovery, appearance, and app information.")
+        val discoveryCard = addCard(page, "Explore the Qur’an", "Open focused browsing tools without crowding the primary navigation.")
+        discoveryCard.addView(primaryButton("Browse topics") { showTab(TAB_TOPICS) }, fullWidthParams())
+        discoveryCard.addView(textButton("Open Qur’an dictionary") { showTab(TAB_DICTIONARY) }, fullWidthParams())
+        discoveryCard.addView(textButton("View reading stats") { showTab(TAB_STATS) }, fullWidthParams())
         val widgetsCard = addCard(page, "Widgets", "Add or configure the verse and next-prayer home-screen widgets.")
         widgetsCard.addView(primaryButton("Open widgets") { showTab(TAB_WIDGETS) }, fullWidthParams())
         val wallpaperCard = addCard(page, "Wallpaper", "Choose ayahs, appearance, accessibility, and refresh behavior.")
         wallpaperCard.addView(primaryButton("Open wallpaper settings") { showTab(TAB_WALLPAPER) }, fullWidthParams())
         val calendarCard = addCard(page, "Hijri calendar", "Browse the current Hijri month, all numbered days, and observances.")
         calendarCard.addView(primaryButton("Open Hijri calendar") { showTab(TAB_CALENDAR) }, fullWidthParams())
+        val aboutCard = addCard(page, "About", "Credits, sources, privacy, and version information.")
+        aboutCard.addView(textButton("Open About") { showTab(TAB_ABOUT) }, fullWidthParams())
     }
 
     private fun buildPrayerPage(page: LinearLayout) {
         addPageTitle(page, "Prayer times", "Today’s schedule and reminders.")
-        buildPrayerHero(page)
+        var revealLocationEditor: (() -> Unit)? = null
+        buildPrayerHero(page) { revealLocationEditor?.invoke() }
 
         val advancedSettings = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -766,6 +768,15 @@ class MainActivity : Activity() {
             else Toast.makeText(this, "Set valid coordinates and enter a profile name first. Up to 20 locations are supported.", Toast.LENGTH_LONG).show()
         }, fullWidthParams())
         locationCard.addView(locationDetails)
+        revealLocationEditor = {
+            locationDetails.visibility = View.VISIBLE
+            locationToggle.text = "Hide location settings"
+            locationCard.post {
+                var ancestor: View? = locationCard.parent as? View
+                while (ancestor != null && ancestor !is ScrollView) ancestor = ancestor.parent as? View
+                (ancestor as? ScrollView)?.smoothScrollTo(0, locationCard.top)
+            }
+        }
         val prayerNavigation = horizontalActions()
         prayerNavigation.addView(textButton("Qibla compass") { showTab(TAB_QIBLA) }, LinearLayout.LayoutParams(0, -2, 1f))
         prayerNavigation.addView(textButton("Hijri calendar") { showTab(TAB_CALENDAR) }, LinearLayout.LayoutParams(0, -2, 1f))
@@ -988,7 +999,7 @@ class MainActivity : Activity() {
                 )
                 PrayerSchedule.next(this)?.let { next ->
                     scheduleCard.addView(TextView(this).apply {
-                        text = "${prayerGlyph(next.name)}  ${next.name}  ·  ${TimeNumerals.format(this@MainActivity, next.time)}"
+                        text = "${prayerGlyph(next.name)}  ${next.name}  ·  ${TimeNumerals.format(this@MainActivity, next.time)}  ·  ${prayerCountdown(next.time)}"
                         textSize = 23f
                         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                         setTextColor(COLOR_GREEN)
@@ -996,9 +1007,11 @@ class MainActivity : Activity() {
                         contentDescription = "Next prayer: ${next.name} at ${TimeNumerals.format(this@MainActivity, next.time)}"
                     })
                 }
+                val nextName = PrayerSchedule.next(this)?.name
+                val currentName = PrayerSchedule.events(this).orEmpty().filter { !it.time.after(Date()) }.maxByOrNull { it.time.time }?.name
                 entries.forEach { (name, time) ->
                     val offset = if (name == "Sunrise") 0 else preferences.getInt(PrayerSchedule.offsetKey(name), 0)
-                    addPrayerTimeRow(scheduleCard, name, TimeNumerals.format(this, time), offset)
+                    addPrayerTimeRow(scheduleCard, name, TimeNumerals.format(this, time), offset, name == nextName, name == currentName)
                 }
             }.onFailure { error ->
                 scheduleCard.addView(caption("Unable to calculate this schedule: ${error.message ?: "check the location and method"}"))
@@ -1023,7 +1036,7 @@ class MainActivity : Activity() {
         page.addView(advancedSettings)
     }
 
-    private fun buildPrayerHero(page: LinearLayout) {
+    private fun buildPrayerHero(page: LinearLayout, onChangeLocation: () -> Unit) {
         val events = PrayerSchedule.events(this).orEmpty()
         val next = PrayerSchedule.next(this)
         val now = Date()
@@ -1058,9 +1071,9 @@ class MainActivity : Activity() {
             setTextColor(COLOR_GREEN)
             contentDescription = if (next == null) "Prayer times unavailable until a location is saved" else "Next prayer: ${next.name}"
         })
-        focusCopy.addView(TextView(this).apply {
+            focusCopy.addView(TextView(this).apply {
             text = when {
-                next != null -> "Next prayer · ${TimeNumerals.format(this@MainActivity, next.time)}"
+                next != null -> "Next prayer · ${TimeNumerals.format(this@MainActivity, next.time)} · ${prayerCountdown(next.time)}"
                 events.isEmpty() -> "Set a location to calculate today’s times"
                 else -> "All calculated prayers have passed"
             }
@@ -1087,9 +1100,7 @@ class MainActivity : Activity() {
         }
         hero.addView(dial, LinearLayout.LayoutParams(-1, dp(230)))
         hero.addView(caption(if (current != null) "Current phase: ${current.name}. Times are calculated locally in your phone’s timezone." else "Save a location below to calculate prayer times."))
-        hero.addView(textButton("Change location") {
-            Toast.makeText(this, "Use the Change location controls below.", Toast.LENGTH_SHORT).show()
-        }, fullWidthParams())
+        hero.addView(textButton("Change location", onChangeLocation), fullWidthParams())
     }
 
     private fun buildQiblaPage(page: LinearLayout) {
@@ -1166,8 +1177,10 @@ class MainActivity : Activity() {
         val monthGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val navigation = horizontalActions()
         val previous = secondaryButton("‹ Previous") { monthOffset -= 1; renderHijriMonth(monthOffset, monthTitle, monthGrid, monthNames, todayYear, todayMonth, todayDay) }
+        val todayButton = secondaryButton("Today") { monthOffset = 0; renderHijriMonth(monthOffset, monthTitle, monthGrid, monthNames, todayYear, todayMonth, todayDay) }
         val next = secondaryButton("Next ›") { monthOffset += 1; renderHijriMonth(monthOffset, monthTitle, monthGrid, monthNames, todayYear, todayMonth, todayDay) }
-        navigation.addView(previous, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) })
+        navigation.addView(previous, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(4) })
+        navigation.addView(todayButton, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(4) })
         navigation.addView(next, LinearLayout.LayoutParams(0, -2, 1f))
         monthCard.addView(navigation)
         monthCard.addView(monthTitle, fullWidthParams())
@@ -1283,7 +1296,9 @@ class MainActivity : Activity() {
     private fun currentLocationDescription(): String {
         val coordinates = prayerCoordinates() ?: return "No location saved yet. You can enter coordinates without granting location permission."
         val source = preferences.getString(KEY_PRAYER_LOCATION_SOURCE, "saved location") ?: "saved location"
-        return "${String.format(Locale.US, "%.4f, %.4f", coordinates.first, coordinates.second)} · $source"
+        val coordinateDetail = String.format(Locale.US, "%.4f, %.4f · %s", coordinates.first, coordinates.second, source)
+        val profileName = PrayerLocationProfiles.activeName(this)?.takeIf { it.isNotBlank() }
+        return if (profileName == null) coordinateDetail else "$profileName · $coordinateDetail"
     }
 
     private fun requestCurrentLocation() {
@@ -1353,11 +1368,12 @@ class MainActivity : Activity() {
     }
 
     private fun savePrayerLocation(latitude: Double, longitude: Double, source: String) {
-        preferences.edit()
+        val editor = preferences.edit()
             .putString(KEY_PRAYER_LATITUDE, latitude.toString())
             .putString(KEY_PRAYER_LONGITUDE, longitude.toString())
             .putString(KEY_PRAYER_LOCATION_SOURCE, source)
-            .apply()
+        if (source != "saved profile") editor.remove("prayer_active_location_profile")
+        editor.apply()
         showTab(TAB_PRAYER)
         Toast.makeText(this, "Prayer-time location saved on this device.", Toast.LENGTH_SHORT).show()
     }
@@ -1378,25 +1394,31 @@ class MainActivity : Activity() {
         return if (minutes < 60) "About $minutes min" else "About ${minutes / 60}h ${minutes % 60}m"
     }
 
-    private fun addPrayerTimeRow(parent: LinearLayout, name: String, formattedTime: String, offsetMinutes: Int = 0) {
+    private fun addPrayerTimeRow(parent: LinearLayout, name: String, formattedTime: String, offsetMinutes: Int = 0, isNext: Boolean = false, isCurrent: Boolean = false) {
         parent.addView(View(this).apply { setBackgroundColor(COLOR_BORDER) },
             LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(2) })
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(52)
-            setPadding(0, dp(10), 0, dp(10))
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            background = rounded(if (isCurrent) COLOR_GREEN else COLOR_SURFACE, 0, if (isNext) COLOR_GREEN else null)
+            contentDescription = when {
+                isCurrent -> "$name prayer, current, at $formattedTime"
+                isNext -> "$name prayer, next, at $formattedTime"
+                else -> "$name prayer at $formattedTime"
+            }
         }
         row.addView(TextView(this).apply {
             text = "${prayerGlyph(name)}  " + if (offsetMinutes == 0 || name == "Sunrise") name else "$name (${if (offsetMinutes > 0) "+" else ""}${offsetMinutes}m)"
             textSize = 16f
-            setTextColor(COLOR_TEXT)
+            setTextColor(if (isCurrent) Color.WHITE else COLOR_TEXT)
         }, LinearLayout.LayoutParams(0, -2, 1f))
         row.addView(TextView(this).apply {
             text = formattedTime
             textSize = 16f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setTextColor(COLOR_GREEN)
+            setTextColor(if (isCurrent) Color.WHITE else COLOR_GREEN)
             gravity = Gravity.END
         })
         parent.addView(row, LinearLayout.LayoutParams(-1, -2))
@@ -1500,6 +1522,9 @@ class MainActivity : Activity() {
                     }
             }
             resultPanel.removeAllViews()
+            if (selectedUnitType == "surah" && selectedUnitNumber != null) {
+                resultPanel.addView(textButton("‹ All Surahs") { renderSurahDirectory() }, fullWidthParams())
+            }
             if (matching.isEmpty()) {
                 resultPanel.addView(caption("No ayahs match. Try another search or division."))
                 return
@@ -1861,6 +1886,7 @@ class MainActivity : Activity() {
         val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         searchCard.addView(results)
         var selectedCategory: String? = null
+        val expandedCategories = mutableSetOf<String>()
         fun render() {
             val query = normalizeReaderSearch(search.text.toString())
             results.removeAllViews()
@@ -1876,16 +1902,27 @@ class MainActivity : Activity() {
                 return
             }
             results.addView(caption("${matches.size} duas in ${matches.map { it.category }.distinct().size} sections. Tap a section to expand it."))
+            val sectionActions = horizontalActions()
+            sectionActions.addView(textButton("Expand all") {
+                expandedCategories.addAll(matches.map { it.category })
+                render()
+            }, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) })
+            sectionActions.addView(textButton("Collapse all") {
+                expandedCategories.clear()
+                render()
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            results.addView(sectionActions)
             matches.groupBy { it.category }.toSortedMap().forEach { (category, categoryDuas) ->
                 val section = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                 val body = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
-                    visibility = if (selectedCategory == category) View.VISIBLE else View.GONE
+                    visibility = if (selectedCategory == category || category in expandedCategories) View.VISIBLE else View.GONE
                 }
                 val header = secondaryButton("${if (body.visibility == View.VISIBLE) "▾" else "▸"}  $category · ${categoryDuas.size} duas") { }
                 header.contentDescription = "${if (body.visibility == View.VISIBLE) "Collapse" else "Expand"} $category duas"
                 header.setOnClickListener {
                     body.visibility = if (body.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+                    if (body.visibility == View.VISIBLE) expandedCategories.add(category) else expandedCategories.remove(category)
                     header.text = "${if (body.visibility == View.VISIBLE) "▾" else "▸"}  $category · ${categoryDuas.size} duas"
                     header.contentDescription = "${if (body.visibility == View.VISIBLE) "Collapse" else "Expand"} $category duas"
                 }
@@ -2960,6 +2997,7 @@ class MainActivity : Activity() {
         )
         val current = preferences.getString("translation_language", "english") ?: "english"
         val spinner = spinner(choices.map { it.second }, choices.indexOfFirst { it.first == current }.coerceAtLeast(0))
+        spinner.contentDescription = "Translation language"
         spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             private var firstCallback = true
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
