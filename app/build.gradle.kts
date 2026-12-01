@@ -21,5 +21,5 @@ android {
 }
 
 dependencies {
-    implementation("com.batoulapps:adhan:1.2.1")
+    implementation("com.batoulapps.adhan:adhan:1.2.1")
 }
