@@ -227,10 +227,12 @@ class MainActivity : Activity() {
             TAB_TOPICS -> buildTopicsPage(content)
             TAB_DICTIONARY -> buildDictionaryPage(content)
             TAB_STATS -> buildStatsPage(content)
+            TAB_PRAYER_HUB -> buildPrayerHubPage(content)
             TAB_PRAYER -> buildPrayerPage(content)
             TAB_QIBLA -> buildQiblaPage(content)
             TAB_CALENDAR -> buildCalendarPage(content)
             TAB_WIDGETS -> buildWidgetsPage(content)
+            TAB_MORE -> buildMorePage(content)
             TAB_DUAS -> buildDuasPage(content)
             TAB_ABOUT -> buildAboutPage(content)
         }
@@ -253,20 +255,22 @@ class MainActivity : Activity() {
             TAB_SAVED to "Library",
             TAB_STATS to "Stats",
             TAB_DUAS to "Duas",
-            TAB_PRAYER to "Prayer",
-            TAB_WIDGETS to "Widgets",
-            TAB_WALLPAPER to "Wallpaper",
-            TAB_QIBLA to "Qibla",
-            TAB_CALENDAR to "Hijri Calendar",
+            TAB_PRAYER_HUB to "Prayer & Qibla",
+            TAB_MORE to "More",
             TAB_ABOUT to "About"
+        )
+        val icons = mapOf(
+            TAB_HOME to "⌂", TAB_BROWSE to "۞", TAB_TOPICS to "◈", TAB_DICTIONARY to "⌕",
+            TAB_SAVED to "▣", TAB_STATS to "◔", TAB_DUAS to "◉", TAB_PRAYER_HUB to "☼",
+            TAB_MORE to "⋮", TAB_ABOUT to "ⓘ"
         )
         navigationItems.removeAllViews()
         tabs.forEach { (tab, label) ->
-            val selected = activeTab == tab
+            val selected = activeTab == tab || (tab == TAB_PRAYER_HUB && activeTab in setOf(TAB_PRAYER, TAB_QIBLA))
             val item = TextView(this).apply {
-                text = label
-                textSize = 11f
-                maxLines = 2
+                text = "${icons[tab].orEmpty()}\n$label"
+                textSize = 10f
+                maxLines = 3
                 gravity = Gravity.CENTER
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setTextColor(if (selected) COLOR_GREEN else COLOR_SECONDARY)
@@ -276,7 +280,7 @@ class MainActivity : Activity() {
                 isFocusable = true
                 isClickable = true
                 isSelected = selected
-                contentDescription = if (selected) "$label selected" else "Open $label"
+                contentDescription = if (selected) "$label selected" else "Open $label menu"
                 setOnClickListener { showTab(tab) }
             }
             navigationItems.addView(item, LinearLayout.LayoutParams(dp(96), dp(60)))
@@ -674,6 +678,25 @@ class MainActivity : Activity() {
         showTab(TAB_WALLPAPER)
     }
 
+    private fun buildPrayerHubPage(page: LinearLayout) {
+        addPageTitle(page, "Prayer & Qibla", "Choose prayer times or find the direction of Qibla.")
+        val prayerCard = addCard(page, "Prayer times", "Location, calculation method, reminders, and today’s schedule.")
+        prayerCard.addView(primaryButton("Open prayer times") { showTab(TAB_PRAYER) }, fullWidthParams())
+        val qiblaCard = addCard(page, "Qibla compass", "Use your saved location and the phone’s rotation sensor.")
+        qiblaCard.addView(primaryButton("Open Qibla compass") { showTab(TAB_QIBLA) }, fullWidthParams())
+        page.addView(caption("Prayer settings and Qibla are kept together here; each detailed screen remains focused."))
+    }
+
+    private fun buildMorePage(page: LinearLayout) {
+        addPageTitle(page, "More", "Open the less-frequent tools and appearance settings.")
+        val widgetsCard = addCard(page, "Widgets", "Add or configure the verse and next-prayer home-screen widgets.")
+        widgetsCard.addView(primaryButton("Open widgets") { showTab(TAB_WIDGETS) }, fullWidthParams())
+        val wallpaperCard = addCard(page, "Wallpaper", "Choose ayahs, appearance, accessibility, and refresh behavior.")
+        wallpaperCard.addView(primaryButton("Open wallpaper settings") { showTab(TAB_WALLPAPER) }, fullWidthParams())
+        val calendarCard = addCard(page, "Hijri calendar", "Browse the current Hijri month, all numbered days, and observances.")
+        calendarCard.addView(primaryButton("Open Hijri calendar") { showTab(TAB_CALENDAR) }, fullWidthParams())
+    }
+
     private fun buildPrayerPage(page: LinearLayout) {
         addPageTitle(page, "Prayer times", "Today’s schedule and reminders.")
 
@@ -1052,15 +1075,45 @@ class MainActivity : Activity() {
     }
 
     private fun buildCalendarPage(page: LinearLayout) {
-        addPageTitle(page, "Islamic calendar", "Offline Hijri estimate; dates may vary.")
-        val calendar = android.icu.util.Calendar.getInstance(ULocale("en@calendar=islamic-umalqura")) as IslamicCalendar
-        calendar.time = Date()
+        addPageTitle(page, "Islamic calendar", "Browse every numbered day in the Hijri month and its Gregorian date.")
         val monthNames = listOf("Muharram", "Safar", "Rabi al-Awwal", "Rabi al-Thani", "Jumada al-Awwal", "Jumada al-Thani", "Rajab", "Sha‘ban", "Ramadan", "Shawwal", "Dhu al-Qi‘dah", "Dhu al-Hijjah")
-        val todayCard = addCard(page, "Today", "Umm al-Qura-based date from Android’s bundled ICU calendar data.")
-        val month = calendar.get(IslamicCalendar.MONTH).coerceIn(0, 11)
-        val day = calendar.get(IslamicCalendar.DATE)
-        val year = calendar.get(IslamicCalendar.YEAR)
-        todayCard.addView(caption("$day ${monthNames[month]} $year AH · ${DateFormat.getDateFormat(this).format(Date())}"))
+        val today = (android.icu.util.Calendar.getInstance(ULocale("en@calendar=islamic-umalqura")) as IslamicCalendar).apply { time = Date() }
+        val todayMonth = today.get(IslamicCalendar.MONTH)
+        val todayDay = today.get(IslamicCalendar.DATE)
+        val todayYear = today.get(IslamicCalendar.YEAR)
+        val todayCard = addCard(page, "Today", "Umm al-Qura-based estimate from Android’s bundled ICU calendar data.")
+        todayCard.addView(caption("$todayDay ${monthNames[todayMonth]} $todayYear AH · ${DateFormat.getDateFormat(this).format(Date())}"))
+        todayCard.addView(caption("${java.text.SimpleDateFormat("EEEE", Locale.US).format(today.time)} · Day ${today.get(IslamicCalendar.DAY_OF_YEAR)} of the Hijri year"))
+
+        var monthOffset = 0
+        val monthCard = addCard(page, "Hijri month", "Use Previous and Next to browse the full month. Each cell shows the Hijri day and Gregorian date.")
+        val monthTitle = TextView(this).apply {
+            textSize = 17f
+            gravity = Gravity.CENTER
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(COLOR_TEXT)
+        }
+        val monthGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val navigation = horizontalActions()
+        val previous = secondaryButton("‹ Previous") { monthOffset -= 1; renderHijriMonth(monthOffset, monthTitle, monthGrid, monthNames, todayYear, todayMonth, todayDay) }
+        val next = secondaryButton("Next ›") { monthOffset += 1; renderHijriMonth(monthOffset, monthTitle, monthGrid, monthNames, todayYear, todayMonth, todayDay) }
+        navigation.addView(previous, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) })
+        navigation.addView(next, LinearLayout.LayoutParams(0, -2, 1f))
+        monthCard.addView(navigation)
+        monthCard.addView(monthTitle, fullWidthParams())
+        monthCard.addView(monthGrid)
+        renderHijriMonth(monthOffset, monthTitle, monthGrid, monthNames, todayYear, todayMonth, todayDay)
+
+        val detailsCard = addCard(page, "Hijri calendar details", "The app uses Android’s Islamic Umm al-Qura calendar data offline.")
+        detailsCard.addView(statLine("Hijri year", "$todayYear AH"))
+        detailsCard.addView(statLine("Current month", monthNames[todayMonth]))
+        detailsCard.addView(statLine("Current day", todayDay.toString()))
+        detailsCard.addView(statLine("Days in current month", today.getActualMaximum(IslamicCalendar.DATE).toString()))
+        detailsCard.addView(statLine("Weekday", java.text.SimpleDateFormat("EEEE", Locale.US).format(today.time)))
+        detailsCard.addView(statLine("Gregorian date", DateFormat.getDateFormat(this).format(today.time)))
+        detailsCard.addView(fieldLabel("All twelve Hijri months"))
+        monthNames.forEachIndexed { index, name -> detailsCard.addView(caption("${index + 1}. $name")) }
+
         val events = listOf(
             Triple(0, 1, "1 Muharram · Islamic new year"),
             Triple(2, 12, "12 Rabi al-Awwal · observed by some communities"),
@@ -1069,8 +1122,7 @@ class MainActivity : Activity() {
             Triple(11, 10, "10 Dhu al-Hijjah · Eid al-Adha")
         )
         val upcoming = mutableListOf<Pair<Date, String>>()
-        val scan = android.icu.util.Calendar.getInstance(ULocale("en@calendar=islamic-umalqura")) as IslamicCalendar
-        scan.time = Date()
+        val scan = (android.icu.util.Calendar.getInstance(ULocale("en@calendar=islamic-umalqura")) as IslamicCalendar).apply { time = Date() }
         val seen = mutableSetOf<String>()
         repeat(380) {
             val m = scan.get(IslamicCalendar.MONTH)
@@ -1080,13 +1132,64 @@ class MainActivity : Activity() {
             }
             scan.add(IslamicCalendar.DATE, 1)
         }
-        val eventCard = addCard(page, "Upcoming dates", "Estimates; local moon-sighting decisions may differ.", showSubtitleInline = true)
+        val eventCard = addCard(page, "Upcoming observances", "Estimates; local moon-sighting decisions may differ.", showSubtitleInline = true)
         if (upcoming.isEmpty()) eventCard.addView(caption("No upcoming event dates found in this calendar range."))
-        else upcoming.take(8).forEach { (date, title) ->
-            eventCard.addView(caption("$title\n${DateFormat.getDateFormat(this).format(date)}"))
-        }
+        else upcoming.take(8).forEach { (date, title) -> eventCard.addView(caption("$title\n${DateFormat.getDateFormat(this).format(date)}")) }
         eventCard.addView(caption("Observances and their significance vary by community. This list is informational, not a religious ruling."))
-        page.addView(textButton("Prayer times and locations") { showTab(TAB_PRAYER) }, fullWidthParams())
+        page.addView(textButton("Prayer times and locations") { showTab(TAB_PRAYER_HUB) }, fullWidthParams())
+    }
+
+    private fun renderHijriMonth(
+        monthOffset: Int,
+        title: TextView,
+        grid: LinearLayout,
+        monthNames: List<String>,
+        todayYear: Int,
+        todayMonth: Int,
+        todayDay: Int
+    ) {
+        val month = (android.icu.util.Calendar.getInstance(ULocale("en@calendar=islamic-umalqura")) as IslamicCalendar).apply { time = Date() }
+        month.set(IslamicCalendar.DATE, 1)
+        month.add(IslamicCalendar.MONTH, monthOffset)
+        val year = month.get(IslamicCalendar.YEAR)
+        val monthNumber = month.get(IslamicCalendar.MONTH)
+        val monthLength = month.getActualMaximum(IslamicCalendar.DATE)
+        title.text = "${monthNames[monthNumber]} $year AH · $monthLength days"
+        grid.removeAllViews()
+        val weekdays = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        weekdays.forEach { dayName ->
+            header.addView(TextView(this@MainActivity).apply {
+                text = dayName
+                textSize = 11f
+                gravity = Gravity.CENTER
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setTextColor(COLOR_SECONDARY)
+            }, LinearLayout.LayoutParams(0, dp(32), 1f))
+        }
+        grid.addView(header)
+        val firstWeekday = month.get(IslamicCalendar.DAY_OF_WEEK) - 1
+        for (week in 0 until 6) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for (column in 0 until 7) {
+                val day = week * 7 + column - firstWeekday + 1
+                val valid = day in 1..monthLength
+                val dayCalendar = if (valid) month.clone() as IslamicCalendar else null
+                if (dayCalendar != null) dayCalendar.set(IslamicCalendar.DATE, day)
+                val isToday = valid && year == todayYear && monthNumber == todayMonth && day == todayDay
+                val cell = TextView(this).apply {
+                    text = if (valid) "$day\n${DateFormat.getDateFormat(this@MainActivity).format(dayCalendar!!.time)}" else "$day\n—"
+                    textSize = 11f
+                    gravity = Gravity.CENTER
+                    setTextColor(if (isToday) Color.WHITE else if (valid) COLOR_TEXT else COLOR_BORDER)
+                    background = rounded(if (isToday) COLOR_GREEN else if (valid) COLOR_SURFACE_ALT else COLOR_BACKGROUND, 0, if (isToday) COLOR_GREEN else COLOR_BORDER)
+                    contentDescription = if (valid) "$day ${monthNames[monthNumber]} $year AH, Gregorian ${DateFormat.getDateFormat(this@MainActivity).format(dayCalendar!!.time)}${if (isToday) ", today" else ""}" else "$day is outside this Hijri month"
+                    setPadding(dp(2), dp(4), dp(2), dp(4))
+                }
+                row.addView(cell, LinearLayout.LayoutParams(0, dp(64), 1f).apply { leftMargin = dp(2); rightMargin = dp(2); topMargin = dp(2); bottomMargin = dp(2) })
+            }
+            grid.addView(row)
+        }
     }
 
     private fun coordinateInput(hintText: String, value: String): EditText = EditText(this).apply {
@@ -1243,7 +1346,7 @@ class MainActivity : Activity() {
             setPadding(dp(12), dp(10), dp(12), dp(10))
             background = rounded(Color.WHITE, 0, COLOR_BORDER)
             contentDescription = "Search Quran references, Arabic, transliteration, English, and Malayalam"
-            setText(preferences.getString("reader_query", "").orEmpty())
+            setText("")
         }
         searchCard.addView(queryInput, fullWidthParams())
 
@@ -1267,7 +1370,7 @@ class MainActivity : Activity() {
         searchCard.addView(topicSpinner)
         searchCard.addView(fieldLabel("Translation"))
 
-        val matchesCard = addCard(page, "Ayahs", "Results follow Qur’an order.")
+        val matchesCard = addCard(page, "Surahs", "Choose a Surah to open its ayahs; the full reader stays on demand.")
         val resultPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         matchesCard.addView(resultPanel)
 
@@ -1338,6 +1441,26 @@ class MainActivity : Activity() {
                 visibleLimit += 20
                 renderResults(resetLimit = false)
             }, fullWidthParams())
+        }
+        fun renderSurahDirectory() {
+            resultPanel.removeAllViews()
+            val surahs = catalog.groupBy { it.chapterNumber }.toSortedMap().values.map { verses -> verses.first() }
+            resultPanel.addView(caption("${surahs.size} Surahs · choose a name to open its ayahs."))
+            surahs.forEach { surah ->
+                resultPanel.addView(secondaryButton("${surah.chapterNumber}. ${surah.surahName}") {
+                    selectedUnitType = "surah"
+                    selectedUnitNumber = surah.chapterNumber
+                    selectedTopic = "all"
+                    topicSpinner.setSelection(0)
+                    queryInput.text.clear()
+                    preferences.edit().putString("reader_query", "").putString("reader_topic", "all").apply()
+                    unitTypeSpinner.setSelection(unitOptions.indexOfFirst { it.first == "surah" })
+                    updateUnitChoices()
+                    unitNumberSpinner.setSelection(availableUnitValues("surah").indexOf(surah.chapterNumber) + 1)
+                    selectedUnitNumber = surah.chapterNumber
+                    renderResults()
+                }, fullWidthParams())
+            }
         }
         updateUnitChoices()
         unitTypeSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
@@ -1414,7 +1537,7 @@ class MainActivity : Activity() {
             reportCard.addView(caption("${reports.size} reports saved"))
             reportCard.addView(textButton("Share feedback") { shareTopicReports() }, fullWidthParams())
         }
-        renderResults()
+        renderSurahDirectory()
     }
 
     private fun addQuranAyahCard(parent: LinearLayout, verse: CatalogAyah, selectedTopic: String) {
@@ -1450,7 +1573,7 @@ class MainActivity : Activity() {
             setLineSpacing(0f, 1.15f)
             setPadding(0, 0, 0, dp(8))
         })
-        card.addView(caption(translationSourceDescription()))
+        card.addView(caption(translationDisplayLabel()))
         val readButton = secondaryButton(if (verse.key in dailyReadKeys()) "Read today ✓" else "Mark as read") { }
         readButton.setOnClickListener {
             markAyahRead(verse)
@@ -1682,35 +1805,53 @@ class MainActivity : Activity() {
                 results.addView(caption("No duas match. Try another occasion or word."))
                 return
             }
-            matches.forEach { dua ->
-                val duaCard = addCard(results, dua.occasion, dua.category)
-                duaCard.addView(TextView(this).apply {
-                    text = dua.arabic
-                    textSize = 24f
-                    textDirection = View.TEXT_DIRECTION_RTL
-                    gravity = Gravity.CENTER
-                    setTextColor(COLOR_TEXT)
-                    setLineSpacing(0f, 1.2f)
-                    setPadding(0, dp(8), 0, dp(8))
-                })
-                if (dua.transliteration.isNotBlank()) duaCard.addView(caption(dua.transliteration))
-                duaCard.addView(TextView(this).apply {
-                    text = dua.meaning
-                    textSize = 15f
-                    setTextColor(COLOR_TEXT)
-                    setLineSpacing(0f, 1.15f)
-                })
-                duaCard.addView(caption("${dua.sourceReference} · ${dua.status}"))
-                if (dua.notes.isNotBlank()) duaCard.addView(textButton("Context and wording note") {
-                    AlertDialog.Builder(this).setTitle(dua.occasion)
-                        .setMessage(dua.notes)
-                        .setPositiveButton("Done", null)
-                        .show()
-                }, fullWidthParams())
-                duaCard.addView(textButton("Open cited source") {
-                    runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(dua.sourceUrl))) }
-                        .onFailure { Toast.makeText(this, "Unable to open the source link.", Toast.LENGTH_SHORT).show() }
-                }, fullWidthParams())
+            results.addView(caption("${matches.size} duas in ${matches.map { it.category }.distinct().size} sections. Tap a section to expand it."))
+            matches.groupBy { it.category }.toSortedMap().forEach { (category, categoryDuas) ->
+                val section = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                val body = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    visibility = if (selectedCategory == category) View.VISIBLE else View.GONE
+                }
+                val header = secondaryButton("${if (body.visibility == View.VISIBLE) "▾" else "▸"}  $category · ${categoryDuas.size} duas") { }
+                header.contentDescription = "${if (body.visibility == View.VISIBLE) "Collapse" else "Expand"} $category duas"
+                header.setOnClickListener {
+                    body.visibility = if (body.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+                    header.text = "${if (body.visibility == View.VISIBLE) "▾" else "▸"}  $category · ${categoryDuas.size} duas"
+                    header.contentDescription = "${if (body.visibility == View.VISIBLE) "Collapse" else "Expand"} $category duas"
+                }
+                section.addView(header, fullWidthParams())
+                section.addView(body)
+                categoryDuas.forEach { dua ->
+                    val duaCard = addCard(body, dua.occasion, category)
+                    duaCard.addView(TextView(this).apply {
+                        text = dua.arabic
+                        textSize = 24f
+                        textDirection = View.TEXT_DIRECTION_RTL
+                        gravity = Gravity.CENTER
+                        setTextColor(COLOR_TEXT)
+                        setLineSpacing(0f, 1.2f)
+                        setPadding(0, dp(8), 0, dp(8))
+                    })
+                    if (dua.transliteration.isNotBlank()) duaCard.addView(caption(dua.transliteration))
+                    duaCard.addView(TextView(this).apply {
+                        text = dua.meaning
+                        textSize = 15f
+                        setTextColor(COLOR_TEXT)
+                        setLineSpacing(0f, 1.15f)
+                    })
+                    duaCard.addView(caption("${dua.sourceReference} · ${dua.status}"))
+                    if (dua.notes.isNotBlank()) duaCard.addView(textButton("Context and wording note") {
+                        AlertDialog.Builder(this).setTitle(dua.occasion)
+                            .setMessage(dua.notes)
+                            .setPositiveButton("Done", null)
+                            .show()
+                    }, fullWidthParams())
+                    duaCard.addView(textButton("Open cited source") {
+                        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(dua.sourceUrl))) }
+                            .onFailure { Toast.makeText(this, "Unable to open the source link.", Toast.LENGTH_SHORT).show() }
+                    }, fullWidthParams())
+                }
+                results.addView(section)
             }
         }
         categorySpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
@@ -1735,6 +1876,7 @@ class MainActivity : Activity() {
         addPageTitle(page, "About", "Ayah on Unlock")
         val about = addCard(page, "The app", "An offline Qur’an reader, live wallpaper, and prayer companion.")
         about.addView(caption("Qur’anic text, translations, word data, topic annotations, prayer calculations, and calendar features are credited in the source notes."))
+        about.addView(caption("Translation sources: English — Saheeh International, distributed with the bundled quran-json data. Malayalam — QuranEnc, Abdul Hamid Haidar and Kunhi Muhammad, edition 1.0.3."))
         val version = runCatching {
             @Suppress("DEPRECATION")
             packageManager.getPackageInfo(packageName, 0).versionName
@@ -2059,7 +2201,7 @@ class MainActivity : Activity() {
             setPadding(dp(4), 0, dp(4), dp(12))
         })
         if (verse.transliteration.isNotBlank()) detail.addView(caption(verse.transliteration))
-        detail.addView(caption(translationSourceDescription()))
+        detail.addView(caption(translationDisplayLabel()))
         detail.addView(secondaryButton("Report a possible text or source issue") { reportTextIssue(verse) }, fullWidthParams())
         val actions = horizontalActions()
         val favoriteButton = secondaryButton(if (verse.key in favoriteKeys()) "♥ Saved" else "♡ Save") { }
@@ -2585,9 +2727,9 @@ class MainActivity : Activity() {
             .onFailure { Toast.makeText(this, "Unable to open the share menu.", Toast.LENGTH_LONG).show() }
     }
 
-    private fun translationSourceDescription(): String = if (preferences.getString("translation_language", "english") == "malayalam")
-        "Malayalam translation: QuranEnc, Abdul Hamid Haidar and Kunhi Muhammad, edition 1.0.3. See the app’s source credits."
-    else "English translation: Saheeh International, distributed with the bundled quran-json data. Word-by-word glosses remain English."
+    private fun translationDisplayLabel(): String = if (preferences.getString("translation_language", "english") == "malayalam")
+        "Translation: Malayalam"
+    else "Translation: English"
 
     private fun reportTextIssue(verse: CatalogAyah? = null) {
         val input = EditText(this).apply { hint = "Describe the possible text, translation, source, or tag issue"; minLines = 3; maxLines = 6; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE }
@@ -2596,7 +2738,7 @@ class MainActivity : Activity() {
             .setView(input).setNegativeButton("Cancel", null)
             .setPositiveButton("Continue") { _, _ ->
                 val ref = verse?.reference?.let { "\nAyah: $it" } ?: ""
-                val translation = verse?.let { "\nDisplayed translation: ${translationSourceDescription()}\nText: ${displayTranslation(it)}" } ?: ""
+                val translation = verse?.let { "\nDisplayed translation: ${translationDisplayLabel()}\nText: ${displayTranslation(it)}" } ?: ""
                 val intent = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"; putExtra(Intent.EXTRA_SUBJECT, "Ayah on Unlock text/source issue")
                     putExtra(Intent.EXTRA_TEXT, "Possible issue in Ayah on Unlock$ref$translation\n\nDetails: ${input.text.toString().trim().take(2000)}\n\nSource details: QURAN_DATA_SOURCES.md in the project repository.")
@@ -2743,8 +2885,8 @@ class MainActivity : Activity() {
 
     private fun translationLanguageSpinner(onChanged: (() -> Unit)? = null): android.widget.Spinner {
         val choices = listOf(
-            "english" to "English — Saheeh International",
-            "malayalam" to "Malayalam — Abdul Hamid Haidar & Kunhi Muhammad"
+            "english" to "English",
+            "malayalam" to "Malayalam"
         )
         val current = preferences.getString("translation_language", "english") ?: "english"
         val spinner = spinner(choices.map { it.second }, choices.indexOfFirst { it.first == current }.coerceAtLeast(0))
@@ -2983,7 +3125,9 @@ class MainActivity : Activity() {
         private const val TAB_TOPICS = "topics"
         private const val TAB_DICTIONARY = "dictionary"
         private const val TAB_STATS = "stats"
+        private const val TAB_PRAYER_HUB = "prayer_hub"
         private const val TAB_WIDGETS = "widgets"
+        private const val TAB_MORE = "more"
         private const val TAB_PRAYER = "prayer"
         private const val TAB_QIBLA = "qibla"
         private const val TAB_CALENDAR = "calendar"

@@ -28,7 +28,7 @@ The APK is a debug build for personal testing. Quran content, translations, pray
 
 ## Set it as your wallpaper
 
-1. Open **Ayah on Unlock** and choose **English — Saheeh International** or **Malayalam — Abdul Hamid Haidar & Kunhi Muhammad** under **Translation language**. The choice is saved immediately.
+1. Open **Ayah on Unlock** and choose **English** or **Malayalam** under **Translation language**. The choice is saved immediately.
 2. Tap **Open wallpaper preview** and confirm the wallpaper in Android’s system UI.
 3. If the system preview offers a **Lock screen** target, choose it there. Independent lock-screen live wallpaper support varies by Android version and device manufacturer. If the option is absent, the app cannot force a lock-only wallpaper; the system may apply it to the home and lock screens together.
 
@@ -43,11 +43,11 @@ The app does not claim to set a requested screen directly. Android’s wallpaper
 - Clearly labeled Surah and ayah references, a separate English Surah-wide theme, and English word-by-word Arabic gloss cards.
 - Word-level Arabic, transliteration, and English glosses are bundled for reader search and the searchable Dictionary. Ayah-specific explanations are not bundled in this build.
 - Optional ayah-topic filters for hope and confidence in Allah, patience, love and compassion, reminders, and guidance, plus All Surahs or any chosen set of Surahs. The topic tags are suggestions, not tafsir; source and limitations are documented in [QURAN_DATA_SOURCES.md](QURAN_DATA_SOURCES.md).
-- A complete, searchable offline Qur’an reader with Arabic, transliteration, the selected English or Malayalam translation, and browsing by Surah, Mushaf page, juz, hizb, or ruku. Quick links include Al-Fatiha, Ayat al-Kursi, Al-Kahf, Ya-Sin, Ar-Rahman, and Al-Mulk.
+- A complete, searchable offline Qur’an reader with a compact Surah-name directory first; selecting a Surah opens Arabic, transliteration, the selected English or Malayalam translation, and browsing by Mushaf page, juz, hizb, or ruku on demand. Quick links include Al-Fatiha, Ayat al-Kursi, Al-Kahf, Ya-Sin, Ar-Rahman, and Al-Mulk.
 - Standalone **Topics** and **Dictionary** sections for theme exploration and word-level lookup.
 - Bookmark an ayah to save and queue it for the next wallpaper refresh. The **Library** also supports pins, personal notes and tags, and named collections.
 - **Stats** for marked ayahs, daily reading, time spent in the reader, reading streaks, and an optional private prayed-today check-in.
-- Eighteen occasion-based Duas with Arabic, meaning, source links, and concise notes where a wording or context caveat matters.
+- Eighteen occasion-based Duas grouped into collapsed sections so the full list is not displayed at once; each section expands to show Arabic, meaning, source links, and concise notes where a wording or context caveat matters.
 - Adjustable refresh intervals from each screen wake to once a day. The timer runs only while Android reports the wallpaper as visible; elapsed time is checked when the wallpaper becomes visible again.
 - Optional eight-second translation pages for long ayahs. When the selected translation takes more than four lines, it advances in pages while the complete Arabic ayah remains on screen.
 - Optional minimal layout that hides word cards and Surah context without changing their individual saved display settings.
@@ -55,13 +55,14 @@ The app does not claim to set a requested screen directly. Android’s wallpaper
 - A resizable 2×2 or wider home-screen verse widget with the selected translation and a **New ayah** action.
 - A separate next-prayer widget showing the next calculated prayer, its scheduled time, and an approximate time remaining.
 - Schema-version-1 backup and restore for bookmarks, pins, notes, tags, collections, and selected settings. Backups are not encrypted; saved coordinates are excluded.
+- A full offline Hijri calendar with today’s date, navigable months, numbered days 1–31 with Gregorian equivalents, weekdays, all twelve Hijri months, and upcoming observances.
 - A responsive shared safe area that centers and adapts the Arabic verse and selected translation across phone sizes and orientations.
 - Wallpaper appearance controls with named offline swatches (Black, White, Forest, Navy, Plum, Sand, and Slate) plus a custom opaque RGB picker. The custom area includes Red, Green, and Blue sliders, live numeric values, a large preview, and a six-digit `#RRGGBB`/`RRGGBB` field with an explicit Apply action. Wallpaper text, accents, context panels, and word cards automatically choose readable contrast for the selected color.
 - A custom Ayah on Unlock launcher icon and an in-app link to the source repository.
 
 ## UI and UX design system
 
-The app uses reusable native Android views, compact spacing, high-contrast colors, and accessible touch targets. The header has no repeated app-name banner or sidebar; a horizontally swipeable bottom navigation provides **Home, Qur’an, Topics, Dictionary, Library, Stats, Duas, Prayer, Widgets, Wallpaper, Qibla, Hijri Calendar,** and **About**.
+The app uses reusable native Android views, compact spacing, high-contrast colors, accessible touch targets, and relevant icon labels in the bottom navigation. The header has no repeated app-name banner or sidebar; a horizontally swipeable bottom navigation provides **Home, Qur’an, Topics, Dictionary, Library, Stats, Duas, Prayer & Qibla, More,** and **About**. Prayer and Qibla open together, while More contains Widgets, Wallpaper, and Hijri Calendar.
 
 Buttons and section dividers use simple square corners. Home is the default destination except for direct prayer-times entry; advanced prayer calculations and settings remain available behind a compact settings disclosure.
 
@@ -81,7 +82,7 @@ The same language choice is available in the home-screen verse widget. Malayalam
 
 ## Customizing the wallpaper
 
-Open the app before setting it as wallpaper. In **Wallpaper**, choose the ayah translation language and refresh interval, select a topic and any combination of Surahs, and see matching counts before applying filters. In **Qur’an**, search references or ayah text and browse by Surah or Qur’an division. Bookmarking saves the ayah and queues it for the next wallpaper refresh. Favorites-only rotation uses only saved ayahs that also match the active topic and Surah filters; if that intersection becomes empty, the app turns favorites-only rotation off rather than leaving the wallpaper without an eligible verse.
+Open the app before setting it as wallpaper. In **More → Wallpaper**, choose English or Malayalam, set the refresh interval, select a topic and any combination of Surahs, and see matching counts before applying filters. In **Qur’an**, start with the Surah-name directory, then open a Surah or search references and ayah text on demand. Bookmarking saves the ayah and queues it for the next wallpaper refresh. Favorites-only rotation uses only saved ayahs that also match the active topic and Surah filters; if that intersection becomes empty, the app turns favorites-only rotation off rather than leaving the wallpaper without an eligible verse.
 
 The display controls independently show or hide Arabic, translation, reference, English word-by-word cards, and Surah-wide context. Minimal layout hides the word cards and context but keeps their individual preferences intact. Long selected translations can be split into pages of up to four layout lines, advancing every eight seconds. The complete Arabic ayah remains visible throughout; short translations do not carousel. Topic-tag flags are saved locally and are shared only if the user chooses **Share feedback** from the Qur’an or Library section.
 
