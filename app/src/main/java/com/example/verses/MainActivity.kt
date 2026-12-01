@@ -88,6 +88,18 @@ class MainActivity : Activity() {
     private lateinit var navigationItems: LinearLayout
     private var activeTab = TAB_HOME
     private var readingSessionStartedAt = 0L
+    private val isDarkTheme: Boolean get() = preferences.getBoolean(PREF_DARK_THEME, false)
+    private val COLOR_BACKGROUND: Int get() = if (isDarkTheme) 0xFF101715.toInt() else 0xFFF4F6F1.toInt()
+    private val COLOR_SURFACE: Int get() = if (isDarkTheme) 0xFF18211E.toInt() else Color.WHITE
+    private val COLOR_SURFACE_ALT: Int get() = if (isDarkTheme) 0xFF202B27.toInt() else 0xFFF7FAF6.toInt()
+    private val COLOR_PRIMARY: Int get() = if (isDarkTheme) 0xFF286C50.toInt() else 0xFF123D35.toInt()
+    private val COLOR_GREEN: Int get() = if (isDarkTheme) 0xFF89D5B5.toInt() else 0xFF123D35.toInt()
+    private val COLOR_ACCENT: Int get() = if (isDarkTheme) 0xFFE6BA77.toInt() else 0xFF8A5A2B.toInt()
+    private val COLOR_TEXT: Int get() = if (isDarkTheme) 0xFFEAF0EC.toInt() else 0xFF17231F.toInt()
+    private val COLOR_SECONDARY: Int get() = if (isDarkTheme) 0xFFB1BDB6.toInt() else 0xFF5B685F.toInt()
+    private val COLOR_BORDER: Int get() = if (isDarkTheme) 0xFF35433D.toInt() else 0xFFDCE4DC.toInt()
+    private val COLOR_SELECTED: Int get() = if (isDarkTheme) 0xFF293A33.toInt() else 0xFFE3F0E9.toInt()
+    private val COLOR_DISABLED: Int get() = if (isDarkTheme) 0xFF77857D.toInt() else COLOR_BORDER
     private val locationHandler = Handler(Looper.getMainLooper())
     private var pendingLocationListener: LocationListener? = null
     private var locationTimeout: Runnable? = null
@@ -123,10 +135,13 @@ class MainActivity : Activity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        if (preferences.getBoolean(PREF_DARK_THEME, false)) setTheme(R.style.AppTheme_Dark)
         super.onCreate(savedInstanceState)
-        window.statusBarColor = COLOR_GREEN
-        window.navigationBarColor = Color.WHITE
-        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        window.statusBarColor = if (isDarkTheme) COLOR_BACKGROUND else COLOR_PRIMARY
+        window.navigationBarColor = COLOR_SURFACE
+        window.decorView.systemUiVisibility = if (!isDarkTheme && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        } else View.SYSTEM_UI_FLAG_VISIBLE
 
         rootView = FrameLayout(this).apply { setBackgroundColor(COLOR_BACKGROUND) }
         val appContent = LinearLayout(this).apply {
@@ -139,19 +154,19 @@ class MainActivity : Activity() {
         navigationItems = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(Color.WHITE)
+            setBackgroundColor(COLOR_SURFACE)
         }
         navigationScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             isHorizontalFadingEdgeEnabled = true
             setFadingEdgeLength(dp(16))
             overScrollMode = View.OVER_SCROLL_NEVER
-            setBackgroundColor(Color.WHITE)
+            setBackgroundColor(COLOR_SURFACE)
             addView(navigationItems, ViewGroup.LayoutParams(-1, -1))
         }
         val bottomNavigation = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.WHITE)
+            setBackgroundColor(COLOR_SURFACE)
             addView(View(this@MainActivity).apply { setBackgroundColor(COLOR_BORDER) }, LinearLayout.LayoutParams(-1, dp(1)))
             addView(navigationScroll, LinearLayout.LayoutParams(-1, navigationHeight()))
         }
@@ -367,7 +382,7 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setTextColor(if (selected) COLOR_GREEN else COLOR_SECONDARY)
-                background = rippleRounded(if (selected) COLOR_SURFACE_ALT else Color.WHITE, 0, null)
+                background = rippleRounded(if (selected) COLOR_SURFACE_ALT else COLOR_SURFACE, 0, null)
                 minWidth = 0
                 minHeight = navigationHeight()
                 isFocusable = true
@@ -532,7 +547,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(16), dp(16), dp(16), dp(16))
-            background = rounded(if (dark) COLOR_GREEN else COLOR_SURFACE_ALT, 18, if (dark) null else COLOR_BORDER)
+            background = rounded(if (dark) COLOR_PRIMARY else COLOR_SURFACE_ALT, 18, if (dark) null else COLOR_BORDER)
             addView(TextView(this@MainActivity).apply { text = heading; textSize = 11f; letterSpacing = 0.08f; gravity = Gravity.CENTER; setTextColor(if (dark) 0xFFC8D9D0.toInt() else COLOR_ACCENT) })
             addView(TextView(this@MainActivity).apply { text = title; textSize = if (prayer) 23f else 20f; gravity = Gravity.CENTER; typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); setTextColor(if (dark) Color.WHITE else COLOR_GREEN); setPadding(0, dp(6), 0, dp(4)) })
             addView(TextView(this@MainActivity).apply { text = detail; textSize = 13f; gravity = Gravity.CENTER; setTextColor(if (dark) COLOR_BACKGROUND else COLOR_TEXT); setLineSpacing(0f, 1.1f) })
@@ -800,7 +815,7 @@ class MainActivity : Activity() {
             setText(AppearanceColors.toHex(current))
             setSelectAllOnFocus(true)
             setPadding(dp(14), dp(8), dp(14), dp(8))
-            background = rounded(Color.WHITE, 0, COLOR_BORDER)
+            background = rounded(COLOR_SURFACE, 0, COLOR_BORDER)
             contentDescription = "Six digit hexadecimal wallpaper color"
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -861,6 +876,23 @@ class MainActivity : Activity() {
         languageCard.addView(caption(if (preferences.getString("interface_language", "en") == "ml")
             "ചില ആപ്പ് വാചകങ്ങൾ ഇപ്പോഴും ഇംഗ്ലീഷിലായിരിക്കും; ഖുർആൻ വിവർത്തന ഭാഷ പ്രത്യേകം തിരഞ്ഞെടുക്കാം."
         else "Malayalam interface wording is partial; some app text remains English."))
+        val appearanceCard = addCard(page, "Appearance", "Choose a comfortable look for the app. This does not change wallpaper or widget colors.")
+        val darkThemeSwitch = android.widget.Switch(this).apply {
+            text = "Dark theme"
+            textSize = 15f
+            setTextColor(COLOR_TEXT)
+            isChecked = isDarkTheme
+            contentDescription = "Dark theme"
+        }
+        darkThemeSwitch.setOnCheckedChangeListener { _, enabled ->
+            if (enabled != isDarkTheme) {
+                saveCurrentScrollPosition()
+                preferences.edit().putBoolean(PREF_DARK_THEME, enabled).apply()
+                recreate()
+            }
+        }
+        appearanceCard.addView(darkThemeSwitch, fullWidthParams())
+        appearanceCard.addView(caption("The selected appearance is saved on this device."))
         val discoveryCard = addCard(page, "Explore the Qur’an", "Open focused browsing tools without crowding the primary navigation.")
         discoveryCard.addView(primaryButton("Browse topics") { showTab(TAB_TOPICS) }, fullWidthParams())
         discoveryCard.addView(textButton("Open Qur’an dictionary") { showTab(TAB_DICTIONARY) }, fullWidthParams())
@@ -950,7 +982,7 @@ class MainActivity : Activity() {
         val profileName = EditText(this).apply {
             hint = "Name this location (e.g. Home or Makkah)"
             setSingleLine(true); textSize = 15f; setTextColor(COLOR_TEXT)
-            setPadding(dp(14), dp(8), dp(14), dp(8)); background = rounded(Color.WHITE, 0, COLOR_BORDER)
+            setPadding(dp(14), dp(8), dp(14), dp(8)); background = rounded(COLOR_SURFACE, 0, COLOR_BORDER)
         }
         locationDetails.addView(profileName, fullWidthParams())
         locationDetails.addView(secondaryButton("Save current location as a profile") {
@@ -1148,7 +1180,7 @@ class MainActivity : Activity() {
             hint = "Local Friday time · HH:mm"
             setText(String.format(Locale.US, "%02d:%02d", preferences.getInt("jummah_time_minutes", 13 * 60) / 60, preferences.getInt("jummah_time_minutes", 13 * 60) % 60))
             inputType = InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_TIME
-            setSingleLine(true); textSize = 15f; setTextColor(COLOR_TEXT); setPadding(dp(14), dp(8), dp(14), dp(8)); background = rounded(Color.WHITE, 0, COLOR_BORDER)
+            setSingleLine(true); textSize = 15f; setTextColor(COLOR_TEXT); setPadding(dp(14), dp(8), dp(14), dp(8)); background = rounded(COLOR_SURFACE, 0, COLOR_BORDER)
         }
         jummahCard.addView(jummahTime, fullWidthParams())
         jummahCard.addView(fieldLabel("DND begins before Jummah"))
@@ -1487,10 +1519,10 @@ class MainActivity : Activity() {
                     text = if (valid) "$day${if (observance != null) " •" else ""}\n${DateFormat.getDateFormat(this@MainActivity).format(dayCalendar!!.time)}" else "$day\n—"
                     textSize = 11f
                     gravity = Gravity.CENTER
-                    setTextColor(if (isToday) Color.WHITE else if (valid) COLOR_TEXT else COLOR_BORDER)
+                    setTextColor(if (isToday) Color.WHITE else if (valid) COLOR_TEXT else COLOR_DISABLED)
                     background = rounded(
-                        if (isToday) COLOR_GREEN else if (isSelected) 0xFFE3F0E9.toInt() else if (valid) COLOR_SURFACE_ALT else COLOR_BACKGROUND,
-                        0, if (isToday || isSelected) COLOR_GREEN else COLOR_BORDER
+                        if (isToday) COLOR_PRIMARY else if (isSelected) COLOR_SELECTED else if (valid) COLOR_SURFACE_ALT else COLOR_BACKGROUND,
+                        0, if (isToday || isSelected) COLOR_PRIMARY else COLOR_BORDER
                     )
                     isClickable = valid
                     isFocusable = valid
@@ -1519,7 +1551,7 @@ class MainActivity : Activity() {
         setTextColor(COLOR_TEXT)
         setHintTextColor(COLOR_SECONDARY)
         setPadding(dp(14), dp(10), dp(14), dp(10))
-        background = rounded(Color.WHITE, 0, COLOR_BORDER)
+        background = rounded(COLOR_SURFACE, 0, COLOR_BORDER)
     }
 
     private fun prayerCoordinates(): Pair<Double, Double>? {
@@ -1643,7 +1675,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(52)
             setPadding(dp(10), dp(8), dp(10), dp(8))
-            background = rounded(if (isCurrent) COLOR_GREEN else COLOR_SURFACE, 0, if (isNext) COLOR_GREEN else null)
+            background = rounded(if (isCurrent) COLOR_PRIMARY else COLOR_SURFACE, 0, if (isNext) COLOR_PRIMARY else null)
             contentDescription = when {
                 isCurrent -> "$name prayer, current, at $formattedTime"
                 isNext -> "$name prayer, next, at $formattedTime"
@@ -1678,7 +1710,7 @@ class MainActivity : Activity() {
             setTextColor(COLOR_TEXT)
             setHintTextColor(COLOR_SECONDARY)
             setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = rounded(Color.WHITE, 0, COLOR_BORDER)
+            background = rounded(COLOR_SURFACE, 0, COLOR_BORDER)
             contentDescription = "Search Quran references, Arabic, transliteration, English, and Malayalam"
             setText(preferences.getString("reader_query", "").orEmpty())
         }
@@ -2649,7 +2681,7 @@ class MainActivity : Activity() {
             setImageResource(R.drawable.ic_github)
             imageTintList = android.content.res.ColorStateList.valueOf(COLOR_GREEN)
             contentDescription = "Open the Ayah on Unlock GitHub repository"
-            background = rippleRounded(Color.WHITE, 0, COLOR_BORDER)
+            background = rippleRounded(COLOR_SURFACE, 0, COLOR_BORDER)
             minimumWidth = dp(48)
             minimumHeight = dp(48)
             setPadding(dp(10), dp(10), dp(10), dp(10))
@@ -3775,7 +3807,7 @@ class MainActivity : Activity() {
                 isFocusable = true
                 isClickable = true
                 contentDescription = "More about $title"
-                background = rippleRounded(Color.WHITE, 0, null)
+                background = rippleRounded(COLOR_SURFACE, 0, null)
                 setOnClickListener {
                     AlertDialog.Builder(this@MainActivity)
                         .setTitle(title)
@@ -3975,7 +4007,7 @@ class MainActivity : Activity() {
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         setTextColor(if (primary) Color.WHITE else COLOR_GREEN)
         background = rippleRounded(
-            if (primary) COLOR_GREEN else COLOR_SURFACE,
+            if (primary) COLOR_PRIMARY else COLOR_SURFACE,
             0,
             if (primary) null else COLOR_BORDER,
             if (primary) 0x55FFFFFF else 0x22123D35
@@ -4116,14 +4148,7 @@ class MainActivity : Activity() {
         private const val KEY_PRAYER_METHOD = "prayer_calculation_method"
         private const val KEY_PRAYER_HANAFI = "prayer_hanafi_asr"
         private const val KEY_PRAYER_HIGH_LATITUDE_RULE = "prayer_high_latitude_rule"
+        private const val PREF_DARK_THEME = "app_dark_theme"
         private const val PREVIEW_LIMIT = 40
-        private const val COLOR_BACKGROUND = 0xFFF4F6F1.toInt()
-        private const val COLOR_SURFACE = 0xFFFFFFFF.toInt()
-        private const val COLOR_SURFACE_ALT = 0xFFF7FAF6.toInt()
-        private const val COLOR_GREEN = 0xFF123D35.toInt()
-        private const val COLOR_ACCENT = 0xFF8A5A2B.toInt()
-        private const val COLOR_TEXT = 0xFF17231F.toInt()
-        private const val COLOR_SECONDARY = 0xFF5B685F.toInt()
-        private const val COLOR_BORDER = 0xFFDCE4DC.toInt()
     }
 }
