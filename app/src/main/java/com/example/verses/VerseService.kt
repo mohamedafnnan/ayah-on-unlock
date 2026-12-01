@@ -55,7 +55,7 @@ class VerseService : Service() {
             NotificationChannel(channelId, "Verse service", NotificationManager.IMPORTANCE_MIN)
         )
         val notification = Notification.Builder(this, channelId)
-            .setContentTitle("Verse on Unlock is running")
+            .setContentTitle("Ayah on Unlock is running")
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .build()
         if (Build.VERSION.SDK_INT >= 29) {

@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Verse on Unlock</string>
+    <string name="app_name">Ayah on Unlock</string>
     <string name="verse_wallpaper_description">A Quran verse when your phone wakes.</string>
-    <string name="widget_name">Verse on Unlock</string>
+    <string name="widget_name">Ayah on Unlock</string>
     <string name="prayer_widget_name">Next prayer</string>
     <string name="prayer_widget_description">Next prayer time and countdown.</string>
     <string name="widget_description">A Quran verse card with a New ayah button.</string>
     <string name="widget_heading">QURAN AYAH</string>
     <string name="widget_new_ayah">New ayah</string>
     <string name="widget_new_ayah_description">Show another ayah</string>
-    <string name="widget_open_description">Open Verse on Unlock</string>
+    <string name="widget_open_description">Open Ayah on Unlock</string>
 </resources>
