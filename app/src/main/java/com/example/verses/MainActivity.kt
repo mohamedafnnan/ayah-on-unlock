@@ -77,7 +77,7 @@ class MainActivity : Activity() {
     private lateinit var pageHost: FrameLayout
     private lateinit var drawerPanel: LinearLayout
     private lateinit var drawerScrim: View
-    private var activeTab = TAB_WALLPAPER
+    private var activeTab = TAB_HOME
     private val locationHandler = Handler(Looper.getMainLooper())
     private var pendingLocationListener: LocationListener? = null
     private var locationTimeout: Runnable? = null
@@ -182,7 +182,7 @@ class MainActivity : Activity() {
         }
         root.addView(drawerPanel, FrameLayout.LayoutParams(dp(304), -1, Gravity.START))
         setContentView(root)
-        showTab(if (intent.getBooleanExtra("open_prayer_times", false)) TAB_PRAYER else TAB_WALLPAPER)
+        showTab(if (intent.getBooleanExtra("open_prayer_times", false)) TAB_PRAYER else TAB_HOME)
     }
 
     override fun onResume() {
@@ -246,11 +246,13 @@ class MainActivity : Activity() {
             setPadding(dp(18), dp(4), dp(18), dp(24))
         }
         when (tab) {
+            TAB_HOME -> buildHomePage(content)
             TAB_BROWSE -> buildBrowsePage(content)
             TAB_SAVED -> buildSavedPage(content)
             TAB_PRAYER -> buildPrayerPage(content)
             TAB_QIBLA -> buildQiblaPage(content)
             TAB_CALENDAR -> buildCalendarPage(content)
+            TAB_WIDGETS -> buildWidgetsPage(content)
             else -> buildWallpaperPage(content)
         }
         val scroll = ScrollView(this).apply {
@@ -274,9 +276,11 @@ class MainActivity : Activity() {
         })
         drawerPanel.addView(caption("Quran and prayer"))
         drawerGroup("Main")
+        drawerItem(TAB_HOME, "Home", "Today at a glance")
         drawerItem(TAB_WALLPAPER, "Wallpaper", "Ayah and display")
         drawerItem(TAB_BROWSE, "Browse ayahs", "Search")
         drawerItem(TAB_SAVED, "Saved ayahs", "Favorites and backup")
+        drawerItem(TAB_WIDGETS, "Widgets", "Preview and add")
         drawerGroup("Prayer")
         drawerItem(TAB_PRAYER, "Prayer times", "Schedule and reminders")
         drawerItem(TAB_QIBLA, "Qibla compass", "Direction")
@@ -331,6 +335,120 @@ class MainActivity : Activity() {
     private fun closeDrawer() {
         if (::drawerPanel.isInitialized) drawerPanel.visibility = View.GONE
         if (::drawerScrim.isInitialized) drawerScrim.visibility = View.GONE
+    }
+
+    private fun buildHomePage(page: LinearLayout) {
+        addPageTitle(page, "Assalamu alaikum", "Your daily space for an ayah, prayer, and a calmer lock screen.")
+
+        val matches = currentMatches()
+        val current = preferences.getString("last_ayah_key", null)?.let { key -> catalog.firstOrNull { it.key == key } }
+            ?: matches.firstOrNull()
+        val ayahCard = addCard(page, "Today’s ayah", current?.reference ?: "Ready when you are")
+        if (current == null) {
+            ayahCard.addView(caption("Your current filters do not have a matching ayah."))
+            ayahCard.addView(primaryButton("Choose ayahs") { showTab(TAB_WALLPAPER) }, fullWidthParams())
+        } else {
+            ayahCard.addView(TextView(this).apply {
+                text = current.arabic
+                textSize = 22f
+                gravity = Gravity.CENTER
+                textDirection = View.TEXT_DIRECTION_RTL
+                setTextColor(COLOR_TEXT)
+                setPadding(0, dp(8), 0, dp(8))
+            })
+            ayahCard.addView(TextView(this).apply {
+                text = displayTranslation(current)
+                textSize = 15f
+                gravity = Gravity.CENTER
+                setTextColor(COLOR_SECONDARY)
+                setLineSpacing(0f, 1.15f)
+                setPadding(0, 0, 0, dp(8))
+            })
+            val actions = horizontalActions()
+            actions.addView(primaryButton("Browse ayahs") { showTab(TAB_BROWSE) }, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) })
+            actions.addView(secondaryButton("Saved") { showTab(TAB_SAVED) }, LinearLayout.LayoutParams(0, -2, 1f))
+            ayahCard.addView(actions)
+        }
+
+        val prayerCard = addCard(page, "Next prayer", "Calculated from your saved location")
+        val nextPrayer = PrayerSchedule.next(this)
+        if (nextPrayer == null) {
+            prayerCard.addView(caption("Set a location to see today’s prayer schedule."))
+            prayerCard.addView(primaryButton("Set prayer location") { showTab(TAB_PRAYER) }, fullWidthParams())
+        } else {
+            prayerCard.addView(TextView(this).apply {
+                text = "${nextPrayer.name}  ·  ${TimeNumerals.format(this@MainActivity, nextPrayer.time)}"
+                textSize = 22f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setTextColor(COLOR_GREEN)
+                setPadding(0, dp(6), 0, dp(4))
+            })
+            val reminders = if (preferences.getBoolean("prayer_reminders_enabled", false)) "Reminders are on" else "Reminders are off"
+            prayerCard.addView(caption("$reminders · ${currentLocationDescription()}"))
+            prayerCard.addView(textButton("Open prayer times") { showTab(TAB_PRAYER) }, fullWidthParams())
+        }
+
+        val dateCard = addCard(page, "Today", "Offline date information")
+        val hijri = IslamicCalendar().apply { timeInMillis = System.currentTimeMillis() }
+        dateCard.addView(caption("Hijri ${hijri.get(IslamicCalendar.DATE)} / ${hijri.get(IslamicCalendar.MONTH) + 1} / ${hijri.get(IslamicCalendar.YEAR)}"))
+        dateCard.addView(textButton("Open Islamic calendar") { showTab(TAB_CALENDAR) }, fullWidthParams())
+
+        val firstRun = !preferences.getBoolean("home_setup_seen", false)
+        if (firstRun) {
+            val setupCard = addCard(page, "A few useful first steps", "You can do these one at a time. Nothing is requested automatically.")
+            setupCard.addView(caption("Choose your ayah preferences, then optionally set a prayer location and add a widget."))
+            val setupActions = horizontalActions()
+            setupActions.addView(primaryButton("Start with wallpaper") {
+                preferences.edit().putBoolean("home_setup_seen", true).apply()
+                showTab(TAB_WALLPAPER)
+            }, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) })
+            setupActions.addView(textButton("Skip") {
+                preferences.edit().putBoolean("home_setup_seen", true).apply()
+                showTab(TAB_HOME)
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            setupCard.addView(setupActions)
+        }
+
+        val quickCard = addCard(page, "Quick actions", "Keep the common tasks close.")
+        quickCard.addView(primaryButton("Open widgets") { showTab(TAB_WIDGETS) }, fullWidthParams())
+        quickCard.addView(textButton("Open Qibla compass") { showTab(TAB_QIBLA) }, fullWidthParams())
+        quickCard.addView(textButton("Manage wallpaper settings") { showTab(TAB_WALLPAPER) }, fullWidthParams())
+    }
+
+    private fun buildWidgetsPage(page: LinearLayout) {
+        addPageTitle(page, "Widgets", "Preview the cards before adding them to your home screen.")
+        val verseCard = addCard(page, "Verse widget", "Arabic, your selected translation, and a New ayah action.")
+        verseCard.addView(widgetPreview("QURAN AYAH", "وَقُلْ رَبِّ زِدْنِي عِلْمًا", "And say: My Lord, increase me in knowledge.", "20:114", false))
+        verseCard.addView(fieldLabel("Preview style"))
+        addPreferenceSpinner(verseCard, listOf("dark" to "Dark", "light" to "Light"), "verse_widget_style", "dark")
+        verseCard.addView(primaryButton("Add verse widget") { requestAddWidget() }, fullWidthParams())
+
+        val prayerCard = addCard(page, "Next-prayer widget", "A compact glance at the next calculated prayer.")
+        val next = PrayerSchedule.next(this)
+        prayerCard.addView(widgetPreview("NEXT PRAYER", next?.name ?: "Set a location", next?.let { TimeNumerals.format(this, it.time) } ?: "Prayer times need a location", "Updates automatically", true))
+        prayerCard.addView(fieldLabel("Preview style"))
+        addPreferenceSpinner(prayerCard, listOf("dark" to "Dark", "light" to "Light"), "prayer_widget_style", "dark")
+        prayerCard.addView(fieldLabel("Preview size"))
+        addPreferenceSpinner(prayerCard, listOf("compact" to "Compact", "expanded" to "Expanded"), "prayer_widget_size", "compact")
+        prayerCard.addView(primaryButton("Add next-prayer widget") { requestAddPrayerWidget() }, fullWidthParams())
+
+        val helpCard = addCard(page, "Can’t pin a widget?", "Android controls widget placement on each launcher.")
+        helpCard.addView(caption("Long-press an empty area on your home screen, choose Widgets, then select Verse on Unlock or Next prayer."))
+        helpCard.addView(textButton("Open wallpaper settings") { showTab(TAB_WALLPAPER) }, fullWidthParams())
+    }
+
+    private fun widgetPreview(heading: String, title: String, detail: String, footer: String, prayer: Boolean): LinearLayout {
+        val dark = if (prayer) preferences.getString("prayer_widget_style", "dark") != "light" else preferences.getString("verse_widget_style", "dark") != "light"
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            background = rounded(if (dark) COLOR_GREEN else COLOR_SURFACE_ALT, 18, if (dark) null else COLOR_BORDER)
+            addView(TextView(this@MainActivity).apply { text = heading; textSize = 11f; letterSpacing = 0.08f; gravity = Gravity.CENTER; setTextColor(if (dark) 0xFFC8D9D0.toInt() else COLOR_ACCENT) })
+            addView(TextView(this@MainActivity).apply { text = title; textSize = if (prayer) 23f else 20f; gravity = Gravity.CENTER; typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); setTextColor(if (dark) Color.WHITE else COLOR_GREEN); setPadding(0, dp(6), 0, dp(4)) })
+            addView(TextView(this@MainActivity).apply { text = detail; textSize = 13f; gravity = Gravity.CENTER; setTextColor(if (dark) COLOR_BACKGROUND else COLOR_TEXT); setLineSpacing(0f, 1.1f) })
+            addView(TextView(this@MainActivity).apply { text = footer; textSize = 11f; gravity = Gravity.CENTER; setTextColor(if (dark) 0xFFC8D9D0.toInt() else COLOR_SECONDARY); setPadding(0, dp(8), 0, 0) })
+        }.also { it.layoutParams = LinearLayout.LayoutParams(-1, dp(if (prayer) 150 else 180)).apply { topMargin = dp(8); bottomMargin = dp(8) } }
     }
 
     private fun buildWallpaperPage(page: LinearLayout) {
@@ -514,10 +632,14 @@ class MainActivity : Activity() {
         locationCard.addView(secondaryButton("Save coordinates") {
             val latitude = latitudeInput.text.toString().trim().toDoubleOrNull()
             val longitude = longitudeInput.text.toString().trim().toDoubleOrNull()
-            if (latitude == null || longitude == null || latitude !in -90.0..90.0 || longitude !in -180.0..180.0) {
+            val latitudeValid = latitude != null && latitude in -90.0..90.0
+            val longitudeValid = longitude != null && longitude in -180.0..180.0
+            latitudeInput.error = if (latitudeValid) null else "Use a latitude from -90 to 90"
+            longitudeInput.error = if (longitudeValid) null else "Use a longitude from -180 to 180"
+            if (!latitudeValid || !longitudeValid) {
                 Toast.makeText(this, "Enter a valid latitude (-90 to 90) and longitude (-180 to 180).", Toast.LENGTH_LONG).show()
             } else {
-                savePrayerLocation(latitude, longitude, "manual coordinates")
+                savePrayerLocation(latitude!!, longitude!!, "manual coordinates")
             }
         }, fullWidthParams())
 
@@ -1912,9 +2034,11 @@ class MainActivity : Activity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     companion object {
+        private const val TAB_HOME = "home"
         private const val TAB_WALLPAPER = "wallpaper"
         private const val TAB_BROWSE = "browse"
         private const val TAB_SAVED = "saved"
+        private const val TAB_WIDGETS = "widgets"
         private const val TAB_PRAYER = "prayer"
         private const val TAB_QIBLA = "qibla"
         private const val TAB_CALENDAR = "calendar"

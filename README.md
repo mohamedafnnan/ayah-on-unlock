@@ -50,9 +50,9 @@ The app does not claim to set a requested screen directly. Android’s wallpaper
 
 ## UI and UX design system
 
-The app UI follows the Android-oriented `muapi-ui-design` approach: reusable atoms and cards, an 8-point spacing rhythm, high-contrast color tokens, and touch targets sized for comfortable one-handed use. The shared native view helpers keep the Wallpaper, Browse, Saved, Prayer Times, Qibla, and Calendar screens visually consistent without introducing a separate UI framework.
+The app UI follows the Android-oriented `muapi-ui-design` approach: reusable atoms and cards, an 8-point spacing rhythm, high-contrast color tokens, and touch targets sized for comfortable one-handed use. The shared native view helpers keep the Home, Wallpaper, Browse, Saved, Widgets, Prayer Times, Qibla, and Calendar screens visually consistent without introducing a separate UI framework.
 
-The implementation includes a compact app header, a grouped sidebar menu for Wallpaper, Browse, Saved, Prayer, Qibla, and Calendar, clearer page-title hierarchy, elevated surface cards, consistent 48dp controls, and accessible selected-state feedback. Arabic, Malayalam, and English content remains supported by the existing language-aware layouts.
+The implementation includes a compact app header, a grouped sidebar menu with Home, Quran, Widgets, and Prayer sections, clearer page-title hierarchy, elevated surface cards, consistent 48dp controls, and accessible selected-state feedback. Home is the default launch destination unless the app is opened directly for prayer times. Arabic, Malayalam, and English content remains supported by the existing language-aware layouts.
 
 The word-by-word glosses remain English in either translation mode. The Surah-wide theme is broad English chapter-level context, not an ayah-specific explanation, tafsir, translation explanation, historical occasion of revelation, or Malayalam translation.
 
@@ -90,7 +90,7 @@ The app also includes an offline Hijri-date view. Observance dates are informati
 
 ## Use the home-screen widget
 
-On the Wallpaper tab, tap **Add home-screen widget**. If the launcher does not support the pin shortcut, long-press the home screen, open **Widgets**, and choose **Verse on Unlock**. Resize the widget to a compact or wider shape. It uses the app’s active topic and Surah filters, favorites-only setting, and translation language. Each widget keeps its own current ayah; **New ayah** refreshes that widget without consuming the wallpaper’s queued-ayah action.
+Open the **Widgets** page to preview the verse and next-prayer cards, choose light or dark preview styling, and add a widget. The same add actions are also available from Wallpaper. If the launcher does not support the pin shortcut, long-press the home screen, open **Widgets**, and choose **Verse on Unlock** or **Next prayer**. Resize the verse widget to a compact or wider shape. It uses the app’s active topic and Surah filters, favorites-only setting, and translation language. Each widget keeps its own current ayah; **New ayah** refreshes that widget without consuming the wallpaper’s queued-ayah action.
 
 Android controls periodic widget updates and may defer them. The widget is not guaranteed to change on every screen unlock; tap **New ayah** when you want an immediate change. This does not change the separate live-wallpaper visibility and refresh behavior.
 
