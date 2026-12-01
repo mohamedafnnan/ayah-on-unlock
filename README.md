@@ -1,19 +1,25 @@
-# Verse on Unlock
+# Ayah on Unlock
 
 A free Android app with a live wallpaper and resizable home-screen Quran verse widget. The ayah translation can be shown in English or Malayalam, and word-by-word English meanings help you learn Arabic naturally over time.
+
+## Brand direction
+
+The logo is a simple open book beneath a crescent and a single star: the book represents the ayah, the crescent preserves the Islamic visual cue, and the star suggests a small moment of guidance at unlock. The mark is intentionally geometric and text-free so it remains recognizable as an adaptive launcher icon, widget accent, and monochrome system icon.
+
+The interface uses a quiet reading palette: **Forest** `#123D35` for primary actions and navigation, **Leaf** `#2A6B5A` for supportive emphasis, **Sand** `#F6CD72` for the crescent/star and warm highlights, **Mist** `#F4F6F1` for the reading surface, **Ink** `#17231F` for primary text, and **Clay** `#8A5A2B` for restrained secondary accents. The palette favors high contrast, generous whitespace, and minimal decoration so the ayah remains the visual focus.
 
 Built by [Mohamed Afnnan](https://github.com/mohamedafnnan).
 
 ## Download the APK
 
-**[Download the latest APK from the successful build](https://github.com/mohamedafnnan/verse-on-unlock/actions/runs/46575418733)**
+**[Download the latest APK from the successful build](https://github.com/mohamedafnnan/ayah-on-unlock/actions/runs/46575418733)**
 
-On that page, scroll to **Artifacts**, download **verse-on-unlock-apk**, and extract the ZIP file to get `app-debug.apk`.
+On that page, scroll to **Artifacts**, download **ayah-on-unlock-apk**, and extract the ZIP file to get `app-debug.apk`.
 
 ## Install the APK
 
-1. Open the [successful Build APK run](https://github.com/mohamedafnnan/verse-on-unlock/actions/runs/46575418733), or use the [Actions page](https://github.com/mohamedafnnan/verse-on-unlock/actions/workflows/build.yml) for newer builds.
-2. Scroll to **Artifacts** and download **verse-on-unlock-apk**.
+1. Open the [successful Build APK run](https://github.com/mohamedafnnan/ayah-on-unlock/actions/runs/46575418733), or use the [Actions page](https://github.com/mohamedafnnan/ayah-on-unlock/actions/workflows/build.yml) for newer builds.
+2. Scroll to **Artifacts** and download **ayah-on-unlock-apk**.
 3. Extract the downloaded ZIP file.
 4. Open `app-debug.apk` on your Android phone and install it.
 5. If Android asks, allow your browser or file manager to **install unknown apps**. This is only needed because the APK is downloaded directly rather than through Google Play.
@@ -22,7 +28,7 @@ The APK is a debug build for personal testing. Quran content, translations, pray
 
 ## Set it as your wallpaper
 
-1. Open **Verse on Unlock** and choose **English — Saheeh International** or **Malayalam — Abdul Hamid Haidar & Kunhi Muhammad** under **Translation language**. The choice is saved immediately.
+1. Open **Ayah on Unlock** and choose **English — Saheeh International** or **Malayalam — Abdul Hamid Haidar & Kunhi Muhammad** under **Translation language**. The choice is saved immediately.
 2. Tap **Open wallpaper preview** and confirm the wallpaper in Android’s system UI.
 3. If the system preview offers a **Lock screen** target, choose it there. Independent lock-screen live wallpaper support varies by Android version and device manufacturer. If the option is absent, the app cannot force a lock-only wallpaper; the system may apply it to the home and lock screens together.
 
@@ -46,7 +52,7 @@ The app does not claim to set a requested screen directly. Android’s wallpaper
 - A resizable 2×2 or wider home-screen verse widget with the selected translation and a **New ayah** action.
 - A responsive shared safe area that centers and adapts the Arabic verse and selected translation across phone sizes and orientations.
 - Two selectable solid background colors: Black and White, with automatically contrasting text. These are the only wallpaper background choices currently supported; both work offline.
-- A custom Verse on Unlock launcher icon and an in-app link to the source repository.
+- A custom Ayah on Unlock launcher icon and an in-app link to the source repository.
 
 ## UI and UX design system
 
@@ -90,23 +96,23 @@ The app also includes an offline Hijri-date view. Observance dates are informati
 
 ## Use the home-screen widget
 
-Open the **Widgets** page to preview the verse and next-prayer cards, choose light or dark preview styling, and add a widget. The same add actions are also available from Wallpaper. If the launcher does not support the pin shortcut, long-press the home screen, open **Widgets**, and choose **Verse on Unlock** or **Next prayer**. Resize the verse widget to a compact or wider shape. It uses the app’s active topic and Surah filters, favorites-only setting, and translation language. Each widget keeps its own current ayah; **New ayah** refreshes that widget without consuming the wallpaper’s queued-ayah action.
+Open the **Widgets** page to preview the verse and next-prayer cards, choose light or dark preview styling, and add a widget. The same add actions are also available from Wallpaper. If the launcher does not support the pin shortcut, long-press the home screen, open **Widgets**, and choose **Ayah on Unlock** or **Next prayer**. Resize the verse widget to a compact or wider shape. It uses the app’s active topic and Surah filters, favorites-only setting, and translation language. Each widget keeps its own current ayah; **New ayah** refreshes that widget without consuming the wallpaper’s queued-ayah action.
 
 Android controls periodic widget updates and may defer them. The widget is not guaranteed to change on every screen unlock; tap **New ayah** when you want an immediate change. This does not change the separate live-wallpaper visibility and refresh behavior.
 
 ## Creator
 
-Verse on Unlock was built by **[Mohamed Afnnan](https://github.com/mohamedafnnan)**. The source code is available in this [GitHub repository](https://github.com/mohamedafnnan/verse-on-unlock).
+Ayah on Unlock was built by **[Mohamed Afnnan](https://github.com/mohamedafnnan)**. The source code is available in this [GitHub repository](https://github.com/mohamedafnnan/ayah-on-unlock).
 
 ## Updating
 
-To install a newer version, download the newest successful APK from the [Build APK workflow](https://github.com/mohamedafnnan/verse-on-unlock/actions/workflows/build.yml) and install it over the existing version. Your current wallpaper selection and translation-language preference should remain available; if the wallpaper is not active, open the app and confirm it again in Android’s wallpaper preview.
+To install a newer version, download the newest successful APK from the [Build APK workflow](https://github.com/mohamedafnnan/ayah-on-unlock/actions/workflows/build.yml) and install it over the existing version. Your current wallpaper selection and translation-language preference should remain available; if the wallpaper is not active, open the app and confirm it again in Android’s wallpaper preview.
 
 ## Troubleshooting
 
 **The APK will not install:** enable **Install unknown apps** for the browser or file manager you used to open it, then try again.
 
-**The wallpaper does not change:** open the phone’s wallpaper settings, select Verse on Unlock, and confirm it in the system preview. Some Android launchers only refresh a live wallpaper when the screen wakes or when the home screen becomes visible.
+**The wallpaper does not change:** open the phone’s wallpaper settings, select Ayah on Unlock, and confirm it in the system preview. Some Android launchers only refresh a live wallpaper when the screen wakes or when the home screen becomes visible.
 
 **I cannot choose lock screen only:** independent lock-screen live wallpapers are device-dependent. If Android’s wallpaper preview does not offer that target, the app cannot add or force it; the system may apply the wallpaper to both screens.
 

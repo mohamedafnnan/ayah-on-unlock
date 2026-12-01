@@ -148,11 +148,11 @@ class MainActivity : Activity() {
             setTextColor(COLOR_ACCENT)
         })
         header.addView(TextView(this).apply {
-            text = "Verse on Unlock"
+            text = "Ayah on Unlock"
             textSize = 26f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(COLOR_GREEN)
-            contentDescription = "Verse on Unlock"
+            contentDescription = "Ayah on Unlock"
         })
         header.addView(TextView(this).apply {
             text = "A calmer way to meet an ayah each day."
@@ -268,7 +268,7 @@ class MainActivity : Activity() {
     private fun renderNavigationDrawer() {
         drawerPanel.removeAllViews()
         drawerPanel.addView(TextView(this).apply {
-            text = "Verse on Unlock"
+            text = "Ayah on Unlock"
             textSize = 21f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(COLOR_GREEN)
@@ -433,7 +433,7 @@ class MainActivity : Activity() {
         prayerCard.addView(primaryButton("Add next-prayer widget") { requestAddPrayerWidget() }, fullWidthParams())
 
         val helpCard = addCard(page, "Can’t pin a widget?", "Android controls widget placement on each launcher.")
-        helpCard.addView(caption("Long-press an empty area on your home screen, choose Widgets, then select Verse on Unlock or Next prayer."))
+        helpCard.addView(caption("Long-press an empty area on your home screen, choose Widgets, then select Ayah on Unlock or Next prayer."))
         helpCard.addView(textButton("Open wallpaper settings") { showTab(TAB_WALLPAPER) }, fullWidthParams())
     }
 
@@ -611,10 +611,10 @@ class MainActivity : Activity() {
         aboutCard.addView(caption("Reports open Android’s share sheet; nothing is sent unless you choose an app and share."))
         aboutCard.addView(caption("Prayer-time calculations use Adhan Java 1.2.1 under the MIT license; its notice is bundled with the app."))
         aboutCard.addView(textButton("Quran data and sources") {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/mohamedafnnan/verse-on-unlock/blob/main/QURAN_DATA_SOURCES.md")))
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/mohamedafnnan/ayah-on-unlock/blob/main/QURAN_DATA_SOURCES.md")))
         }, fullWidthParams())
         aboutCard.addView(textButton("View source on GitHub") {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/mohamedafnnan/verse-on-unlock")))
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/mohamedafnnan/ayah-on-unlock")))
         }, fullWidthParams())
     }
 
@@ -1559,10 +1559,10 @@ class MainActivity : Activity() {
                 is Set<*> -> settingObject.put(key, JSONArray(value.mapNotNull { it as? String }))
             }
         }
-        val json = JSONObject().put("app", "Verse on Unlock").put("schema_version", 1)
+        val json = JSONObject().put("app", "Ayah on Unlock").put("schema_version", 1)
             .put("favorites", favorites).put("preferences", settingObject).toString(2)
         startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE); type = "application/json"; putExtra(Intent.EXTRA_TITLE, "verse-on-unlock-backup.json")
+            addCategory(Intent.CATEGORY_OPENABLE); type = "application/json"; putExtra(Intent.EXTRA_TITLE, "ayah-on-unlock-backup.json")
         }, REQUEST_EXPORT_BACKUP)
         pendingBackupJson = json
     }
@@ -1617,7 +1617,7 @@ class MainActivity : Activity() {
     private fun restoreBackup(raw: String) {
         runCatching {
             val root = JSONObject(raw)
-            require(root.optString("app") == "Verse on Unlock" && root.optInt("schema_version", -1) == 1) { "Unsupported backup format" }
+            require(root.optString("app") in setOf("Ayah on Unlock", "Verse on Unlock") && root.optInt("schema_version", -1) == 1) { "Unsupported backup format" }
             val records = root.getJSONArray("favorites")
             require(records.length() <= 6236) { "Too many saved ayahs" }
             val verseByKey = catalog.associateBy { it.key }
@@ -1694,9 +1694,9 @@ class MainActivity : Activity() {
         }
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "Verse on Unlock topic-tag feedback")
+            putExtra(Intent.EXTRA_SUBJECT, "Ayah on Unlock topic-tag feedback")
             putExtra(Intent.EXTRA_TEXT, "Topic-tag feedback for review:\n" + reports.joinToString("\n") { "• $it" } +
-                "\n\nShared by the user from Verse on Unlock; reports are suggestions, not authoritative corrections.")
+                "\n\nShared by the user from Ayah on Unlock; reports are suggestions, not authoritative corrections.")
         }
         runCatching { startActivity(Intent.createChooser(intent, "Share topic feedback")) }
             .onFailure { Toast.makeText(this, "Unable to open the share menu.", Toast.LENGTH_LONG).show() }
@@ -1715,8 +1715,8 @@ class MainActivity : Activity() {
                 val ref = verse?.reference?.let { "\nAyah: $it" } ?: ""
                 val translation = verse?.let { "\nDisplayed translation: ${translationSourceDescription()}\nText: ${displayTranslation(it)}" } ?: ""
                 val intent = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"; putExtra(Intent.EXTRA_SUBJECT, "Verse on Unlock text/source issue")
-                    putExtra(Intent.EXTRA_TEXT, "Possible issue in Verse on Unlock$ref$translation\n\nDetails: ${input.text.toString().trim().take(2000)}\n\nSource details: QURAN_DATA_SOURCES.md in the project repository.")
+                    type = "text/plain"; putExtra(Intent.EXTRA_SUBJECT, "Ayah on Unlock text/source issue")
+                    putExtra(Intent.EXTRA_TEXT, "Possible issue in Ayah on Unlock$ref$translation\n\nDetails: ${input.text.toString().trim().take(2000)}\n\nSource details: QURAN_DATA_SOURCES.md in the project repository.")
                 }
                 runCatching { startActivity(Intent.createChooser(intent, "Share issue report")) }
                     .onFailure { Toast.makeText(this, "Unable to open the share menu.", Toast.LENGTH_LONG).show() }
@@ -2018,7 +2018,7 @@ class MainActivity : Activity() {
         if (manager.isRequestPinAppWidgetSupported) {
             manager.requestPinAppWidget(ComponentName(this, VerseWidgetProvider::class.java), null, null)
         } else {
-            Toast.makeText(this, "Long-press the home screen, open Widgets, then choose Verse on Unlock.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Long-press the home screen, open Widgets, then choose Ayah on Unlock.", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -2057,9 +2057,9 @@ class MainActivity : Activity() {
         private const val COLOR_BACKGROUND = 0xFFF4F6F1.toInt()
         private const val COLOR_SURFACE = 0xFFFFFFFF.toInt()
         private const val COLOR_SURFACE_ALT = 0xFFF7FAF6.toInt()
-        private const val COLOR_GREEN = 0xFF1D493D.toInt()
+        private const val COLOR_GREEN = 0xFF123D35.toInt()
         private const val COLOR_ACCENT = 0xFF8A5A2B.toInt()
-        private const val COLOR_TEXT = 0xFF202923.toInt()
+        private const val COLOR_TEXT = 0xFF17231F.toInt()
         private const val COLOR_SECONDARY = 0xFF5B685F.toInt()
         private const val COLOR_BORDER = 0xFFDCE4DC.toInt()
     }
