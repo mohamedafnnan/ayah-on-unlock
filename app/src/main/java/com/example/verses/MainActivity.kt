@@ -817,10 +817,10 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Mosque differences applied as prayer offsets.", Toast.LENGTH_SHORT).show()
         }, fullWidthParams())
 
-        val reminderCard = addCard(page, "Prayer reminders", "Optional notifications near your calculated prayer times.")
+        val reminderCard = addCard(page, "Prayer reminders", "Tap an icon to cycle sound, vibration, or off. Hold it for more settings.")
         val reminderEnabled = preferences.getBoolean("prayer_reminders_enabled", false)
         val reminderToggle = CheckBox(this).apply {
-            text = "Enable prayer reminders"
+            text = "Reminders"
             textSize = 15f
             setTextColor(COLOR_TEXT)
             minHeight = dp(48)
@@ -840,16 +840,7 @@ class MainActivity : Activity() {
         }
         reminderCard.addView(reminderToggle)
         listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha").forEach { name ->
-            reminderCard.addView(CheckBox(this).apply {
-                text = "$name reminder"; textSize = 14f; setTextColor(COLOR_TEXT); minHeight = dp(44)
-                isChecked = preferences.getBoolean("prayer_reminder_${name.lowercase()}", true)
-                setOnCheckedChangeListener { _, checked -> preferences.edit().putBoolean("prayer_reminder_${name.lowercase()}", checked).apply(); PrayerReminderScheduler.schedule(this@MainActivity) }
-            })
-            reminderCard.addView(fieldLabel("$name lead time"))
-            addPreferenceSpinner(reminderCard, listOf(0 to "At prayer time", 5 to "5 minutes before", 10 to "10 minutes before", 15 to "15 minutes before", 30 to "30 minutes before"), PrayerReminderScheduler.leadKey(name), 0)
-            reminderCard.addView(settingToggle("Sound for $name", "prayer_alarm_sound_${name.lowercase()}", true))
-            reminderCard.addView(settingToggle("Vibrate for $name", "prayer_alarm_vibrate_${name.lowercase()}", false))
-            reminderCard.addView(secondaryButton("Choose notification tone for $name") { choosePrayerTone(name) }, fullWidthParams())
+            reminderCard.addView(prayerReminderControl(name))
         }
         reminderCard.addView(settingToggle("Temporarily override shared alarm volume for reminders", "prayer_alarm_volume_override", false))
         reminderCard.addView(fieldLabel("Volume override target: ${preferences.getInt("prayer_alarm_volume_percent", 50)}% of this device’s maximum"))
@@ -861,8 +852,7 @@ class MainActivity : Activity() {
             override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
         })
         reminderCard.addView(volumeSlider)
-        reminderCard.addView(caption("The volume option is off by default. When enabled with sound, it temporarily sets the shared Android alarm volume to the chosen level, then schedules restoration of the previous level after 15 seconds, unless you manually change the alarm volume in the meantime. OS policy, Do Not Disturb, route, or notification settings can still prevent sound. If Android delays restoration after a process interruption, reopening the app restores the saved level."))
-        reminderCard.addView(caption("Reminders use inexact alarms and can be delayed by Doze, battery saver, or Android scheduling. No exact-alarm permission is requested. Sound channel settings remain under Android’s control; changing the app’s sound choice creates a separate channel. Turn on notifications in Android settings if previously denied."))
+        reminderCard.addView(caption("Hold a prayer row for lead time, tone, and whether that prayer is included. Android may delay notifications."))
 
         val dndCard = addCard(page, "Optional DND after prayer", "Only schedules Do Not Disturb when you enable it here and grant this app notification-policy access in Android settings.")
         listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha").forEach { name ->
@@ -1365,6 +1355,100 @@ class MainActivity : Activity() {
         parent.addView(caption("Only saved ayahs that match your current filters are eligible."))
     }
 
+    private fun prayerReminderControl(name: String): LinearLayout {
+        val key = name.lowercase()
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(56)
+            setPadding(0, dp(2), 0, dp(2))
+        }
+        val label = TextView(this).apply {
+            text = name
+            textSize = 15f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(COLOR_TEXT)
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        row.addView(label, LinearLayout.LayoutParams(0, -1, 1f))
+        val icon = TextView(this).apply {
+            textSize = 22f
+            gravity = Gravity.CENTER
+            minWidth = dp(56)
+            minHeight = dp(48)
+            isFocusable = true
+            isClickable = true
+            setTextColor(COLOR_GREEN)
+            background = rounded(Color.TRANSPARENT, 14, null)
+        }
+        fun updateIcon() {
+            val sound = preferences.getBoolean("prayer_alarm_sound_$key", true)
+            val vibrate = preferences.getBoolean("prayer_alarm_vibrate_$key", false)
+            icon.text = when {
+                sound && vibrate -> "🔔"
+                sound -> "🔔"
+                vibrate -> "〰"
+                else -> "○"
+            }
+            val state = when {
+                sound && vibrate -> "sound and vibration"
+                sound -> "sound"
+                vibrate -> "vibration"
+                else -> "off"
+            }
+            icon.contentDescription = "$name reminder $state. Tap to change. Hold for settings."
+        }
+        icon.setOnClickListener {
+            val sound = preferences.getBoolean("prayer_alarm_sound_$key", true)
+            val vibrate = preferences.getBoolean("prayer_alarm_vibrate_$key", false)
+            val editor = preferences.edit()
+            when {
+                sound && !vibrate -> editor.putBoolean("prayer_alarm_sound_$key", false).putBoolean("prayer_alarm_vibrate_$key", true)
+                !sound && vibrate -> editor.putBoolean("prayer_alarm_sound_$key", false).putBoolean("prayer_alarm_vibrate_$key", false)
+                else -> editor.putBoolean("prayer_alarm_sound_$key", true).putBoolean("prayer_alarm_vibrate_$key", false)
+            }
+            editor.apply()
+            updateIcon()
+            PrayerReminderScheduler.schedule(this)
+        }
+        icon.setOnLongClickListener { showPrayerReminderAdvanced(name); true }
+        updateIcon()
+        row.addView(icon)
+        return row
+    }
+
+    private fun showPrayerReminderAdvanced(name: String) {
+        val key = name.lowercase()
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), 0, dp(22), 0)
+        }
+        val enabled = CheckBox(this).apply {
+            text = "Include $name"
+            textSize = 15f
+            setTextColor(COLOR_TEXT)
+            isChecked = preferences.getBoolean("prayer_reminder_$key", true)
+        }
+        body.addView(enabled)
+        body.addView(fieldLabel("Lead time"))
+        val leadChoices = listOf(0 to "At prayer time", 5 to "5 minutes before", 10 to "10 minutes before", 15 to "15 minutes before", 30 to "30 minutes before")
+        val lead = spinner(leadChoices.map { it.second }, leadChoices.indexOfFirst { it.first == preferences.getInt(PrayerReminderScheduler.leadKey(name), 0) }.coerceAtLeast(0))
+        body.addView(lead)
+        body.addView(secondaryButton("Choose notification tone") { choosePrayerTone(name) }, fullWidthParams())
+        AlertDialog.Builder(this)
+            .setTitle("$name reminder")
+            .setView(body)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Done") { _, _ ->
+                preferences.edit()
+                    .putBoolean("prayer_reminder_$key", enabled.isChecked)
+                    .putInt(PrayerReminderScheduler.leadKey(name), leadChoices[lead.selectedItemPosition].first)
+                    .apply()
+                PrayerReminderScheduler.schedule(this)
+            }
+            .show()
+    }
+
     private fun settingToggle(label: String, key: String, defaultValue: Boolean): CheckBox = CheckBox(this).apply {
         text = label
         textSize = 15f
@@ -1757,6 +1841,8 @@ class MainActivity : Activity() {
             textSize = 14f
             setTextColor(COLOR_SECONDARY)
             setLineSpacing(0f, 1.15f)
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
             setPadding(0, 0, 0, dp(20))
         })
     }
@@ -1764,14 +1850,14 @@ class MainActivity : Activity() {
     private fun addCard(parent: LinearLayout, title: String, subtitle: String): LinearLayout {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(16))
-            background = rounded(COLOR_SURFACE, 20, COLOR_BORDER)
-            elevation = dp(1).toFloat()
+            setPadding(0, dp(10), 0, dp(10))
+            background = null
+            elevation = 0f
         }
-        parent.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+        parent.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(2) })
         card.addView(TextView(this).apply {
             text = title
-            textSize = 17f
+            textSize = 16f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(COLOR_GREEN)
             setLineSpacing(0f, 1.1f)
@@ -1782,10 +1868,10 @@ class MainActivity : Activity() {
                 textSize = 12f
                 setTextColor(COLOR_SECONDARY)
                 setLineSpacing(0f, 1.15f)
-                setPadding(0, dp(4), 0, dp(10))
+                maxLines = 2
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setPadding(0, dp(3), 0, dp(6))
             })
-        } else {
-            card.addView(View(this), LinearLayout.LayoutParams(1, dp(8)))
         }
         return card
     }
