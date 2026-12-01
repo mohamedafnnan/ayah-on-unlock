@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/prayer_widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:padding="16dp"
+    android:background="@drawable/widget_verse_background"
+    android:contentDescription="Next prayer time">
+    <TextView
+        android:id="@+id/prayer_widget_heading"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:text="NEXT PRAYER"
+        android:textColor="#C8D9D0"
+        android:textSize="11sp"
+        android:fontFamily="sans-serif-medium"
+        android:letterSpacing="0.08" />
+    <TextView
+        android:id="@+id/prayer_widget_name"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:gravity="center"
+        android:text="Fajr"
+        android:textColor="#FFFFFF"
+        android:textSize="24sp"
+        android:fontFamily="sans-serif-medium"
+        android:maxLines="1" />
+    <TextView
+        android:id="@+id/prayer_widget_time"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:gravity="center"
+        android:text="6:00 AM"
+        android:textColor="#F4F6F1"
+        android:textSize="16sp"
+        android:fontFamily="sans-serif" />
+    <TextView
+        android:id="@+id/prayer_widget_countdown"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:gravity="center"
+        android:text="About 45 min"
+        android:textColor="#C8D9D0"
+        android:textSize="12sp"
+        android:fontFamily="sans-serif" />
+</LinearLayout>
