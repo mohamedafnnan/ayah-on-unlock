@@ -53,7 +53,6 @@ internal object PrayerReminderScheduler {
     const val ACTION_RESTORE_VOLUME = "com.example.verses.action.RESTORE_ALARM_VOLUME"
     private const val REQUEST_CODE = 9817
     private const val RESTORE_REQUEST_CODE = 9821
-    private const val SOUND_CHANNEL = "prayer_reminders_sound"
     private const val SILENT_CHANNEL = "prayer_reminders_silent"
     private const val PREFS = "wallpaper_settings"
 
@@ -98,21 +97,30 @@ internal object PrayerReminderScheduler {
     fun postNotification(context: Context, name: String, leadMinutes: Int) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val soundEnabled = prefs.getBoolean("prayer_reminder_sound", true)
+        val savedTone = prefs.getString("prayer_tone_${name.lowercase()}", "DEFAULT") ?: "DEFAULT"
+        val tone = when {
+            savedTone == "SILENT" -> null
+            savedTone == "DEFAULT" || savedTone.isBlank() -> Settings.System.DEFAULT_NOTIFICATION_URI
+            else -> runCatching { android.net.Uri.parse(savedTone) }.getOrNull() ?: Settings.System.DEFAULT_NOTIFICATION_URI
+        }
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val channel = if (soundEnabled) SOUND_CHANNEL else SILENT_CHANNEL
+        val channel = when {
+            !soundEnabled -> SILENT_CHANNEL
+            else -> soundChannelId(name, tone?.toString() ?: "silent")
+        }
         if (Build.VERSION.SDK_INT >= 26) {
-            manager.createNotificationChannel(NotificationChannel(SOUND_CHANNEL, "Prayer reminders · sound", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Prayer reminders with a short alert; Android notification settings remain in control"
-                setSound(Settings.System.DEFAULT_NOTIFICATION_URI, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
-            })
             manager.createNotificationChannel(NotificationChannel(SILENT_CHANNEL, "Prayer reminders · silent", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "Silent prayer reminders"
                 setSound(null, null)
             })
+            if (soundEnabled) manager.createNotificationChannel(NotificationChannel(channel, "$name prayer reminders", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Prayer reminder tone; Android notification settings remain in control"
+                setSound(tone, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
+            })
         }
         val canPost = Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
         val channelCanSound = if (Build.VERSION.SDK_INT >= 26) manager.getNotificationChannel(channel)?.let { it.importance >= NotificationManager.IMPORTANCE_DEFAULT && it.sound != null } == true else soundEnabled
-        if (canPost && manager.areNotificationsEnabled() && soundEnabled && channelCanSound && prefs.getBoolean("prayer_alarm_volume_override", false)) {
+        if (canPost && manager.areNotificationsEnabled() && soundEnabled && tone != null && channelCanSound && prefs.getBoolean("prayer_alarm_volume_override", false)) {
             boostAlarmVolumeTemporarily(context, prefs)
         }
         val openApp = PendingIntent.getActivity(context, 9818, Intent(context, MainActivity::class.java),
@@ -120,11 +128,15 @@ internal object PrayerReminderScheduler {
         val text = if (leadMinutes > 0) "$name begins in $leadMinutes minute${if (leadMinutes == 1) "" else "s"}." else "It’s time for $name, based on your saved location and settings."
         val builder = if (Build.VERSION.SDK_INT >= 26) android.app.Notification.Builder(context, channel)
             else android.app.Notification.Builder(context)
+        if (Build.VERSION.SDK_INT < 26) builder.setSound(if (soundEnabled) tone else null)
         val notification = builder.setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(if (leadMinutes > 0) "$name reminder" else "$name time")
             .setContentText(text).setContentIntent(openApp).setAutoCancel(true).build()
         if (canPost && manager.areNotificationsEnabled()) manager.notify(9819, notification)
     }
+
+    private fun soundChannelId(name: String, tone: String) =
+        "prayer_${name.lowercase()}_${tone.hashCode().toUInt().toString(16)}"
 
     private fun boostAlarmVolumeTemporarily(context: Context, prefs: android.content.SharedPreferences) {
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager

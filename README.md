@@ -12,13 +12,13 @@ Built by [Mohamed Afnnan](https://github.com/mohamedafnnan).
 
 ## Download the APK
 
-**[Download the latest APK from the successful build](https://github.com/mohamedafnnan/ayah-on-unlock/actions/runs/46587017417)**
+**[Download the APK from the latest successful build](https://github.com/mohamedafnnan/ayah-on-unlock/actions/workflows/build.yml)**
 
 On that page, scroll to **Artifacts**, download **ayah-on-unlock-apk**, and extract the ZIP file to get `app-debug.apk`.
 
 ## Install the APK
 
-1. Open the [successful Build APK run](https://github.com/mohamedafnnan/ayah-on-unlock/actions/runs/46587017417), or use the [Actions page](https://github.com/mohamedafnnan/ayah-on-unlock/actions/workflows/build.yml) for newer builds.
+1. Open the [Build APK workflow](https://github.com/mohamedafnnan/ayah-on-unlock/actions/workflows/build.yml) and choose its latest successful run.
 2. Scroll to **Artifacts** and download **ayah-on-unlock-apk**.
 3. Extract the downloaded ZIP file.
 4. Open `app-debug.apk` on your Android phone and install it.
@@ -56,11 +56,11 @@ The app does not claim to set a requested screen directly. Android’s wallpaper
 
 ## UI and UX design system
 
-The app UI follows the Android-oriented `muapi-ui-design` approach: reusable atoms and cards, an 8-point spacing rhythm, high-contrast color tokens, and touch targets sized for comfortable one-handed use. The shared native view helpers keep the Home, Wallpaper, Browse, Saved, Widgets, Prayer Times, Qibla, and Calendar screens visually consistent without introducing a separate UI framework.
+The app UI follows the Android-oriented `muapi-ui-design` approach: reusable view components, an 8-point spacing rhythm, high-contrast color tokens, and touch targets sized for comfortable one-handed use. The shared native view helpers keep the Home, Wallpaper, Browse, Saved, Widgets, Prayer Times, Qibla, and Calendar screens visually consistent without introducing a separate UI framework.
 
 The implementation includes a compact app header, a grouped sidebar menu with Home, Quran, Widgets, and Prayer sections, clearer page-title hierarchy, flat section blocks instead of a wall of cards, compact 48dp controls, and accessible selected-state feedback. Home is the default launch destination unless the app is opened directly for prayer times. Arabic, Malayalam, and English content remains supported by the existing language-aware layouts.
 
-The Prayer Times screen uses an icon-first reminder row. Tap a prayer’s sound icon to cycle sound, vibration, and off. Long-press the icon to open that prayer’s lead-time, tone, and inclusion settings. This keeps the common action visible while moving detailed controls out of the default view.
+The Prayer Times screen uses flat section blocks and compact icon-first reminder rows. Set reminder sound once for all prayers, tap a prayer’s check control to include or skip it, and long-press its control for inclusion, lead-time, and tone settings. Android notification settings remain authoritative; on Android 8 and later, each selected tone uses its own notification channel because channel sound cannot be changed after creation.
 
 The word-by-word glosses remain English in either translation mode. The Surah-wide theme is broad English chapter-level context, not an ayah-specific explanation, tafsir, translation explanation, historical occasion of revelation, or Malayalam translation.
 
