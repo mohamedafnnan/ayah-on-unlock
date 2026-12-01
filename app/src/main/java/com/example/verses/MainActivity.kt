@@ -295,7 +295,7 @@ class MainActivity : Activity() {
         drawerPanel.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(10), dp(10), dp(10))
-            background = rounded(if (selected) COLOR_SURFACE_ALT else Color.TRANSPARENT, 16, if (selected) COLOR_BORDER else null)
+            background = rippleRounded(if (selected) COLOR_SURFACE_ALT else Color.TRANSPARENT, 16, if (selected) COLOR_BORDER else null)
             isFocusable = true
             isClickable = true
             contentDescription = if (selected) "$title selected" else "Open $title"
@@ -1232,7 +1232,7 @@ class MainActivity : Activity() {
                 textSize = 13f
                 setTextColor(COLOR_TEXT)
                 setPadding(dp(12), dp(10), dp(12), dp(10))
-                background = rounded(Color.WHITE, 12, COLOR_BORDER)
+                background = rippleRounded(Color.WHITE, 12, COLOR_BORDER)
                 isFocusable = true
                 isClickable = true
                 setOnClickListener {
@@ -1359,6 +1359,7 @@ class MainActivity : Activity() {
             val save = verse.key !in favoriteKeys()
             setFavorite(verse, save)
             favoriteButton.text = if (save) "♥ Saved" else "♡ Save"
+            animateToggleFeedback(favoriteButton)
         }
         actions.addView(favoriteButton, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) })
         actions.addView(primaryButton("Show next") { queueVerse(verse) }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(6) })
@@ -1415,7 +1416,7 @@ class MainActivity : Activity() {
             setPadding(dp(12), dp(12), dp(12), dp(12))
             minimumWidth = dp(48)
             minimumHeight = dp(48)
-            background = rounded(COLOR_SURFACE_ALT, 12, COLOR_BORDER)
+            background = rippleRounded(COLOR_SURFACE_ALT, 12, COLOR_BORDER)
         }
         fun updateIcon() {
             val included = preferences.getBoolean("prayer_reminder_$key", true)
@@ -1431,6 +1432,7 @@ class MainActivity : Activity() {
             val included = preferences.getBoolean("prayer_reminder_$key", true)
             preferences.edit().putBoolean("prayer_reminder_$key", !included).apply()
             updateIcon()
+            animateToggleFeedback(icon)
             PrayerReminderScheduler.schedule(this)
         }
         icon.setOnLongClickListener { showPrayerReminderAdvanced(name); true }
@@ -2065,7 +2067,12 @@ class MainActivity : Activity() {
         textSize = 14f
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         setTextColor(if (primary) Color.WHITE else COLOR_GREEN)
-        background = rounded(if (primary) COLOR_GREEN else COLOR_SURFACE, 14, if (primary) null else COLOR_BORDER)
+        background = rippleRounded(
+            if (primary) COLOR_GREEN else COLOR_SURFACE,
+            14,
+            if (primary) null else COLOR_BORDER,
+            if (primary) 0x55FFFFFF else 0x22123D35
+        )
         minHeight = dp(48)
         minimumHeight = dp(48)
         setPadding(dp(14), 0, dp(14), 0)
@@ -2082,7 +2089,7 @@ class MainActivity : Activity() {
         gravity = Gravity.START or Gravity.CENTER_VERTICAL
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         setTextColor(COLOR_GREEN)
-        background = rounded(Color.TRANSPARENT, 12, null)
+        background = rippleRounded(Color.TRANSPARENT, 12, null)
         minHeight = dp(48)
         minimumHeight = dp(48)
         setPadding(0, 0, dp(8), 0)
@@ -2104,6 +2111,32 @@ class MainActivity : Activity() {
         setColor(fill)
         cornerRadius = dp(radiusDp).toFloat()
         if (stroke != null) setStroke(dp(1), stroke)
+    }
+
+    private fun rippleRounded(fill: Int, radiusDp: Int, stroke: Int?, rippleColor: Int = 0x22123D35): android.graphics.drawable.RippleDrawable =
+        android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(rippleColor),
+            rounded(fill, radiusDp, stroke),
+            rounded(Color.WHITE, radiusDp, null)
+        )
+
+    private fun animateToggleFeedback(view: View) {
+        view.animate().cancel()
+        view.scaleX = 1f
+        view.scaleY = 1f
+        view.animate()
+            .scaleX(1.1f)
+            .scaleY(1.1f)
+            .setDuration(90L)
+            .withEndAction {
+                view.animate()
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(130L)
+                    .setInterpolator(android.view.animation.DecelerateInterpolator())
+                    .start()
+            }
+            .start()
     }
 
     private fun requestWallpaperRefresh() {
