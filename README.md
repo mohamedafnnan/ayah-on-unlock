@@ -116,7 +116,7 @@ To install a newer version, download the newest successful APK from the [Build A
 
 ## Build from source
 
-The project is a standard Android Gradle project. GitHub Actions builds the debug APK automatically with Java 17, Gradle 8.7, Android Gradle Plugin 8.5.2, and Adhan Java 1.2.1. To build locally with Gradle installed:
+The project is a standard Android Gradle project. GitHub Actions builds the debug APK automatically with Java 17, Gradle 8.7, Android Gradle Plugin 8.5.2, and Adhan Java 1.2.1. The Adhan dependency uses the Maven Central coordinates `com.batoulapps.adhan:adhan:1.2.1`. To build locally with Gradle installed:
 
 ```bash
 gradle assembleDebug
