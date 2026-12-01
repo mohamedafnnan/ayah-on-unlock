@@ -699,6 +699,7 @@ class MainActivity : Activity() {
 
     private fun buildPrayerPage(page: LinearLayout) {
         addPageTitle(page, "Prayer times", "Today’s schedule and reminders.")
+        buildPrayerHero(page)
 
         val advancedSettings = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1020,6 +1021,75 @@ class MainActivity : Activity() {
         page.addView(moreSettingsButton, fullWidthParams())
         page.addView(caption("Calculation · adjustments · DND · Jummah · volume"))
         page.addView(advancedSettings)
+    }
+
+    private fun buildPrayerHero(page: LinearLayout) {
+        val events = PrayerSchedule.events(this).orEmpty()
+        val next = PrayerSchedule.next(this)
+        val now = Date()
+        val current = events.filter { !it.time.after(now) }.maxByOrNull { it.time.time }
+        val monthNames = listOf(
+            "Muharram", "Safar", "Rabi al-Awwal", "Rabi al-Thani", "Jumada al-Awwal", "Jumada al-Thani",
+            "Rajab", "Sha‘ban", "Ramadan", "Shawwal", "Dhu al-Qi‘dah", "Dhu al-Hijjah"
+        )
+        val hijri = (android.icu.util.Calendar.getInstance(ULocale("en@calendar=islamic-umalqura")) as IslamicCalendar).apply { time = now }
+        val dateLine = "${DateFormat.getDateFormat(this).format(now)}  ·  ${hijri.get(IslamicCalendar.DATE)} ${monthNames[hijri.get(IslamicCalendar.MONTH)]} ${hijri.get(IslamicCalendar.YEAR)} AH"
+        val hero = addCard(page, "Prayer today", currentLocationDescription(), showSubtitleInline = true)
+        hero.addView(TextView(this).apply {
+            text = dateLine
+            textSize = 15f
+            setTextColor(COLOR_MUTED)
+            setPadding(0, dp(2), 0, dp(12))
+            contentDescription = "Today’s Gregorian and Hijri dates: $dateLine"
+        })
+
+        val focus = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val focusCopy = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        }
+        focusCopy.addView(TextView(this).apply {
+            text = next?.name ?: "Prayer times"
+            textSize = 25f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(COLOR_GREEN)
+            contentDescription = if (next == null) "Prayer times unavailable until a location is saved" else "Next prayer: ${next.name}"
+        })
+        focusCopy.addView(TextView(this).apply {
+            text = when {
+                next != null -> "Next prayer · ${TimeNumerals.format(this@MainActivity, next.time)}"
+                events.isEmpty() -> "Set a location to calculate today’s times"
+                else -> "All calculated prayers have passed"
+            }
+            textSize = 15f
+            setTextColor(COLOR_MUTED)
+            setPadding(0, dp(4), 0, 0)
+        })
+        focus.addView(focusCopy)
+        focus.addView(TextView(this).apply {
+            text = prayerGlyph(next?.name ?: current?.name ?: "Prayer")
+            textSize = 34f
+            gravity = Gravity.CENTER
+            setTextColor(COLOR_GREEN)
+            contentDescription = "Prayer symbol"
+        }, LinearLayout.LayoutParams(dp(54), dp(54)))
+        hero.addView(focus, fullWidthParams())
+
+        val dial = PrayerDayDialView(this).apply {
+            this.events = events
+            this.nextEvent = next
+            this.now = now
+            contentDescription = if (events.isEmpty()) "Prayer day dial unavailable until a location is saved" else
+                "Prayer day dial showing ${next?.name ?: "the remaining prayer schedule"} next"
+        }
+        hero.addView(dial, LinearLayout.LayoutParams(-1, dp(230)))
+        hero.addView(caption(if (current != null) "Current phase: ${current.name}. Times are calculated locally in your phone’s timezone." else "Save a location below to calculate prayer times."))
+        hero.addView(textButton("Change location") {
+            Toast.makeText(this, "Use the Change location controls below.", Toast.LENGTH_SHORT).show()
+        }, fullWidthParams())
     }
 
     private fun buildQiblaPage(page: LinearLayout) {
