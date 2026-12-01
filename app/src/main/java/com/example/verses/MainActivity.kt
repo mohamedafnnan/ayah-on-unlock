@@ -39,6 +39,7 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -405,7 +406,7 @@ class MainActivity : Activity() {
         val recent = recentSurahs()
         if (recent.isNotEmpty()) {
             val recentCard = addCard(page, "Recent Surahs", "Return to a recently opened passage.")
-            recent.forEach { recentCard.addView(textButton(recent.surahName) { openReaderAt(recent) }, fullWidthParams()) }
+            recent.forEach { item -> recentCard.addView(textButton(item.surahName) { openReaderAt(item) }, fullWidthParams()) }
         }
     }
     private fun buildWidgetsPage(page: LinearLayout) {
