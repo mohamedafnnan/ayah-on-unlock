@@ -318,8 +318,8 @@ class VerseWallpaperService : WallpaperService() {
             val safeBottom = height - max(48f * scale, height * 0.06f)
             val safeHeight = max(1f, safeBottom - safeTop)
             val center = (safeLeft + safeRight) / 2f
-            val colors = themeColors()
             val preferences = getSharedPreferences("wallpaper_settings", MODE_PRIVATE)
+            val background = AppearanceColors.wallpaperBackground(preferences)
             val showArabic = preferences.getBoolean("show_arabic", true)
             val showTranslation = preferences.getBoolean("show_translation", true)
             val translationLanguage = preferences.getString("translation_language", "english")
@@ -327,12 +327,11 @@ class VerseWallpaperService : WallpaperService() {
             val minimalLayout = preferences.getBoolean("minimal_layout", false)
             val showWords = preferences.getBoolean("show_words", true) && !minimalLayout
             val showContext = preferences.getBoolean("show_context", true) && !minimalLayout
-            val lightBackground = preferences.getString("theme", "black") == "white"
-            val primaryText = if (lightBackground) Color.rgb(24, 24, 24) else Color.WHITE
-            val secondaryText = if (lightBackground) Color.rgb(55, 55, 55) else Color.argb(245, 255, 255, 255)
-            val guideText = if (lightBackground) Color.rgb(16, 78, 58) else Color.rgb(255, 211, 116)
+            val primaryText = AppearanceColors.primaryText(background)
+            val secondaryText = AppearanceColors.secondaryText(background)
+            val guideText = AppearanceColors.accent(background)
 
-            canvas.drawColor(colors.first)
+            canvas.drawColor(background)
             translationPageCount = 1
             if (verse == null) return
             val requestedMalayalam = translationLanguage == "malayalam"
@@ -436,7 +435,7 @@ class VerseWallpaperService : WallpaperService() {
                 val themeLayout = if (showContext) {
                     buildCenteredLayout(themeText, explanationWidth, themePaint, TextDirectionHeuristics.LTR)
                 } else null
-                val wordLayout = if (showWords) fitWordCards(verse.words, safeWidth, safeHeight, scale) else null
+                val wordLayout = if (showWords) fitWordCards(verse.words, safeWidth, safeHeight, scale, background) else null
                 val referenceText = "Surah ${verse.surah} · Ayah ${verse.ayah} · ${verse.surahMeaning}"
                 val referenceLayout = if (showReference) {
                     buildCenteredLayout(referenceText, safeWidth, referencePaint, TextDirectionHeuristics.LTR)
@@ -581,7 +580,7 @@ class VerseWallpaperService : WallpaperService() {
                     val panelTop = y
                     val panelRect = android.graphics.RectF(safeLeft, panelTop, safeRight, panelTop + contextPanelHeight)
                     val panelFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = if (lightBackground) Color.rgb(244, 247, 245) else Color.rgb(31, 36, 33)
+                        color = AppearanceColors.contextPanel(background)
                     }
                     val panelOutline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         color = guideText
@@ -607,14 +606,14 @@ class VerseWallpaperService : WallpaperService() {
             }
         }
 
-        private fun fitWordCards(words: List<Word>, width: Float, height: Float, scale: Float): WordCardLayout {
+        private fun fitWordCards(words: List<Word>, width: Float, height: Float, scale: Float, background: Int): WordCardLayout {
             var size = min(23f * scale, width / 20f)
             val minimumSize = 10f * scale
-            var layout = buildWordCards(words, width, size, scale)
+            var layout = buildWordCards(words, width, size, scale, background)
             val maxHeight = height * 0.34f
             while (layout.height > maxHeight && size > minimumSize) {
                 size = max(minimumSize, size - 0.75f * scale)
-                layout = buildWordCards(words, width, size, scale)
+                layout = buildWordCards(words, width, size, scale, background)
             }
             return layout
         }
@@ -636,7 +635,7 @@ class VerseWallpaperService : WallpaperService() {
             return pages.ifEmpty { listOf(text) }
         }
 
-        private fun buildWordCards(words: List<Word>, width: Float, size: Float, scale: Float): WordCardLayout {
+        private fun buildWordCards(words: List<Word>, width: Float, size: Float, scale: Float, background: Int): WordCardLayout {
             val arabicPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.rgb(16, 55, 43)
                 textSize = size * 1.22f
@@ -673,7 +672,7 @@ class VerseWallpaperService : WallpaperService() {
                 rowWidth += if (row.size == 1) cardWidth else gap + cardWidth
             }
             if (row.isNotEmpty()) rows.add(row)
-            return WordCardLayout(rows, cardHeight, gap, width, arabicPaint, englishPaint)
+            return WordCardLayout(rows, cardHeight, gap, width, arabicPaint, englishPaint, background)
         }
 
         private fun buildAdaptiveCenteredLayout(
@@ -709,13 +708,6 @@ class VerseWallpaperService : WallpaperService() {
                 .build()
         }
 
-        private fun themeColors(): Pair<Int, Int> {
-            return if (getSharedPreferences("wallpaper_settings", MODE_PRIVATE).getString("theme", "black") == "white") {
-                Color.WHITE to Color.WHITE
-            } else {
-                Color.BLACK to Color.BLACK
-            }
-        }
     }
 
     private data class WordCard(val word: Word, val width: Float)
@@ -726,7 +718,8 @@ class VerseWallpaperService : WallpaperService() {
         private val gap: Float,
         private val totalWidth: Float,
         private val arabicPaint: Paint,
-        private val englishPaint: Paint
+        private val englishPaint: Paint,
+        private val wallpaperBackground: Int
     ) {
         val height: Float
             get() = rows.size * cardHeight + max(0, rows.size - 1).toFloat() * gap
@@ -738,7 +731,7 @@ class VerseWallpaperService : WallpaperService() {
                 val top = rowIndex * (cardHeight + gap)
                 row.forEach { card ->
                     val rect = android.graphics.RectF(x, top, x + card.width, top + cardHeight)
-                    val background = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(224, 242, 248, 244) }
+                    val background = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AppearanceColors.wordCardFill(wallpaperBackground) }
                     canvas.drawRoundRect(rect, 14f, 14f, background)
                     canvas.drawText(card.word.arabic, rect.centerX(), top + cardHeight * 0.43f - (arabicPaint.ascent() + arabicPaint.descent()) / 2f, arabicPaint)
                     canvas.drawText(card.word.english, rect.centerX(), top + cardHeight * 0.76f - (englishPaint.ascent() + englishPaint.descent()) / 2f, englishPaint)
