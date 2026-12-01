@@ -124,6 +124,12 @@ gradle assembleDebug
 
 The APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
 
+The build also validates widget metadata and bundled string resources before packaging. If Android reports a missing resource while linking, run a clean build and confirm that all files under `app/src/main/res/values/` are present:
+
+```bash
+gradle clean assembleDebug --no-daemon
+```
+
 ## Quran data attribution
 
 See [QURAN_DATA_SOURCES.md](QURAN_DATA_SOURCES.md) for source URLs, edition details, and license information for the Arabic text, English and Malayalam translations, word-by-word data, and bundled Malayalam font.
