@@ -9,6 +9,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.widget.RemoteViews
 import java.util.Date
+import java.util.Locale
 
 class PrayerWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
@@ -48,7 +49,7 @@ class PrayerWidgetProvider : AppWidgetProvider() {
                 views.setContentDescription(R.id.prayer_widget_root, "Open Prayer Times to set a location")
             } else {
                 val formatted = TimeNumerals.format(context, next.time)
-                views.setTextViewText(R.id.prayer_widget_name, next.name)
+                views.setTextViewText(R.id.prayer_widget_name, "${prayerGlyph(next.name)}  ${next.name}")
                 views.setTextViewText(R.id.prayer_widget_time, formatted)
                 val showCountdown = prefs.getBoolean("prayer_widget_countdown", true)
                 views.setTextViewTextSize(R.id.prayer_widget_countdown, 0, if (expanded) 12f else 10f)
@@ -57,12 +58,21 @@ class PrayerWidgetProvider : AppWidgetProvider() {
                     val countdown = if (remainingMinutes < 60) "About $remainingMinutes min" else "About ${remainingMinutes / 60}h ${remainingMinutes % 60}m"
                     views.setTextViewText(R.id.prayer_widget_countdown, countdown)
                     views.setViewVisibility(R.id.prayer_widget_countdown, android.view.View.VISIBLE)
+                    views.setContentDescription(R.id.prayer_widget_root, "Next prayer ${next.name} at $formatted, $countdown")
                 } else views.setViewVisibility(R.id.prayer_widget_countdown, android.view.View.GONE)
-                views.setContentDescription(R.id.prayer_widget_root, "Next prayer ${next.name} at $formatted" +
-                    if (showCountdown) ", approximate countdown shown" else "")
+                if (!showCountdown) views.setContentDescription(R.id.prayer_widget_root, "Next prayer ${next.name} at $formatted")
             }
             views.setTextViewText(R.id.prayer_widget_heading, "NEXT PRAYER")
             manager.updateAppWidget(widgetId, views)
+        }
+
+        private fun prayerGlyph(name: String): String = when (name.lowercase(Locale.ROOT)) {
+            "fajr" -> "☾"
+            "dhuhr" -> "☀"
+            "asr" -> "◷"
+            "maghrib" -> "↘"
+            "isha" -> "★"
+            else -> "○"
         }
     }
 }

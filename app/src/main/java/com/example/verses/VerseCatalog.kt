@@ -4,13 +4,25 @@ import android.content.res.AssetManager
 import org.json.JSONArray
 import org.json.JSONObject
 
+data class QuranWord(
+    val arabic: String,
+    val transliteration: String,
+    val gloss: String
+)
+
 data class CatalogAyah(
     val chapterNumber: Int,
     val surahName: String,
     val ayahNumber: Int,
     val arabic: String,
+    val transliteration: String,
+    val words: List<QuranWord>,
     val english: String,
-    val topics: Set<String>
+    val topics: Set<String>,
+    val page: Int,
+    val juz: Int,
+    val hizb: Int,
+    val ruku: Int
 ) {
     val key: String get() = "$chapterNumber:$ayahNumber"
     val reference: String get() = "$chapterNumber:$ayahNumber · $surahName"
@@ -19,7 +31,11 @@ data class CatalogAyah(
 object VerseCatalog {
     fun load(assets: AssetManager): List<CatalogAyah> {
         val topicIndex = JSONObject(assets.open("ayah_topics.json").bufferedReader().use { it.readText() })
+        val structureIndex = JSONObject(assets.open("quran_structure.json").bufferedReader().use { it.readText() })
         val verses = JSONArray(assets.open("verses.json").bufferedReader().use { it.readText() })
+        require(verses.length() == 6236 && structureIndex.length() == verses.length()) {
+            "The bundled Hafs Qur'an text and structure index must contain the same 6,236 ayahs."
+        }
         return (0 until verses.length()).map { index ->
             val item = verses.getJSONObject(index)
             val coordinate = item.optString("ref").substringAfterLast(' ').split(':')
@@ -27,14 +43,33 @@ object VerseCatalog {
                 ?: error("Invalid Surah number in ${item.optString("ref")}")
             val ayah = coordinate.getOrNull(1)?.toIntOrNull()
                 ?: error("Invalid ayah number in ${item.optString("ref")}")
-            val tagArray = topicIndex.optJSONArray("$chapter:$ayah") ?: JSONArray()
+            val key = "$chapter:$ayah"
+            val tagArray = topicIndex.optJSONArray(key) ?: JSONArray()
+            val wordArray = item.optJSONArray("words") ?: JSONArray()
+            val wordList = (0 until wordArray.length()).mapNotNull { wordIndex ->
+                wordArray.optJSONObject(wordIndex)?.let { word ->
+                    QuranWord(
+                        arabic = word.optString("ar"),
+                        transliteration = word.optString("tr"),
+                        gloss = word.optString("en").trim()
+                    )
+                }
+            }
+            val structure = structureIndex.optJSONObject(key)
+                ?: error("Missing Qur'an structure metadata for $key")
             CatalogAyah(
                 chapterNumber = chapter,
                 surahName = item.optString("surah"),
                 ayahNumber = ayah,
                 arabic = item.optString("ar"),
+                transliteration = wordList.map { it.transliteration }.filter { it.isNotBlank() }.joinToString(" "),
+                words = wordList,
                 english = item.optString("en"),
-                topics = (0 until tagArray.length()).map { tagArray.optString(it) }.toSet()
+                topics = (0 until tagArray.length()).map { tagArray.optString(it) }.toSet(),
+                page = structure.getInt("page"),
+                juz = structure.getInt("juz"),
+                hizb = structure.getInt("hizb"),
+                ruku = structure.getInt("ruku")
             )
         }
     }
