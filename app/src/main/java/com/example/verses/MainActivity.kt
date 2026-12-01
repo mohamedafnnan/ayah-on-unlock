@@ -39,6 +39,7 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -51,12 +52,15 @@ import org.json.JSONObject
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.time.LocalDate
+import java.text.Normalizer
 import java.text.SimpleDateFormat
 import java.io.ByteArrayOutputStream
 
 class MainActivity : Activity() {
     private val preferences by lazy { getSharedPreferences("wallpaper_settings", MODE_PRIVATE) }
     private val catalog by lazy { VerseCatalog.load(assets) }
+    private val duas by lazy { DuaCatalog.load(assets) }
     private val malayalamTranslations by lazy { loadMalayalamTranslations() }
     private val widgetUpdateHandler = Handler(Looper.getMainLooper())
     private val widgetUpdateRunnable = Runnable { VerseWidgetProvider.refreshAll(this) }
@@ -75,9 +79,10 @@ class MainActivity : Activity() {
     }
     private var widgetPreferenceListenerRegistered = false
     private lateinit var pageHost: FrameLayout
-    private lateinit var drawerPanel: LinearLayout
-    private lateinit var drawerScrim: View
+    private lateinit var navigationScroll: HorizontalScrollView
+    private lateinit var navigationItems: LinearLayout
     private var activeTab = TAB_HOME
+    private var readingSessionStartedAt = 0L
     private val locationHandler = Handler(Looper.getMainLooper())
     private var pendingLocationListener: LocationListener? = null
     private var locationTimeout: Runnable? = null
@@ -122,55 +127,30 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(COLOR_BACKGROUND)
         }
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(6), dp(20), dp(6))
-            minimumHeight = dp(60)
-            setBackgroundColor(COLOR_GREEN)
-        }
-        header.addView(TextView(this).apply {
-            text = "☰"
-            textSize = 24f
-            gravity = Gravity.CENTER
-            minWidth = dp(48)
-            minHeight = dp(48)
-            isFocusable = true
-            isClickable = true
-            setTextColor(Color.WHITE)
-            contentDescription = "Open app menu"
-            setOnClickListener { toggleDrawer() }
-        }, LinearLayout.LayoutParams(dp(48), dp(48)))
-        header.addView(TextView(this).apply {
-            text = "Ayah on Unlock"
-            textSize = 19f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), 0, 0, 0)
-            contentDescription = "Ayah on Unlock"
-        })
-        appContent.addView(header)
-
         pageHost = FrameLayout(this)
         appContent.addView(pageHost, LinearLayout.LayoutParams(-1, 0, 1f))
-        root.addView(appContent, FrameLayout.LayoutParams(-1, -1))
 
-        drawerScrim = View(this).apply {
-            setBackgroundColor(0x66000000)
-            visibility = View.GONE
-            setOnClickListener { closeDrawer() }
-            contentDescription = "Close app menu"
-        }
-        root.addView(drawerScrim, FrameLayout.LayoutParams(-1, -1))
-        drawerPanel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(24), dp(14), dp(18))
+        navigationItems = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(Color.WHITE)
-            elevation = dp(18).toFloat()
-            visibility = View.GONE
         }
-        root.addView(drawerPanel, FrameLayout.LayoutParams(dp(304), -1, Gravity.START))
+        navigationScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            isHorizontalFadingEdgeEnabled = true
+            setFadingEdgeLength(dp(16))
+            overScrollMode = View.OVER_SCROLL_NEVER
+            setBackgroundColor(Color.WHITE)
+            addView(navigationItems, HorizontalScrollView.LayoutParams(-2, -1))
+        }
+        val bottomNavigation = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.WHITE)
+            addView(View(this@MainActivity).apply { setBackgroundColor(COLOR_BORDER) }, LinearLayout.LayoutParams(-1, dp(1)))
+            addView(navigationScroll, LinearLayout.LayoutParams(-1, dp(60)))
+        }
+        appContent.addView(bottomNavigation, LinearLayout.LayoutParams(-1, dp(61)))
+        root.addView(appContent, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
         showTab(if (intent.getBooleanExtra("open_prayer_times", false)) TAB_PRAYER else TAB_HOME)
     }
@@ -186,11 +166,13 @@ class MainActivity : Activity() {
         PrayerWidgetProvider.refreshAll(this)
         PrayerDndScheduler.schedule(this)
         if (activeTab == TAB_PRAYER) showTab(TAB_PRAYER)
+        if (activeTab == TAB_BROWSE) startReadingSessionIfNeeded()
         if (activeTab == TAB_QIBLA) registerQiblaSensor()
     }
 
     override fun onPause() {
         stopLocationUpdates()
+        recordReadingSession()
         sensorManager.unregisterListener(qiblaSensorListener)
         if (widgetPreferenceListenerRegistered) {
             preferences.unregisterOnSharedPreferenceChangeListener(widgetPreferenceListener)
@@ -227,9 +209,10 @@ class MainActivity : Activity() {
     }
 
     private fun showTab(tab: String) {
+        if (activeTab == TAB_BROWSE && tab != TAB_BROWSE) recordReadingSession()
+        if (activeTab != TAB_BROWSE && tab == TAB_BROWSE) startReadingSessionIfNeeded()
         activeTab = tab
-        renderNavigationDrawer()
-        closeDrawer()
+        renderBottomNavigation()
         pageHost.removeAllViews()
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -237,13 +220,18 @@ class MainActivity : Activity() {
         }
         when (tab) {
             TAB_HOME -> buildHomePage(content)
-            TAB_BROWSE -> buildBrowsePage(content)
+            TAB_WALLPAPER -> buildWallpaperPage(content)
+            TAB_BROWSE -> buildQuranPage(content)
             TAB_SAVED -> buildSavedPage(content)
+            TAB_TOPICS -> buildTopicsPage(content)
+            TAB_DICTIONARY -> buildDictionaryPage(content)
+            TAB_STATS -> buildStatsPage(content)
             TAB_PRAYER -> buildPrayerPage(content)
             TAB_QIBLA -> buildQiblaPage(content)
             TAB_CALENDAR -> buildCalendarPage(content)
             TAB_WIDGETS -> buildWidgetsPage(content)
-            else -> buildWallpaperPage(content)
+            TAB_DUAS -> buildDuasPage(content)
+            TAB_ABOUT -> buildAboutPage(content)
         }
         val scroll = ScrollView(this).apply {
             isFillViewport = true
@@ -252,79 +240,53 @@ class MainActivity : Activity() {
         }
         pageHost.addView(scroll, FrameLayout.LayoutParams(-1, -1))
         applyGeneralFont(pageHost)
-        applyGeneralFont(drawerPanel)
+        applyGeneralFont(navigationItems)
     }
 
-    private fun renderNavigationDrawer() {
-        drawerPanel.removeAllViews()
-        drawerPanel.addView(TextView(this).apply {
-            text = "Ayah on Unlock"
-            textSize = 21f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setTextColor(COLOR_GREEN)
-            setPadding(0, 0, 0, dp(4))
-        })
-        drawerPanel.addView(caption("Quran and prayer"))
-        drawerGroup("Main")
-        drawerItem(TAB_HOME, "Home", "Today at a glance")
-        drawerItem(TAB_WALLPAPER, "Wallpaper", "Ayah and display")
-        drawerItem(TAB_BROWSE, "Browse ayahs", "Search")
-        drawerItem(TAB_SAVED, "Saved ayahs", "Favorites and backup")
-        drawerItem(TAB_WIDGETS, "Widgets", "Preview and add")
-        drawerGroup("Prayer")
-        drawerItem(TAB_PRAYER, "Prayer times", "Schedule and reminders")
-        drawerItem(TAB_QIBLA, "Qibla compass", "Direction")
-        drawerItem(TAB_CALENDAR, "Islamic calendar", "Hijri date and events")
-        drawerPanel.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
-        drawerPanel.addView(caption("Offline-first"))
-    }
-
-    private fun drawerGroup(label: String) {
-        drawerPanel.addView(TextView(this).apply {
-            text = label.uppercase(Locale.ROOT)
-            textSize = 11f
-            letterSpacing = 0.08f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setTextColor(COLOR_ACCENT)
-            setPadding(0, dp(16), 0, dp(6))
-        })
-    }
-
-    private fun drawerItem(tab: String, title: String, subtitle: String) {
-        val selected = activeTab == tab
-        drawerPanel.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(10), dp(10), dp(10))
-            background = rippleRounded(if (selected) COLOR_SURFACE_ALT else Color.TRANSPARENT, 16, if (selected) COLOR_BORDER else null)
-            isFocusable = true
-            isClickable = true
-            contentDescription = if (selected) "$title selected" else "Open $title"
-            setOnClickListener { showTab(tab) }
-            addView(TextView(this@MainActivity).apply {
-                text = title
-                textSize = 15f
+    private fun renderBottomNavigation() {
+        val tabs = listOf(
+            TAB_HOME to "Home",
+            TAB_BROWSE to "Qur’an",
+            TAB_TOPICS to "Topics",
+            TAB_DICTIONARY to "Dictionary",
+            TAB_SAVED to "Library",
+            TAB_STATS to "Stats",
+            TAB_DUAS to "Duas",
+            TAB_PRAYER to "Prayer",
+            TAB_WIDGETS to "Widgets",
+            TAB_WALLPAPER to "Wallpaper",
+            TAB_QIBLA to "Qibla",
+            TAB_CALENDAR to "Hijri Calendar",
+            TAB_ABOUT to "About"
+        )
+        navigationItems.removeAllViews()
+        tabs.forEach { (tab, label) ->
+            val selected = activeTab == tab
+            val item = TextView(this).apply {
+                text = label
+                textSize = 11f
+                maxLines = 2
+                gravity = Gravity.CENTER
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                setTextColor(if (selected) COLOR_GREEN else COLOR_TEXT)
-            })
-            addView(TextView(this@MainActivity).apply {
-                text = subtitle
-                textSize = 12f
-                setTextColor(COLOR_SECONDARY)
-                setPadding(0, dp(2), 0, 0)
-            })
-        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(4) })
-    }
-
-    private fun toggleDrawer() {
-        if (drawerPanel.visibility == View.VISIBLE) closeDrawer() else {
-            drawerPanel.visibility = View.VISIBLE
-            drawerScrim.visibility = View.VISIBLE
+                setTextColor(if (selected) COLOR_GREEN else COLOR_SECONDARY)
+                background = rippleRounded(if (selected) COLOR_SURFACE_ALT else Color.WHITE, 0, null)
+                minWidth = dp(88)
+                minHeight = dp(60)
+                isFocusable = true
+                isClickable = true
+                isSelected = selected
+                contentDescription = if (selected) "$label selected" else "Open $label"
+                setOnClickListener { showTab(tab) }
+            }
+            navigationItems.addView(item, LinearLayout.LayoutParams(dp(96), dp(60)))
         }
-    }
-
-    private fun closeDrawer() {
-        if (::drawerPanel.isInitialized) drawerPanel.visibility = View.GONE
-        if (::drawerScrim.isInitialized) drawerScrim.visibility = View.GONE
+        navigationItems.post {
+            val index = tabs.indexOfFirst { it.first == activeTab }
+            if (index >= 0 && navigationScroll.width > 0) {
+                val item = navigationItems.getChildAt(index)
+                navigationScroll.scrollTo((item.left - (navigationScroll.width - item.width) / 2).coerceAtLeast(0), 0)
+            }
+        }
     }
 
     private fun buildHomePage(page: LinearLayout) {
@@ -337,7 +299,7 @@ class MainActivity : Activity() {
             prayerCard.addView(primaryButton("Set prayer location") { showTab(TAB_PRAYER) }, fullWidthParams())
         } else {
             prayerCard.addView(TextView(this).apply {
-                text = "${nextPrayer.name}  ·  ${TimeNumerals.format(this@MainActivity, nextPrayer.time)}"
+                text = "${prayerGlyph(nextPrayer.name)}  ${nextPrayer.name}  ·  ${TimeNumerals.format(this@MainActivity, nextPrayer.time)}"
                 textSize = 24f
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setTextColor(COLOR_GREEN)
@@ -374,8 +336,8 @@ class MainActivity : Activity() {
             })
             ayahCard.addView(primaryButton("Open wallpaper preview") { openWallpaperPreview() }, fullWidthParams())
             val actions = horizontalActions()
-            actions.addView(textButton("Browse ayahs") { showTab(TAB_BROWSE) }, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) })
-            actions.addView(textButton("Saved") { showTab(TAB_SAVED) }, LinearLayout.LayoutParams(0, -2, 1f))
+            actions.addView(textButton("Read Qur'an") { showTab(TAB_BROWSE) }, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) })
+            actions.addView(textButton("Saved ayahs") { showTab(TAB_SAVED) }, LinearLayout.LayoutParams(0, -2, 1f))
             ayahCard.addView(actions)
         }
 
@@ -416,7 +378,7 @@ class MainActivity : Activity() {
 
         val prayerCard = addCard(page, "Next-prayer widget", "Next calculated prayer at a glance.")
         val next = PrayerSchedule.next(this)
-        prayerCard.addView(widgetPreview("NEXT PRAYER", next?.name ?: "Set a location", next?.let { TimeNumerals.format(this, it.time) } ?: "Prayer times need a location", "Updates automatically", true))
+        prayerCard.addView(widgetPreview("NEXT PRAYER", next?.let { "${prayerGlyph(it.name)}  ${it.name}" } ?: "Set a location", next?.let { "${TimeNumerals.format(this, it.time)} · ${prayerCountdown(it.time)}" } ?: "Prayer times need a location", "Approximate countdown", true))
         prayerCard.addView(fieldLabel("Preview style"))
         addPreferenceSpinner(prayerCard, listOf("dark" to "Dark", "light" to "Light"), "prayer_widget_style", "dark")
         prayerCard.addView(fieldLabel("Preview size"))
@@ -443,7 +405,7 @@ class MainActivity : Activity() {
     }
 
     private fun buildWallpaperPage(page: LinearLayout) {
-        addPageTitle(page, "Your wallpaper", "Choose what appears and when.")
+        addPageTitle(page, "Wallpaper settings", "Choose what appears and when.")
 
         val refreshCard = addCard(page, "Ayah refresh", "Timer runs while wallpaper is visible; elapsed time is checked when visible again.")
         val refreshOptions = listOf(
@@ -552,7 +514,7 @@ class MainActivity : Activity() {
                     isAllCaps = false
                     textSize = 12f
                     setTextColor(if (key == "white") COLOR_GREEN else Color.WHITE)
-                    background = rounded(if (key == "white") Color.WHITE else COLOR_GREEN, 16, COLOR_BORDER)
+                    background = rounded(if (key == "white") Color.WHITE else COLOR_GREEN, 0, COLOR_BORDER)
                     minHeight = dp(48)
                     setOnClickListener {
                         preferences.edit().putString("theme", key).putBoolean("force_refresh", true).apply()
@@ -596,17 +558,6 @@ class MainActivity : Activity() {
         addPreferenceSpinner(prayerWidgetCard, listOf("dark" to "Dark", "light" to "Light"), "prayer_widget_style", "dark")
         prayerWidgetCard.addView(settingToggle("Show an approximate countdown", "prayer_widget_countdown", true))
         prayerWidgetCard.addView(primaryButton("Add next-prayer widget") { requestAddPrayerWidget() }, fullWidthParams())
-        val aboutCard = addCard(page, "About and sources", "Quran text, translations, word-by-word data, topics, and font credits.")
-        aboutCard.addView(caption("English: Saheeh International, distributed via quran-json. Malayalam: QuranEnc, Abdul Hamid Haidar and Kunhi Muhammad, edition 1.0.3. Arabic text and word gloss sources are credited in the data-source document. Topic tags come from QSAC and are suggestions, not tafsir."))
-        aboutCard.addView(secondaryButton("Report a possible verse or translation issue") { reportTextIssue() }, fullWidthParams())
-        aboutCard.addView(caption("Reports open Android’s share sheet; nothing is sent unless you choose an app and share."))
-        aboutCard.addView(caption("Prayer-time calculations use Adhan Java 1.2.1 under the MIT license; its notice is bundled with the app."))
-        aboutCard.addView(textButton("Quran data and sources") {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/mohamedafnnan/ayah-on-unlock/blob/main/QURAN_DATA_SOURCES.md")))
-        }, fullWidthParams())
-        aboutCard.addView(textButton("View source on GitHub") {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/mohamedafnnan/ayah-on-unlock")))
-        }, fullWidthParams())
     }
 
     private fun buildPrayerPage(page: LinearLayout) {
@@ -669,7 +620,7 @@ class MainActivity : Activity() {
         val profileName = EditText(this).apply {
             hint = "Name this location (e.g. Home or Makkah)"
             setSingleLine(true); textSize = 15f; setTextColor(COLOR_TEXT)
-            setPadding(dp(14), dp(8), dp(14), dp(8)); background = rounded(Color.WHITE, 14, COLOR_BORDER)
+            setPadding(dp(14), dp(8), dp(14), dp(8)); background = rounded(Color.WHITE, 0, COLOR_BORDER)
         }
         locationDetails.addView(profileName, fullWidthParams())
         locationDetails.addView(secondaryButton("Save current location as a profile") {
@@ -743,87 +694,53 @@ class MainActivity : Activity() {
         }
         settingsCard.addView(latitudeSpinner)
 
-        val offsetsCard = addCard(advancedSettings, "Manual prayer-time adjustments", "Add or subtract minutes; sunrise is not adjusted.", showSubtitleInline = true)
-        val offsetInputs = linkedMapOf<String, EditText>()
+        val offsetsCard = addCard(advancedSettings, "Manual prayer-time adjustments", "Slide each prayer from −30 to +30 min. Sunrise isn’t adjusted.", showSubtitleInline = true)
+        val offsetSliders = linkedMapOf<String, SeekBar>()
         listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha").forEach { name ->
-            offsetsCard.addView(fieldLabel("$name · minutes (-30 to +30)"))
-            offsetInputs[name] = offsetInput(name)
-            offsetsCard.addView(offsetInputs.getValue(name), fullWidthParams())
-        }
-        offsetsCard.addView(secondaryButton("Save prayer adjustments") {
-            val values = offsetInputs.mapValues { (_, input) -> input.text.toString().trim().toIntOrNull() }
-            val invalid = values.values.any { value -> value == null || value?.let { it !in -30..30 } == true }
-            if (invalid) {
-                Toast.makeText(this, "Use a whole number from -30 to +30 minutes for each prayer.", Toast.LENGTH_LONG).show()
-            } else {
-                val editor = preferences.edit()
-                values.forEach { (name, minutes) -> editor.putInt(PrayerSchedule.offsetKey(name), minutes!!) }
-                editor.apply()
-                showTab(TAB_PRAYER)
-                Toast.makeText(this, "Prayer-time adjustments saved.", Toast.LENGTH_SHORT).show()
+            val savedOffset = preferences.getInt(PrayerSchedule.offsetKey(name), 0).coerceIn(-30, 30)
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = dp(56)
             }
-        }, fullWidthParams())
-
-        val mosqueCard = addCard(advancedSettings, "Compare with my mosque timetable", "Manual entry only; schedules aren’t fetched.", showSubtitleInline = true)
-        val mosqueName = EditText(this).apply { hint = "Mosque or timetable label (optional)"; setText(preferences.getString("mosque_timetable_name", "")); setSingleLine(true); textSize = 15f; setTextColor(COLOR_TEXT) }
-        mosqueCard.addView(mosqueName, fullWidthParams())
-        val mosqueInputs = linkedMapOf<String, EditText>()
-        listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha").forEach { name ->
-            mosqueCard.addView(fieldLabel("$name · local time in 24-hour HH:mm"))
-            mosqueInputs[name] = EditText(this).apply {
-                hint = "HH:mm"; setText(preferences.getString("mosque_time_${name.lowercase()}", "")); textSize = 15f
-                inputType = InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_TIME; setSingleLine(true); setTextColor(COLOR_TEXT)
-                setPadding(dp(14), dp(8), dp(14), dp(8)); background = rounded(Color.WHITE, 14, COLOR_BORDER)
+            row.addView(TextView(this).apply {
+                text = name
+                textSize = 14f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setTextColor(COLOR_TEXT)
+            }, LinearLayout.LayoutParams(dp(58), -2))
+            val valueLabel = TextView(this).apply {
+                textSize = 13f
+                gravity = Gravity.END or Gravity.CENTER_VERTICAL
+                setTextColor(COLOR_GREEN)
+                text = "${if (savedOffset > 0) "+" else ""}$savedOffset min"
             }
-            mosqueCard.addView(mosqueInputs.getValue(name), fullWidthParams())
-        }
-        val comparison = caption("Enter times, then compare.")
-        val differences = linkedMapOf<String, Int>()
-        mosqueCard.addView(secondaryButton("Compare timetable") {
-            val calculated = PrayerSchedule.events(this)?.associate { it.name to it.time }
-            if (calculated == null) { comparison.text = "Set a location and calculation method first."; return@secondaryButton }
-            val parsed = linkedMapOf<String, Date>()
-            val parseFormat = SimpleDateFormat("HH:mm", Locale.US).apply { isLenient = false }
-            var invalid = false
-            mosqueInputs.forEach { (name, input) ->
-                val value = input.text.toString().trim()
-                if (value.isNotEmpty()) {
-                    val parsedTime = runCatching { parseFormat.parse(value) }.getOrNull()
-                    if (parsedTime == null || !value.matches(Regex("(?:[01]\\d|2[0-3]):[0-5]\\d"))) invalid = true
-                    else parsed[name] = Calendar.getInstance().apply { time = Date(); set(Calendar.HOUR_OF_DAY, parsedTime.hours); set(Calendar.MINUTE, parsedTime.minutes); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.time
+            val slider = SeekBar(this).apply {
+                max = 60
+                progress = savedOffset + 30
+                contentDescription = "$name prayer-time adjustment"
+            }
+            slider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    val minutes = progress - 30
+                    val value = "${if (minutes > 0) "+" else ""}$minutes min"
+                    valueLabel.text = value
+                    seekBar?.contentDescription = "$name prayer-time adjustment: $value"
                 }
-            }
-            if (invalid || parsed.isEmpty()) { comparison.text = "Enter one or more valid times in 24-hour HH:mm format."; return@secondaryButton }
-            preferences.edit().putString("mosque_timetable_name", mosqueName.text.toString().trim().take(100)).apply()
-            mosqueInputs.forEach { (name, input) -> if (input.text.isNotBlank()) preferences.edit().putString("mosque_time_${name.lowercase()}", input.text.toString().trim()).apply() }
-            differences.clear()
-            val lines = parsed.mapNotNull { (name, reference) ->
-                val computed = calculated[name] ?: return@mapNotNull null
-                var diff = ((reference.time - computed.time) / 60_000.0).toInt()
-                if (diff > 720) diff -= 1440 else if (diff < -720) diff += 1440
-                differences[name] = diff
-                "$name: mosque ${TimeNumerals.format(this, reference)}, calculation ${TimeNumerals.format(this, computed)} (${if (diff >= 0) "+" else ""}$diff min)"
-            }
-            comparison.text = (if (mosqueName.text.isNotBlank()) "${mosqueName.text.trim()}\n" else "") + lines.joinToString("\n") + "\nCompare only; adjustments are not changed until you apply them."
-        }, fullWidthParams())
-        mosqueCard.addView(comparison)
-        mosqueCard.addView(secondaryButton("Clear saved timetable") {
-            val editor = preferences.edit().remove("mosque_timetable_name")
-            listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha").forEach { name ->
-                editor.remove("mosque_time_${name.lowercase()}")
-                mosqueInputs[name]?.setText("")
-            }
-            editor.apply(); differences.clear(); comparison.text = "Saved mosque timetable cleared."
-        }, fullWidthParams())
-        mosqueCard.addView(secondaryButton("Apply differences as offsets") {
-            if (differences.isEmpty()) { comparison.text = "Compare a timetable first."; return@secondaryButton }
-            val invalid = differences.any { (name, diff) -> preferences.getInt(PrayerSchedule.offsetKey(name), 0) + diff !in -30..30 }
-            if (invalid) { comparison.append("\nAt least one result would exceed the ±30 minute adjustment limit. Review the difference and edit offsets manually."); return@secondaryButton }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+            })
+            row.addView(slider, LinearLayout.LayoutParams(0, dp(48), 1f).apply { leftMargin = dp(4); rightMargin = dp(8) })
+            row.addView(valueLabel, LinearLayout.LayoutParams(dp(62), -2))
+            offsetsCard.addView(row, fullWidthParams())
+            offsetSliders[name] = slider
+        }
+        offsetsCard.addView(secondaryButton("Save adjustments") {
             val editor = preferences.edit()
-            differences.forEach { (name, diff) -> editor.putInt(PrayerSchedule.offsetKey(name), preferences.getInt(PrayerSchedule.offsetKey(name), 0) + diff) }
+            offsetSliders.forEach { (name, slider) -> editor.putInt(PrayerSchedule.offsetKey(name), slider.progress - 30) }
             editor.apply()
             showTab(TAB_PRAYER)
-            Toast.makeText(this, "Mosque differences applied as prayer offsets.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Prayer-time adjustments saved.", Toast.LENGTH_SHORT).show()
         }, fullWidthParams())
 
         val reminderCard = addCard(page, "Prayer reminders", "Tap a speaker to toggle · hold for settings.", showSubtitleInline = true)
@@ -886,7 +803,7 @@ class MainActivity : Activity() {
             hint = "Local Friday time · HH:mm"
             setText(String.format(Locale.US, "%02d:%02d", preferences.getInt("jummah_time_minutes", 13 * 60) / 60, preferences.getInt("jummah_time_minutes", 13 * 60) % 60))
             inputType = InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_TIME
-            setSingleLine(true); textSize = 15f; setTextColor(COLOR_TEXT); setPadding(dp(14), dp(8), dp(14), dp(8)); background = rounded(Color.WHITE, 14, COLOR_BORDER)
+            setSingleLine(true); textSize = 15f; setTextColor(COLOR_TEXT); setPadding(dp(14), dp(8), dp(14), dp(8)); background = rounded(Color.WHITE, 0, COLOR_BORDER)
         }
         jummahCard.addView(jummahTime, fullWidthParams())
         jummahCard.addView(fieldLabel("DND begins before Jummah"))
@@ -933,7 +850,7 @@ class MainActivity : Activity() {
                 )
                 PrayerSchedule.next(this)?.let { next ->
                     scheduleCard.addView(TextView(this).apply {
-                        text = "${next.name}  ·  ${TimeNumerals.format(this@MainActivity, next.time)}"
+                        text = "${prayerGlyph(next.name)}  ${next.name}  ·  ${TimeNumerals.format(this@MainActivity, next.time)}"
                         textSize = 23f
                         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                         setTextColor(COLOR_GREEN)
@@ -957,14 +874,14 @@ class MainActivity : Activity() {
         if (scheduleDivider != null) page.addView(scheduleDivider, scheduleInsert)
         val scheduleCardInsert = scheduleInsert + (if (scheduleDivider != null) 1 else 0)
         page.addView(scheduleCard, scheduleCardInsert)
-        page.addView(caption("Calculated times can differ from a local mosque timetable."))
+        page.addView(caption("Calculated times can vary by method and local practice."))
         lateinit var moreSettingsButton: Button
         moreSettingsButton = secondaryButton("More settings") {
             advancedSettings.visibility = if (advancedSettings.visibility == View.VISIBLE) View.GONE else View.VISIBLE
             moreSettingsButton.text = if (advancedSettings.visibility == View.VISIBLE) "Hide extra settings" else "More settings"
         }
         page.addView(moreSettingsButton, fullWidthParams())
-        page.addView(caption("Calculation · offsets · mosque comparison · DND · Jummah · volume"))
+        page.addView(caption("Calculation · adjustments · DND · Jummah · volume"))
         page.addView(advancedSettings)
     }
 
@@ -1067,7 +984,7 @@ class MainActivity : Activity() {
         setTextColor(COLOR_TEXT)
         setHintTextColor(COLOR_SECONDARY)
         setPadding(dp(14), dp(10), dp(14), dp(10))
-        background = rounded(Color.WHITE, 14, COLOR_BORDER)
+        background = rounded(Color.WHITE, 0, COLOR_BORDER)
     }
 
     private fun prayerCoordinates(): Pair<Double, Double>? {
@@ -1158,6 +1075,22 @@ class MainActivity : Activity() {
         Toast.makeText(this, "Prayer-time location saved on this device.", Toast.LENGTH_SHORT).show()
     }
 
+    private fun prayerGlyph(name: String): String = when (name.lowercase(Locale.ROOT).replace("’", "'")) {
+        "fajr" -> "☾"
+        "sunrise" -> "↗"
+        "dhuhr" -> "☀"
+        "asr" -> "◷"
+        "maghrib" -> "↘"
+        "isha" -> "★"
+        "jummah", "jumu'ah" -> "▣"
+        else -> "○"
+    }
+
+    private fun prayerCountdown(target: Date): String {
+        val minutes = ((target.time - System.currentTimeMillis()).coerceAtLeast(0L) + 59_999L) / 60_000L
+        return if (minutes < 60) "About $minutes min" else "About ${minutes / 60}h ${minutes % 60}m"
+    }
+
     private fun addPrayerTimeRow(parent: LinearLayout, name: String, formattedTime: String, offsetMinutes: Int = 0) {
         parent.addView(View(this).apply { setBackgroundColor(COLOR_BORDER) },
             LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(2) })
@@ -1168,7 +1101,7 @@ class MainActivity : Activity() {
             setPadding(0, dp(10), 0, dp(10))
         }
         row.addView(TextView(this).apply {
-            text = if (offsetMinutes == 0 || name == "Sunrise") name else "$name (${if (offsetMinutes > 0) "+" else ""}${offsetMinutes}m)"
+            text = "${prayerGlyph(name)}  " + if (offsetMinutes == 0 || name == "Sunrise") name else "$name (${if (offsetMinutes > 0) "+" else ""}${offsetMinutes}m)"
             textSize = 16f
             setTextColor(COLOR_TEXT)
         }, LinearLayout.LayoutParams(0, -2, 1f))
@@ -1182,122 +1115,766 @@ class MainActivity : Activity() {
         parent.addView(row, LinearLayout.LayoutParams(-1, -2))
     }
 
-    private fun buildBrowsePage(page: LinearLayout) {
-        addPageTitle(page, "Browse ayahs", "Find, explore, and save ayahs.")
-        val searchCard = addCard(page, "Find by reference", "Examples: 2:255 or Al-Baqara 255.")
-        val referenceInput = EditText(this).apply {
-            hint = "Surah:Ayah  ·  e.g. 2:255"
-            textSize = 16f
+    private fun buildQuranPage(page: LinearLayout) {
+        addPageTitle(page, "The Qur’an", "Read all 114 Surahs offline.")
+        val searchCard = addCard(page, "Search and browse", "Search by reference, Surah, Arabic, transliteration, or translation.")
+        val queryInput = EditText(this).apply {
+            hint = "Search ayahs · e.g. 2:255 or patience"
+            textSize = 15f
             setSingleLine(true)
             inputType = InputType.TYPE_CLASS_TEXT
             imeOptions = EditorInfo.IME_ACTION_SEARCH
             setTextColor(COLOR_TEXT)
             setHintTextColor(COLOR_SECONDARY)
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = rounded(Color.WHITE, 14, COLOR_BORDER)
-            contentDescription = "Search by Surah and ayah reference"
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = rounded(Color.WHITE, 0, COLOR_BORDER)
+            contentDescription = "Search Quran references, Arabic, transliteration, English, and Malayalam"
+            setText(preferences.getString("reader_query", "").orEmpty())
         }
-        searchCard.addView(referenceInput, fullWidthParams())
+        searchCard.addView(queryInput, fullWidthParams())
+
+        val unitOptions = listOf(
+            "all" to "All ayahs", "surah" to "Surah", "page" to "Mushaf page",
+            "juz" to "Juz", "hizb" to "Hizb", "ruku" to "Ruku"
+        )
+        var selectedUnitType = "all"
+        var selectedUnitNumber: Int? = null
+        var selectedTopic = preferences.getString("reader_topic", "all") ?: "all"
+        var visibleLimit = 20
+        val unitTypeSpinner = spinner(unitOptions.map { it.second }, 0)
+        val unitNumberSpinner = spinner(listOf("All"), 0)
+        val topicOptions = listOf("all" to "All topics") + VerseTopicFilters.categories.map { it.id to it.label }
+        val topicSpinner = spinner(topicOptions.map { it.second }, topicOptions.indexOfFirst { it.first == selectedTopic }.coerceAtLeast(0))
+        searchCard.addView(fieldLabel("Browse by"))
+        searchCard.addView(unitTypeSpinner)
+        searchCard.addView(fieldLabel("Choose a Surah or division"))
+        searchCard.addView(unitNumberSpinner)
+        searchCard.addView(fieldLabel("Topic"))
+        searchCard.addView(topicSpinner)
+        searchCard.addView(fieldLabel("Translation"))
+
+        val matchesCard = addCard(page, "Ayahs", "Results follow Qur’an order.")
         val resultPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        searchCard.addView(resultPanel)
-        val findButton = primaryButton("Find ayah") {
-            val verse = VerseCatalog.parseReference(referenceInput.text.toString(), catalog)
+        matchesCard.addView(resultPanel)
+
+        fun availableUnitValues(type: String): List<Int> = when (type) {
+            "surah" -> catalog.map { it.chapterNumber }.distinct().sorted()
+            "page" -> catalog.map { it.page }.distinct().sorted()
+            "juz" -> catalog.map { it.juz }.distinct().sorted()
+            "hizb" -> catalog.map { it.hizb }.distinct().sorted()
+            "ruku" -> catalog.map { it.ruku }.distinct().sorted()
+            else -> emptyList()
+        }
+        fun unitLabel(type: String, number: Int): String = when (type) {
+            "surah" -> catalog.firstOrNull { it.chapterNumber == number }?.let { "$number. ${it.surahName}" } ?: "Surah $number"
+            "page" -> "Page $number"
+            "juz" -> "Juz $number"
+            "hizb" -> "Hizb $number"
+            "ruku" -> "Ruku $number"
+            else -> "All"
+        }
+        fun updateUnitChoices() {
+            val values = listOf<Int?>(null) + availableUnitValues(selectedUnitType).map { it as Int? }
+            val labels = listOf(if (selectedUnitType == "all") "All ayahs" else "All ${unitOptions.first { it.first == selectedUnitType }.second}") +
+                values.drop(1).map { unitLabel(selectedUnitType, it!!) }
+            unitNumberSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, labels).apply {
+                setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            }
+            unitNumberSpinner.setSelection(0)
+            selectedUnitNumber = null
+        }
+        fun matchesUnit(verse: CatalogAyah): Boolean = when (selectedUnitType) {
+            "surah" -> selectedUnitNumber == null || verse.chapterNumber == selectedUnitNumber
+            "page" -> selectedUnitNumber == null || verse.page == selectedUnitNumber
+            "juz" -> selectedUnitNumber == null || verse.juz == selectedUnitNumber
+            "hizb" -> selectedUnitNumber == null || verse.hizb == selectedUnitNumber
+            "ruku" -> selectedUnitNumber == null || verse.ruku == selectedUnitNumber
+            else -> true
+        }
+        fun renderResults(resetLimit: Boolean = true) {
+            if (resetLimit) visibleLimit = 20
+            val rawQuery = queryInput.text.toString().trim()
+            val normalizedQuery = normalizeReaderSearch(rawQuery)
+            val exactReference = if (rawQuery.isBlank()) null else VerseCatalog.parseReference(rawQuery, catalog)
+            preferences.edit().putString("reader_query", rawQuery).putString("reader_topic", selectedTopic).apply()
+            val matching = catalog.filter { verse ->
+                matchesUnit(verse) && VerseTopicFilters.matches(selectedTopic, verse.topics) &&
+                    if (exactReference != null) verse.key == exactReference.key
+                    else if (normalizedQuery.isBlank()) true
+                    else {
+                        val themes = VerseTopicFilters.categories.filter { category -> verse.topics.any { it in category.tags } }
+                            .joinToString(" ") { it.label }
+                        val searchable = normalizeReaderSearch(listOf(
+                            verse.key, verse.reference, verse.surahName, verse.arabic,
+                            verse.transliteration, verse.english,
+                            malayalamTranslations[verse.key].orEmpty(), themes
+                        ).joinToString(" "))
+                        searchable.contains(normalizedQuery)
+                    }
+            }
             resultPanel.removeAllViews()
-            if (verse == null) {
-                resultPanel.addView(caption("No matching reference found. Check the Surah and ayah number."))
-            } else {
-                showAyahDetails(resultPanel, verse)
+            if (matching.isEmpty()) {
+                resultPanel.addView(caption("No ayahs match. Try another search or division."))
+                return
+            }
+            val shown = matching.take(visibleLimit)
+            resultPanel.addView(caption("Showing ${shown.size} of ${matching.size} ayahs."))
+            shown.forEach { verse -> addQuranAyahCard(resultPanel, verse, selectedTopic) }
+            if (matching.size > visibleLimit) resultPanel.addView(textButton("Load the next 20 ayahs") {
+                visibleLimit += 20
+                renderResults(resetLimit = false)
+            }, fullWidthParams())
+        }
+        updateUnitChoices()
+        unitTypeSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            private var first = true
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                if (first) { first = false; return }
+                selectedUnitType = unitOptions[position].first
+                updateUnitChoices()
+                renderResults()
             }
         }
-        searchCard.addView(findButton, fullWidthParams())
-        referenceInput.setOnEditorActionListener { _, actionId, _ ->
-            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
-                findButton.performClick()
-                true
-            } else false
+        unitNumberSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                val nextNumber = availableUnitValues(selectedUnitType).getOrNull(position - 1)
+                if (selectedUnitNumber != nextNumber) {
+                    selectedUnitNumber = nextNumber
+                    renderResults()
+                }
+            }
+        }
+        topicSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            private var first = true
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                if (first) { first = false; return }
+                selectedTopic = topicOptions[position].first
+                renderResults()
+            }
+        }
+        searchCard.addView(translationLanguageSpinner { renderResults(resetLimit = false) })
+        searchCard.addView(primaryButton("Search ayahs") { renderResults() }, fullWidthParams())
+        queryInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) { renderResults(); true } else false
         }
 
-        val matchesCard = addCard(page, "Your matching set", "Current topic and Surah filters.")
-        val matching = currentMatches()
-        matchesCard.addView(TextView(this).apply {
-            text = "${matching.size} ayahs match"
-            textSize = 18f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setTextColor(COLOR_GREEN)
-            setPadding(0, 0, 0, dp(6))
-        })
-        if (matching.isNotEmpty()) {
-            matchesCard.addView(caption(if (matching.size > PREVIEW_LIMIT) "First $PREVIEW_LIMIT in Quran order." else "Tap an ayah for actions."))
-        }
-        matching.take(PREVIEW_LIMIT).forEach { verse ->
-            val row = TextView(this).apply {
-                text = "${verse.reference}\n${displayTranslation(verse).take(145)}${if (displayTranslation(verse).length > 145) "…" else ""}"
-                textSize = 13f
-                setTextColor(COLOR_TEXT)
-                setPadding(dp(12), dp(10), dp(12), dp(10))
-                background = rippleRounded(Color.WHITE, 12, COLOR_BORDER)
-                isFocusable = true
-                isClickable = true
-                setOnClickListener {
-                    resultPanel.removeAllViews()
-                    showAyahDetails(resultPanel, verse)
-                    referenceInput.setText(verse.key)
-                    referenceInput.setSelection(referenceInput.text.length)
-                    searchCard.requestFocus()
+        val quickCard = addCard(page, "Quick links", "Open a passage in the reader.")
+        val quickScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+        val quickRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf(
+            Triple("Al-Fatiha", "surah", 1), Triple("Ayat al-Kursi", "ayah", 255),
+            Triple("Al-Kahf", "surah", 18), Triple("Ya-Sin", "surah", 36),
+            Triple("Ar-Rahman", "surah", 55), Triple("Al-Mulk", "surah", 67)
+        ).forEach { (label, kind, number) ->
+            quickRow.addView(secondaryButton(label) {
+                selectedTopic = "all"
+                topicSpinner.setSelection(0)
+                if (kind == "surah") {
+                    selectedUnitType = "surah"
+                    unitTypeSpinner.setSelection(unitOptions.indexOfFirst { it.first == "surah" })
+                    updateUnitChoices()
+                    selectedUnitNumber = number
+                    unitNumberSpinner.setSelection(availableUnitValues("surah").indexOf(number) + 1)
+                    queryInput.text.clear()
+                } else {
+                    selectedUnitType = "all"
+                    selectedUnitNumber = null
+                    unitTypeSpinner.setSelection(0)
+                    updateUnitChoices()
+                    queryInput.setText("2:$number")
                 }
-                contentDescription = "Open ${verse.reference}"
-            }
-            val params = fullWidthParams().apply { topMargin = dp(6) }
-            matchesCard.addView(row, params)
+                renderResults()
+            }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(6) })
         }
-        if (matching.isEmpty()) matchesCard.addView(caption("No ayahs match these filters. Choose a broader topic or more Surahs."))
+        quickScroll.addView(quickRow)
+        quickCard.addView(quickScroll)
+        quickCard.addView(caption("Page, juz, hizb, and ruku follow the bundled Hafs structure index."))
+        searchCard.addView(caption("Word transliteration is assembled from the bundled word-level source."))
+
         val reports = reportEntries()
         if (reports.isNotEmpty()) {
             val reportCard = addCard(page, "Topic-tag feedback", "Saved locally; shared only if you choose.", showSubtitleInline = true)
-            reportCard.addView(caption("${reports.size} report${if (reports.size == 1) "" else "s"} saved"))
+            reportCard.addView(caption("${reports.size} reports saved"))
             reportCard.addView(textButton("Share feedback") { shareTopicReports() }, fullWidthParams())
         }
+        renderResults()
+    }
+
+    private fun addQuranAyahCard(parent: LinearLayout, verse: CatalogAyah, selectedTopic: String) {
+        val matchedThemes = VerseTopicFilters.categories
+            .filter { category -> verse.topics.any { it in category.tags } }
+            .joinToString(" · ") { it.label }
+        val card = addCard(parent, verse.reference, if (matchedThemes.isBlank()) "Quranic ayah" else "Suggested topics: $matchedThemes")
+        card.addView(TextView(this).apply {
+            text = verse.arabic
+            textSize = 24f
+            gravity = Gravity.CENTER
+            textDirection = View.TEXT_DIRECTION_RTL
+            setTextColor(COLOR_TEXT)
+            setLineSpacing(0f, 1.2f)
+            setPadding(0, dp(8), 0, dp(10))
+        })
+        if (verse.transliteration.isNotBlank()) {
+            card.addView(fieldLabel("Word transliteration"))
+            card.addView(TextView(this).apply {
+                text = verse.transliteration
+                textSize = 14f
+                textDirection = View.TEXT_DIRECTION_LTR
+                setTextColor(COLOR_SECONDARY)
+                setLineSpacing(0f, 1.15f)
+                setPadding(0, 0, 0, dp(8))
+            })
+        }
+        card.addView(TextView(this).apply {
+            text = displayTranslation(verse)
+            textSize = 15f
+            textDirection = View.TEXT_DIRECTION_LTR
+            setTextColor(COLOR_TEXT)
+            setLineSpacing(0f, 1.15f)
+            setPadding(0, 0, 0, dp(8))
+        })
+        card.addView(caption(translationSourceDescription()))
+        val readButton = secondaryButton(if (verse.key in dailyReadKeys()) "Read today ✓" else "Mark as read") { }
+        readButton.setOnClickListener {
+            markAyahRead(verse)
+            readButton.text = "Read today ✓"
+            animateToggleFeedback(readButton)
+        }
+        card.addView(readButton, fullWidthParams())
+        val bookmark = secondaryButton(
+            if (verse.key in favoriteKeys()) "Saved · show on wallpaper" else "Bookmark & show on wallpaper"
+        ) { }
+        bookmark.setOnClickListener {
+            if (verse.key !in favoriteKeys()) setFavorite(verse, true)
+            queueVerse(verse)
+            bookmark.text = "Bookmarked · queued"
+            animateToggleFeedback(bookmark)
+        }
+        card.addView(bookmark, fullWidthParams())
+        val pinButton = secondaryButton(if (verse.key in pinnedKeys()) "Pinned in Library" else "Pin to Library") { }
+        pinButton.setOnClickListener {
+            togglePin(verse)
+            pinButton.text = if (verse.key in pinnedKeys()) "Pinned in Library" else "Pin to Library"
+            animateToggleFeedback(pinButton)
+        }
+        card.addView(pinButton, fullWidthParams())
+        card.addView(textButton("Add to collection") { showCollectionPicker(verse) }, fullWidthParams())
+        card.addView(textButton("Report a possible text or source issue") { reportTextIssue(verse) }, fullWidthParams())
+        VerseTopicFilters.category(selectedTopic)?.let { category ->
+            card.addView(textButton("Flag this topic label") { recordTopicReport(verse, category.id) }, fullWidthParams())
+        }
+    }
+
+    private fun normalizeReaderSearch(value: String): String = Normalizer.normalize(value, Normalizer.Form.NFD)
+        .lowercase(Locale.ROOT)
+        .replace(Regex("\\p{M}+"), "")
+        .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+        .trim()
+
+    private fun buildTopicsPage(page: LinearLayout) {
+        addPageTitle(page, "Topics", "Explore ayahs through suggested themes.")
+        val card = addCard(page, "Explore a topic", "Topic tags are suggestions, not tafsir or authoritative classifications.")
+        val search = EditText(this).apply {
+            hint = "Search topics, tags, or ayah text"
+            setSingleLine(true)
+            textSize = 15f
+            setTextColor(COLOR_TEXT)
+            setHintTextColor(COLOR_SECONDARY)
+            inputType = InputType.TYPE_CLASS_TEXT
+        }
+        card.addView(search, fullWidthParams())
+        val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        card.addView(results)
+        fun render(queryText: String = "") {
+            val query = normalizeReaderSearch(queryText)
+            results.removeAllViews()
+            VerseTopicFilters.categories.forEach { category ->
+                val tagged = VerseCatalog.filter(catalog, category.id, null)
+                val queryMatches = if (query.isBlank()) tagged else tagged.filter { verse ->
+                    normalizeReaderSearch(listOf(verse.reference, verse.surahName, verse.arabic,
+                        verse.transliteration, verse.english, malayalamTranslations[verse.key].orEmpty(),
+                        category.label, category.tags.joinToString(" ")).joinToString(" ")).contains(query)
+                }
+                val categoryMatches = query.isBlank() || normalizeReaderSearch("${category.label} ${category.tags.joinToString(" ")}").contains(query) || queryMatches.isNotEmpty()
+                if (!categoryMatches) return@forEach
+                val topicCard = addCard(results, category.label, "${tagged.size} ayahs")
+                topicCard.addView(caption("Tags: ${category.tags.joinToString(" · ")}"))
+                queryMatches.take(3).forEach { verse ->
+                    topicCard.addView(caption("${verse.key} · ${displayTranslation(verse).take(130)}"))
+                }
+                topicCard.addView(primaryButton("Explore in Qur’an") {
+                    preferences.edit().putString("reader_topic", category.id).putString("reader_query", "").apply()
+                    showTab(TAB_BROWSE)
+                }, fullWidthParams())
+            }
+            if (results.childCount == 0) results.addView(caption("No topics match that search."))
+        }
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = render(s?.toString().orEmpty())
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
+        render()
+    }
+
+    private fun buildDictionaryPage(page: LinearLayout) {
+        addPageTitle(page, "Dictionary", "Search word transliterations and English glosses.")
+        val searchCard = addCard(page, "Word dictionary", "Entries link back to the ayah they come from.")
+        val input = EditText(this).apply {
+            hint = "Arabic, transliteration, or English gloss"
+            setSingleLine(true)
+            textSize = 15f
+            inputType = InputType.TYPE_CLASS_TEXT
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+            setTextColor(COLOR_TEXT)
+            setHintTextColor(COLOR_SECONDARY)
+        }
+        searchCard.addView(input, fullWidthParams())
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        searchCard.addView(panel)
+        val loadButton = primaryButton("Search dictionary") { }
+        searchCard.addView(loadButton, fullWidthParams())
+        val entries = catalog.flatMap { verse -> verse.words.map { word -> verse to word } }
+        var visibleLimit = 40
+        fun render(resetLimit: Boolean = true) {
+            if (resetLimit) visibleLimit = 40
+            val query = normalizeReaderSearch(input.text.toString())
+            panel.removeAllViews()
+            if (query.isBlank()) {
+                panel.addView(caption("Enter a word, transliteration, or English gloss to search."))
+                return
+            }
+            val matches = entries.filter { (verse, word) ->
+                normalizeReaderSearch("${word.arabic} ${word.transliteration} ${word.gloss} ${verse.reference}").contains(query)
+            }
+            if (matches.isEmpty()) {
+                panel.addView(caption("No matching word entries. Try a shorter search."))
+                return
+            }
+            val shown = matches.take(visibleLimit)
+            panel.addView(caption("Showing ${shown.size} of ${matches.size} matches."))
+            shown.forEach { (verse, word) ->
+                val entry = addCard(panel, word.gloss.ifBlank { "Word" }, verse.reference)
+                entry.addView(TextView(this).apply {
+                    text = word.arabic
+                    textSize = 25f
+                    textDirection = View.TEXT_DIRECTION_RTL
+                    gravity = Gravity.CENTER
+                    setTextColor(COLOR_TEXT)
+                    setPadding(0, dp(4), 0, dp(4))
+                })
+                if (word.transliteration.isNotBlank()) entry.addView(caption(word.transliteration))
+                entry.addView(textButton("Read ${verse.key}") { openReaderAt(verse) }, fullWidthParams())
+            }
+            if (matches.size > visibleLimit) panel.addView(textButton("Load the next 40 words") {
+                visibleLimit += 40
+                render(resetLimit = false)
+            }, fullWidthParams())
+        }
+        loadButton.setOnClickListener { render() }
+        input.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) { render(); true } else false
+        }
+        searchCard.addView(caption("Word transliteration and gloss data are credited in the source notes."))
+    }
+
+    private fun buildStatsPage(page: LinearLayout) {
+        addPageTitle(page, "Stats", "Private reading activity stored on this phone.")
+        val today = todayKey()
+        val dailyCount = dailyReadKeys().size
+        val overallCount = preferences.getStringSet("read_ayah_keys", emptySet())?.size ?: 0
+        val activeSeconds = preferences.getLong("reading_seconds_total", 0L) +
+            if (readingSessionStartedAt > 0L) ((System.currentTimeMillis() - readingSessionStartedAt).coerceAtLeast(0L) / 1000L) else 0L
+        val (currentStreak, bestStreak) = readingStreaks()
+        val card = addCard(page, "Reading", "Counts increase when you mark an ayah as read.")
+        card.addView(statLine("Ayahs read today", dailyCount.toString()))
+        card.addView(statLine("Distinct ayahs read", overallCount.toString()))
+        card.addView(statLine("Reading time", formatReadingTime(activeSeconds)))
+        card.addView(statLine("Current streak", "$currentStreak days"))
+        card.addView(statLine("Best streak", "$bestStreak days"))
+        card.addView(caption("A day counts when you mark at least one ayah as read. Reading time measures time spent on the Qur’an reader."))
+        card.addView(textButton("Open the Qur’an") { showTab(TAB_BROWSE) }, fullWidthParams())
+
+        val prayerCard = addCard(page, "Prayer check-in", "Optional self-reported checkmark; not a prayer-time tracker.")
+        val prayed = CheckBox(this).apply {
+            text = "I prayed today"
+            textSize = 15f
+            setTextColor(COLOR_TEXT)
+            minHeight = dp(48)
+            isChecked = preferences.getBoolean("prayed_today_$today", false)
+        }
+        prayed.setOnCheckedChangeListener { _, checked ->
+            preferences.edit().putBoolean("prayed_today_$today", checked).apply()
+        }
+        prayerCard.addView(prayed)
+        prayerCard.addView(caption("Your check-in is optional and stays on this device."))
+
+        val privacy = addCard(page, "Manage stats", "Reading history is separate from ayah bookmarks.")
+        privacy.addView(secondaryButton("Clear reading history") {
+            AlertDialog.Builder(this).setTitle("Clear reading history?")
+                .setMessage("This removes ayah-read dates and accumulated reader time. Bookmarks, notes, and prayer check-ins stay.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Clear") { _, _ -> clearReadingStats(); showTab(TAB_STATS) }.show()
+        }, fullWidthParams())
+    }
+
+    private fun statLine(label: String, value: String): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = dp(44)
+        addView(TextView(this@MainActivity).apply { text = label; textSize = 14f; setTextColor(COLOR_TEXT) },
+            LinearLayout.LayoutParams(0, -2, 1f))
+        addView(TextView(this@MainActivity).apply {
+            text = value
+            textSize = 15f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(COLOR_GREEN)
+        })
+    }
+
+    private fun buildDuasPage(page: LinearLayout) {
+        addPageTitle(page, "Duas", "Occasion-based supplications with source references.")
+        val searchCard = addCard(page, "Find a dua", "Search by occasion, wording, or meaning.")
+        val search = EditText(this).apply {
+            hint = "Search occasions or words"
+            setSingleLine(true)
+            textSize = 15f
+            inputType = InputType.TYPE_CLASS_TEXT
+            setTextColor(COLOR_TEXT)
+            setHintTextColor(COLOR_SECONDARY)
+        }
+        searchCard.addView(search, fullWidthParams())
+        val categories = listOf("All occasions") + duas.map { it.category }.distinct().sorted()
+        val categorySpinner = spinner(categories, 0)
+        searchCard.addView(fieldLabel("Category"))
+        searchCard.addView(categorySpinner)
+        val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        searchCard.addView(results)
+        var selectedCategory: String? = null
+        fun render() {
+            val query = normalizeReaderSearch(search.text.toString())
+            results.removeAllViews()
+            val matches = duas.filter { dua ->
+                (selectedCategory == null || dua.category == selectedCategory) &&
+                    (query.isBlank() || normalizeReaderSearch(listOf(
+                        dua.category, dua.occasion, dua.arabic, dua.transliteration,
+                        dua.meaning, dua.sourceReference, dua.notes
+                    ).joinToString(" ")).contains(query))
+            }
+            if (matches.isEmpty()) {
+                results.addView(caption("No duas match. Try another occasion or word."))
+                return
+            }
+            matches.forEach { dua ->
+                val duaCard = addCard(results, dua.occasion, dua.category)
+                duaCard.addView(TextView(this).apply {
+                    text = dua.arabic
+                    textSize = 24f
+                    textDirection = View.TEXT_DIRECTION_RTL
+                    gravity = Gravity.CENTER
+                    setTextColor(COLOR_TEXT)
+                    setLineSpacing(0f, 1.2f)
+                    setPadding(0, dp(8), 0, dp(8))
+                })
+                if (dua.transliteration.isNotBlank()) duaCard.addView(caption(dua.transliteration))
+                duaCard.addView(TextView(this).apply {
+                    text = dua.meaning
+                    textSize = 15f
+                    setTextColor(COLOR_TEXT)
+                    setLineSpacing(0f, 1.15f)
+                })
+                duaCard.addView(caption("${dua.sourceReference} · ${dua.status}"))
+                if (dua.notes.isNotBlank()) duaCard.addView(textButton("Context and wording note") {
+                    AlertDialog.Builder(this).setTitle(dua.occasion)
+                        .setMessage(dua.notes)
+                        .setPositiveButton("Done", null)
+                        .show()
+                }, fullWidthParams())
+                duaCard.addView(textButton("Open cited source") {
+                    runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(dua.sourceUrl))) }
+                        .onFailure { Toast.makeText(this, "Unable to open the source link.", Toast.LENGTH_SHORT).show() }
+                }, fullWidthParams())
+            }
+        }
+        categorySpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            private var first = true
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                if (first) { first = false; return }
+                selectedCategory = categories[position].takeUnless { it == "All occasions" }
+                render()
+            }
+        }
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = render()
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
+        searchCard.addView(caption("Qur’anic passages and hadith entries are identified separately; see each source for its wording and grading."))
+        render()
+    }
+
+    private fun buildAboutPage(page: LinearLayout) {
+        addPageTitle(page, "About", "Ayah on Unlock")
+        val about = addCard(page, "The app", "An offline Qur’an reader, live wallpaper, and prayer companion.")
+        about.addView(caption("Qur’anic text, translations, word data, topic annotations, prayer calculations, and calendar features are credited in the source notes."))
+        val version = runCatching {
+            @Suppress("DEPRECATION")
+            packageManager.getPackageInfo(packageName, 0).versionName
+        }.getOrNull() ?: "Unknown"
+        about.addView(caption("Version $version"))
+        val repository = "https://github.com/mohamedafnnan/ayah-on-unlock"
+        val row = horizontalActions()
+        val icon = android.widget.ImageButton(this).apply {
+            setImageResource(R.drawable.ic_github)
+            imageTintList = android.content.res.ColorStateList.valueOf(COLOR_GREEN)
+            contentDescription = "Open the Ayah on Unlock GitHub repository"
+            background = rippleRounded(Color.WHITE, 0, COLOR_BORDER)
+            minimumWidth = dp(48)
+            minimumHeight = dp(48)
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            setOnClickListener {
+                runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(repository))) }
+                    .onFailure { Toast.makeText(this@MainActivity, "Unable to open GitHub.", Toast.LENGTH_SHORT).show() }
+            }
+        }
+        row.addView(icon)
+        row.addView(textButton("GitHub · mohamedafnnan/ayah-on-unlock") {
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(repository))) }
+                .onFailure { Toast.makeText(this, "Unable to open GitHub.", Toast.LENGTH_SHORT).show() }
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        about.addView(row)
+        about.addView(textButton("View Qur’an data sources and credits") {
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/mohamedafnnan/ayah-on-unlock/blob/main/QURAN_DATA_SOURCES.md"))) }
+        }, fullWidthParams())
+        val creator = addCard(page, "Creator", "Built by Mohamed Afnnan.")
+        creator.addView(caption("The app works offline for bundled reading content. External links open only when you choose them."))
+    }
+
+    private fun openReaderAt(verse: CatalogAyah) {
+        preferences.edit().putString("reader_query", verse.key).putString("reader_topic", "all").apply()
+        showTab(TAB_BROWSE)
+    }
+
+    private fun todayKey(): String = LocalDate.now().toString()
+
+    private fun dailyReadKeys(): Set<String> = preferences.getStringSet("read_ayahs_${todayKey()}", emptySet())?.toSet() ?: emptySet()
+
+    private fun markAyahRead(verse: CatalogAyah) {
+        val today = todayKey()
+        val daily = dailyReadKeys().toMutableSet().apply { add(verse.key) }
+        val all = preferences.getStringSet("read_ayah_keys", emptySet())?.toMutableSet() ?: mutableSetOf()
+        all.add(verse.key)
+        val dates = preferences.getStringSet("reading_dates", emptySet())?.toMutableSet() ?: mutableSetOf()
+        dates.add(today)
+        preferences.edit().putStringSet("read_ayahs_$today", daily).putStringSet("read_ayah_keys", all)
+            .putStringSet("reading_dates", dates).apply()
+        Toast.makeText(this, "${verse.key} marked as read.", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun startReadingSessionIfNeeded() {
+        if (readingSessionStartedAt == 0L) readingSessionStartedAt = System.currentTimeMillis()
+    }
+
+    private fun recordReadingSession() {
+        val started = readingSessionStartedAt
+        if (started <= 0L) return
+        val elapsed = ((System.currentTimeMillis() - started).coerceAtLeast(0L) / 1000L)
+        if (elapsed > 0L) preferences.edit().putLong("reading_seconds_total", preferences.getLong("reading_seconds_total", 0L) + elapsed).apply()
+        readingSessionStartedAt = 0L
+    }
+
+    private fun readingStreaks(): Pair<Int, Int> {
+        val days = (preferences.getStringSet("reading_dates", emptySet())?.toSet() ?: emptySet())
+            .mapNotNull { runCatching { LocalDate.parse(it) }.getOrNull() }.distinct().sorted()
+        if (days.isEmpty()) return 0 to 0
+        var best = 1
+        var currentRun = 1
+        for (index in 1 until days.size) {
+            if (days[index - 1].plusDays(1) == days[index]) currentRun++ else currentRun = 1
+            best = maxOf(best, currentRun)
+        }
+        val today = LocalDate.now()
+        var current = 0
+        if (days.last() == today || days.last() == today.minusDays(1)) {
+            current = 1
+            var cursor = days.lastIndex
+            while (cursor > 0 && days[cursor - 1].plusDays(1) == days[cursor]) { current++; cursor-- }
+        }
+        return current to best
+    }
+
+    private fun formatReadingTime(seconds: Long): String {
+        val hours = seconds / 3600
+        val minutes = (seconds % 3600) / 60
+        val remaining = seconds % 60
+        return when {
+            hours > 0 -> "${hours}h ${minutes}m"
+            minutes > 0 -> "${minutes}m ${remaining}s"
+            else -> "${remaining}s"
+        }
+    }
+
+    private fun clearReadingStats() {
+        val editor = preferences.edit().remove("read_ayah_keys").remove("reading_dates").remove("reading_seconds_total")
+        preferences.all.keys.filter { it.startsWith("read_ayahs_") }.forEach { editor.remove(it) }
+        editor.apply()
+    }
+
+    private fun pinnedKeys(): Set<String> = preferences.getStringSet("pinned_ayahs", emptySet())?.toSet() ?: emptySet()
+
+    private fun togglePin(verse: CatalogAyah) {
+        val pins = pinnedKeys().toMutableSet()
+        if (!pins.add(verse.key)) pins.remove(verse.key)
+        preferences.edit().putStringSet("pinned_ayahs", pins).apply()
+    }
+
+    private fun libraryCollections(): Map<String, Set<String>> = runCatching {
+        val root = JSONObject(preferences.getString("library_collections", "{}") ?: "{}")
+        buildMap {
+            val keys = root.keys()
+            while (keys.hasNext()) {
+                val name = keys.next()
+                val array = root.optJSONArray(name) ?: JSONArray()
+                put(name, (0 until array.length()).map { array.optString(it) }.toSet())
+            }
+        }
+    }.getOrDefault(emptyMap())
+
+    private fun saveLibraryCollections(collections: Map<String, Set<String>>) {
+        val root = JSONObject()
+        collections.toSortedMap().forEach { (name, keys) -> root.put(name, JSONArray(keys.sorted())) }
+        preferences.edit().putString("library_collections", root.toString()).apply()
+    }
+
+    private fun updateCollectionMembership(name: String, key: String, included: Boolean) {
+        val updated = libraryCollections().toMutableMap()
+        val keys = updated[name].orEmpty().toMutableSet()
+        if (included) keys.add(key) else keys.remove(key)
+        updated[name] = keys
+        saveLibraryCollections(updated)
+    }
+
+    private fun showCreateCollectionDialog(verse: CatalogAyah? = null) {
+        val input = EditText(this).apply { hint = "Collection name"; setSingleLine(true); setPadding(dp(16), dp(8), dp(16), dp(8)) }
+        AlertDialog.Builder(this).setTitle("New collection").setView(input)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Create") { _, _ ->
+                val name = input.text.toString().trim().take(40)
+                if (name.isBlank()) Toast.makeText(this, "Enter a collection name.", Toast.LENGTH_SHORT).show()
+                else if (libraryCollections().size >= 100) Toast.makeText(this, "Up to 100 collections are supported.", Toast.LENGTH_SHORT).show()
+                else if (libraryCollections().keys.any { it.equals(name, ignoreCase = true) }) Toast.makeText(this, "That collection already exists.", Toast.LENGTH_SHORT).show()
+                else {
+                    saveLibraryCollections(libraryCollections() + (name to (verse?.let { setOf(it.key) } ?: emptySet())))
+                    showTab(TAB_SAVED)
+                }
+            }.show()
+    }
+
+    private fun showCollectionPicker(verse: CatalogAyah) {
+        val names = libraryCollections().keys.sorted()
+        if (names.isEmpty()) {
+            showCreateCollectionDialog(verse)
+            return
+        }
+        val checked = BooleanArray(names.size) { index -> verse.key in libraryCollections()[names[index]].orEmpty() }
+        AlertDialog.Builder(this).setTitle("Add ${verse.key} to collections")
+            .setMultiChoiceItems(names.toTypedArray(), checked) { _, which, isChecked -> checked[which] = isChecked }
+            .setNeutralButton("New collection") { _, _ -> showCreateCollectionDialog(verse) }
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save") { _, _ ->
+                names.forEachIndexed { index, name -> updateCollectionMembership(name, verse.key, checked[index]) }
+                showTab(TAB_SAVED)
+            }.show()
     }
 
     private fun buildSavedPage(page: LinearLayout) {
         val saved = favoriteKeys()
-        addPageTitle(page, "Saved ayahs", "Your favorites and backup.")
-        val controlCard = addCard(page, "Rotation", "Favorites-only rotation respects your filters.")
-        addFavoritesOnlyControl(controlCard)
-        controlCard.addView(caption("${saved.size} saved ayahs"))
-        val backupCard = addCard(page, "Backup and portability", "Exported JSON is not encrypted. It contains favorite references, personal notes, tags, and settings; saved coordinates are excluded. Import replaces current favorites and included settings. Store the file somewhere you trust.")
-        backupCard.addView(caption("Not encrypted · Import replaces favorites and settings."))
+        val pinned = pinnedKeys()
+        val collections = libraryCollections()
+        val openCollection = preferences.getString("library_open_collection", null)
+        addPageTitle(page, "Library", "Bookmarks, pins, notes, and collections.")
+
+        val overview = addCard(page, "Your ayahs", "Saved on this phone")
+        overview.addView(caption("${saved.size} bookmarks · ${pinned.size} pins · ${collections.size} collections"))
+        if (openCollection != null) overview.addView(textButton("All bookmarks and pins") {
+            preferences.edit().remove("library_open_collection").apply()
+            showTab(TAB_SAVED)
+        }, fullWidthParams())
+        addFavoritesOnlyControl(overview)
+
+        val collectionCard = addCard(page, "Collections", "Group ayahs into personal folders.")
+        collectionCard.addView(primaryButton("New collection") { showCreateCollectionDialog() }, fullWidthParams())
+        if (collections.isEmpty()) collectionCard.addView(caption("Create a collection, then add ayahs from this library."))
+        collections.keys.sorted().forEach { name ->
+            val count = collections[name].orEmpty().size
+            val row = horizontalActions()
+            row.addView(textButton("$name · $count") {
+                preferences.edit().putString("library_open_collection", name).apply()
+                showTab(TAB_SAVED)
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(textButton("Delete") {
+                AlertDialog.Builder(this).setTitle("Delete $name?")
+                    .setMessage("This removes the folder only. Bookmarks and pins stay in your library.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Delete") { _, _ ->
+                        val updated = libraryCollections().toMutableMap().apply { remove(name) }
+                        saveLibraryCollections(updated)
+                        if (openCollection == name) preferences.edit().remove("library_open_collection").apply()
+                        showTab(TAB_SAVED)
+                    }.show()
+            }, LinearLayout.LayoutParams(dp(80), -2))
+            collectionCard.addView(row)
+        }
+
+        val backupCard = addCard(page, "Backup and portability", "Exports are not encrypted. Keep the file somewhere you trust.")
+        backupCard.addView(caption("Includes bookmarks, pins, notes, tags, collections, and selected settings. Saved coordinates stay on this device."))
         backupCard.addView(secondaryButton("Export backup") { exportBackup() }, fullWidthParams())
         backupCard.addView(secondaryButton("Import backup") { importBackup() }, fullWidthParams())
+
         if (saved.isNotEmpty()) {
-            controlCard.addView(secondaryButton("Remove all favorites") {
+            overview.addView(secondaryButton("Remove all bookmarks") {
                 AlertDialog.Builder(this)
-                    .setTitle("Remove all favorites?")
-                    .setMessage("This clears the saved ayah list on this phone.")
+                    .setTitle("Remove all bookmarks?")
+                    .setMessage("This clears bookmarks, reflections, and tags on this phone. Pins remain.")
                     .setNegativeButton("Cancel", null)
                     .setPositiveButton("Remove all") { _, _ ->
-                        val editor = preferences.edit().putStringSet("favorite_ayahs", emptySet()).putBoolean("favorites_only", false).putBoolean("force_refresh", true)
+                        val editor = preferences.edit().putStringSet("favorite_ayahs", emptySet())
+                            .putBoolean("favorites_only", false).putBoolean("force_refresh", true)
                         preferences.all.keys.filter { it.startsWith("favorite_note_") || it.startsWith("favorite_tags_") }.forEach { editor.remove(it) }
                         editor.apply()
                         showTab(TAB_SAVED)
-                    }
-                    .show()
+                    }.show()
             }, fullWidthParams())
         }
 
-        val favoriteVerses = catalog.filter { it.key in saved }
-        if (favoriteVerses.isEmpty()) {
-            val empty = addCard(page, "No favorites yet", "Find an ayah in Browse and tap Save to keep it here.")
-            empty.addView(primaryButton("Browse ayahs") { showTab(TAB_BROWSE) }, fullWidthParams())
+        val allowedKeys = if (openCollection != null) collections[openCollection].orEmpty()
+            else saved + pinned
+        val verses = catalog.filter { it.key in allowedKeys }
+        val listTitle = if (openCollection == null) "Bookmarks and pins" else openCollection
+        val listCard = addCard(page, listTitle, "${verses.size} ayahs")
+        if (verses.isEmpty()) {
+            listCard.addView(caption(if (openCollection == null) "No bookmarks or pins yet. Save an ayah from the Qur’an reader." else "This collection is empty."))
+            listCard.addView(textButton("Open the Qur’an") { showTab(TAB_BROWSE) }, fullWidthParams())
         } else {
             val search = EditText(this).apply {
-                hint = "Search references, translations, notes, or tags"; textSize = 15f; setSingleLine(true)
-                inputType = InputType.TYPE_CLASS_TEXT; setTextColor(COLOR_TEXT); setHintTextColor(COLOR_SECONDARY)
+                hint = "Search references, translations, notes, or tags"
+                textSize = 15f
+                setSingleLine(true)
+                inputType = InputType.TYPE_CLASS_TEXT
+                setTextColor(COLOR_TEXT)
+                setHintTextColor(COLOR_SECONDARY)
             }
-            page.addView(search, fullWidthParams())
+            listCard.addView(search, fullWidthParams())
             val searchableCards = mutableListOf<Pair<View, String>>()
-            favoriteVerses.forEach { verse ->
-                val card = addCard(page, verse.reference, "Saved ayah")
+            verses.forEach { verse ->
+                val card = addCard(listCard, verse.reference, buildList {
+                    if (verse.key in saved) add("Bookmark")
+                    if (verse.key in pinned) add("Pinned")
+                }.joinToString(" · ").ifBlank { "Ayah" })
                 card.addView(TextView(this).apply {
                     text = verse.arabic
                     textSize = 22f
@@ -1309,22 +1886,34 @@ class MainActivity : Activity() {
                 card.addView(caption(displayTranslation(verse)))
                 val note = preferences.getString(favoriteNoteKey(verse), null).orEmpty()
                 val tags = favoriteTags(verse)
-                if (note.isNotBlank()) card.addView(caption("Reflection: $note"))
+                if (note.isNotBlank()) card.addView(caption("Note: $note"))
                 if (tags.isNotEmpty()) card.addView(caption("Tags: ${tags.joinToString(", ")}"))
-                card.addView(secondaryButton(if (note.isBlank() && tags.isEmpty()) "Add reflection and tags" else "Edit reflection and tags") { editFavoriteNote(verse) }, fullWidthParams())
-                searchableCards.add(card to listOf(verse.reference, displayTranslation(verse), note, tags.joinToString(" ")).joinToString(" ").lowercase(Locale.ROOT))
+                card.addView(secondaryButton(if (note.isBlank() && tags.isEmpty()) "Add note and tags" else "Edit note and tags") {
+                    editFavoriteNote(verse)
+                }, fullWidthParams())
                 val actions = horizontalActions()
-                actions.addView(secondaryButton("Show next") { queueVerse(verse) }, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) })
-                actions.addView(secondaryButton("Remove") {
-                    setFavorite(verse, false)
+                actions.addView(textButton(if (verse.key in saved) "Remove bookmark" else "Bookmark") {
+                    setFavorite(verse, verse.key !in favoriteKeys())
                     showTab(TAB_SAVED)
-                }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(6) })
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                actions.addView(textButton(if (verse.key in pinned) "Unpin" else "Pin") {
+                    togglePin(verse)
+                    showTab(TAB_SAVED)
+                }, LinearLayout.LayoutParams(0, -2, 1f))
                 card.addView(actions)
+                card.addView(textButton("Add to collection") { showCollectionPicker(verse) }, fullWidthParams())
+                if (openCollection != null) card.addView(textButton("Remove from this collection") {
+                    updateCollectionMembership(openCollection, verse.key, false)
+                    showTab(TAB_SAVED)
+                }, fullWidthParams())
+                searchableCards.add(card to normalizeReaderSearch(listOf(
+                    verse.reference, displayTranslation(verse), note, tags.joinToString(" ")
+                ).joinToString(" ")))
             }
             search.addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                    val query = s?.toString()?.trim()?.lowercase(Locale.ROOT).orEmpty()
+                    val query = normalizeReaderSearch(s?.toString().orEmpty())
                     searchableCards.forEach { (card, text) -> card.visibility = if (query.isEmpty() || query in text) View.VISIBLE else View.GONE }
                 }
                 override fun afterTextChanged(s: Editable?) = Unit
@@ -1332,7 +1921,7 @@ class MainActivity : Activity() {
         }
         if (reportEntries().isNotEmpty()) {
             val feedback = addCard(page, "Topic-tag feedback", "Saved locally; shared only if you choose.", showSubtitleInline = true)
-            feedback.addView(caption("${reportEntries().size} report${if (reportEntries().size == 1) "" else "s"}"))
+            feedback.addView(caption("${reportEntries().size} reports saved"))
             feedback.addView(textButton("Share feedback") { shareTopicReports() }, fullWidthParams())
         }
     }
@@ -1355,6 +1944,7 @@ class MainActivity : Activity() {
             setTextColor(COLOR_TEXT)
             setPadding(dp(4), 0, dp(4), dp(12))
         })
+        if (verse.transliteration.isNotBlank()) detail.addView(caption(verse.transliteration))
         detail.addView(caption(translationSourceDescription()))
         detail.addView(secondaryButton("Report a possible text or source issue") { reportTextIssue(verse) }, fullWidthParams())
         val actions = horizontalActions()
@@ -1406,7 +1996,7 @@ class MainActivity : Activity() {
             setPadding(0, dp(2), 0, dp(2))
         }
         val label = TextView(this).apply {
-            text = name
+            text = "${prayerGlyph(name)}  $name"
             textSize = 15f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(COLOR_TEXT)
@@ -1420,7 +2010,7 @@ class MainActivity : Activity() {
             setPadding(dp(12), dp(12), dp(12), dp(12))
             minimumWidth = dp(48)
             minimumHeight = dp(48)
-            background = rippleRounded(COLOR_SURFACE_ALT, 12, COLOR_BORDER)
+            background = rippleRounded(COLOR_SURFACE_ALT, 0, COLOR_BORDER)
         }
         fun updateIcon() {
             val included = preferences.getBoolean("prayer_reminder_$key", true)
@@ -1595,6 +2185,7 @@ class MainActivity : Activity() {
         .split(',').map { it.trim().take(32) }.filter { it.isNotBlank() }.distinct().take(12)
 
     private fun editFavoriteNote(verse: CatalogAyah) {
+        if (verse.key !in favoriteKeys()) setFavorite(verse, true)
         val reflection = EditText(this).apply {
             setText(preferences.getString(favoriteNoteKey(verse), "").orEmpty())
             hint = "Why does this ayah matter to you? Add a personal reflection."
@@ -1631,8 +2222,7 @@ class MainActivity : Activity() {
         "show_arabic", "show_translation", "show_words", "show_context", "show_reference", "minimal_layout", "ayah_carousel",
         "show_wallpaper_clock", "wallpaper_text_scale", "wallpaper_high_contrast", "wallpaper_reduced_motion", TimeNumerals.PREFERENCE_KEY,
         "prayer_calculation_method", "prayer_hanafi_asr", "prayer_high_latitude_rule", "prayer_reminders_enabled", "prayer_reminder_sound",
-        "prayer_alarm_volume_override", "prayer_alarm_volume_percent", "prayer_widget_size", "prayer_widget_style", "prayer_widget_countdown",
-        "mosque_timetable_name", "mosque_time_fajr", "mosque_time_dhuhr", "mosque_time_asr", "mosque_time_maghrib", "mosque_time_isha"
+        "prayer_alarm_volume_override", "prayer_alarm_volume_percent", "prayer_widget_size", "prayer_widget_style", "prayer_widget_countdown"
     ) + listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha").flatMap { name ->
         listOf(PrayerSchedule.offsetKey(name), "prayer_reminder_${name.lowercase()}", PrayerReminderScheduler.leadKey(name), "prayer_tone_${name.lowercase()}")
     }
@@ -1650,7 +2240,6 @@ class MainActivity : Activity() {
         key == "prayer_alarm_volume_percent" -> 50
         key == "prayer_widget_size" -> "compact"
         key == "prayer_widget_style" -> "dark"
-        key == "mosque_timetable_name" || key.startsWith("mosque_time_") -> ""
         key.startsWith("prayer_offset_") || key.startsWith("prayer_reminder_lead_") -> 0
         key == "show_arabic" || key == "show_translation" || key == "show_words" || key == "show_context" || key == "show_reference" || key == "ayah_carousel" || key == "prayer_reminder_sound" || key == "prayer_widget_countdown" || key.startsWith("prayer_reminder_") -> true
         else -> false
@@ -1664,6 +2253,17 @@ class MainActivity : Activity() {
                 .put("note", preferences.getString(favoriteNoteKey(verse), "").orEmpty().take(1000))
                 .put("tags", JSONArray(favoriteTags(verse))))
         }
+        val collections = libraryCollections()
+        val libraryKeys = favoriteKeys() + pinnedKeys() + collections.values.flatten()
+        val libraryItems = JSONArray()
+        libraryKeys.sorted().forEach { key ->
+            val verse = catalog.firstOrNull { it.key == key } ?: return@forEach
+            libraryItems.put(JSONObject().put("key", key)
+                .put("note", preferences.getString(favoriteNoteKey(verse), "").orEmpty().take(1000))
+                .put("tags", JSONArray(favoriteTags(verse))))
+        }
+        val collectionObject = JSONObject()
+        collections.toSortedMap().forEach { (name, keys) -> collectionObject.put(name, JSONArray(keys.sorted())) }
         val settingObject = JSONObject()
         backupPreferenceKeys.forEach { key ->
             val value = preferences.all[key] ?: backupDefaultPreference(key)
@@ -1673,7 +2273,9 @@ class MainActivity : Activity() {
             }
         }
         val json = JSONObject().put("app", "Ayah on Unlock").put("schema_version", 1)
-            .put("favorites", favorites).put("preferences", settingObject).toString(2)
+            .put("favorites", favorites).put("pinned_ayahs", JSONArray(pinnedKeys().sorted()))
+            .put("collections", collectionObject).put("library_items", libraryItems)
+            .put("preferences", settingObject).toString(2)
         startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE); type = "application/json"; putExtra(Intent.EXTRA_TITLE, "ayah-on-unlock-backup.json")
         }, REQUEST_EXPORT_BACKUP)
@@ -1720,7 +2322,7 @@ class MainActivity : Activity() {
             }.getOrElse { Toast.makeText(this, "Could not read backup: ${it.message}", Toast.LENGTH_LONG).show(); return }
             AlertDialog.Builder(this)
                 .setTitle("Replace saved data from backup?")
-                .setMessage("Import replaces the current saved-ayah list, reflections, and tags, and applies the settings in this file. Saved coordinates are not imported.")
+                .setMessage("Import replaces the current bookmarks, pins, notes, tags, and collections, and applies settings in this file. Older schema-1 backups without pin or collection fields remain supported. Saved coordinates are not imported.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Import") { _, _ -> restoreBackup(raw) }
                 .show()
@@ -1742,11 +2344,51 @@ class MainActivity : Activity() {
                 val tags = (0 until tagsJson.length()).map { tagsJson.optString(it).trim().take(32) }.filter { it.isNotBlank() }.distinct().take(12)
                 Triple(verse, note, tags)
             }
+            val libraryRecords = root.optJSONArray("library_items") ?: records
+            require(libraryRecords.length() <= 6236) { "Too many Library entries" }
+            val parsedLibraryItems = (0 until libraryRecords.length()).map { index ->
+                val record = libraryRecords.getJSONObject(index); val key = record.getString("key")
+                val verse = verseByKey[key] ?: error("Unknown Library ayah reference: $key")
+                val note = record.optString("note", "").take(1000)
+                val tagsJson = record.optJSONArray("tags") ?: JSONArray()
+                val tags = (0 until tagsJson.length()).map { tagsJson.optString(it).trim().take(32) }.filter { it.isNotBlank() }.distinct().take(12)
+                Triple(verse, note, tags)
+            }
+            val pinArray = root.optJSONArray("pinned_ayahs") ?: JSONArray()
+            require(pinArray.length() <= 6236) { "Too many pinned ayahs" }
+            val parsedPins = (0 until pinArray.length()).map { index ->
+                val key = pinArray.getString(index)
+                require(verseByKey.containsKey(key)) { "Unknown pinned ayah reference: $key" }
+                key
+            }.toSet()
+            val collectionObject = root.optJSONObject("collections") ?: JSONObject()
+            require(collectionObject.length() <= 100) { "Too many collections" }
+            val parsedCollections = buildMap {
+                val names = collectionObject.keys()
+                while (names.hasNext()) {
+                    val originalName = names.next()
+                    val name = originalName.trim().take(40)
+                    require(name.isNotBlank() && keys.none { it.equals(name, ignoreCase = true) }) { "Invalid or duplicate collection name" }
+                    val members = collectionObject.getJSONArray(originalName)
+                    require(members.length() <= 6236) { "Too many ayahs in collection $name" }
+                    val keysInCollection = (0 until members.length()).map { index ->
+                        val key = members.getString(index)
+                        require(verseByKey.containsKey(key)) { "Unknown ayah in collection $name: $key" }
+                        key
+                    }.toSet()
+                    put(name, keysInCollection)
+                }
+            }
             val settings = root.optJSONObject("preferences") ?: JSONObject()
             val editor = preferences.edit()
             preferences.all.keys.filter { it.startsWith("favorite_note_") || it.startsWith("favorite_tags_") }.forEach { editor.remove(it) }
+            editor.remove("library_open_collection")
             editor.putStringSet("favorite_ayahs", parsed.map { it.first.key }.toSet())
-            parsed.forEach { (verse, note, tags) -> editor.putString(favoriteNoteKey(verse), note).putString(favoriteTagsKey(verse), tags.joinToString(", ")) }
+            editor.putStringSet("pinned_ayahs", parsedPins)
+            val restoredCollections = JSONObject()
+            parsedCollections.toSortedMap().forEach { (name, keys) -> restoredCollections.put(name, JSONArray(keys.sorted())) }
+            editor.putString("library_collections", restoredCollections.toString())
+            parsedLibraryItems.forEach { (verse, note, tags) -> editor.putString(favoriteNoteKey(verse), note).putString(favoriteTagsKey(verse), tags.joinToString(", ")) }
             backupPreferenceKeys.forEach { key ->
                 if (!settings.has(key) || settings.isNull(key)) return@forEach
                 when {
@@ -1768,7 +2410,6 @@ class MainActivity : Activity() {
                     key == "prayer_high_latitude_rule" -> { val v = settings.getString(key); require(runCatching { com.batoulapps.adhan.HighLatitudeRule.valueOf(v) }.isSuccess); editor.putString(key, v) }
                     key.startsWith("prayer_offset_") -> { val v = settings.getInt(key); require(v in -30..30); editor.putInt(key, v) }
                     key.startsWith("prayer_reminder_lead_") -> { val v = settings.getInt(key); require(v in 0..60); editor.putInt(key, v) }
-                    key.startsWith("mosque_") -> editor.putString(key, settings.getString(key).take(120))
                     key == "theme" -> {
                         val value = settings.getString(key)
                         editor.putString(key, if (value == "white") "white" else "black")
@@ -1783,7 +2424,7 @@ class MainActivity : Activity() {
             }
             if (preferences.getBoolean("prayer_reminders_enabled", false)) PrayerReminderScheduler.schedule(this) else PrayerReminderScheduler.cancel(this)
             PrayerWidgetProvider.refreshAll(this)
-            "Restored ${parsed.size} favorites. Coordinates were not imported."
+            "Restored ${parsed.size} bookmarks, ${parsedPins.size} pins, and ${parsedCollections.size} collections. Coordinates were not imported."
         }.onSuccess { message -> Toast.makeText(this, message, Toast.LENGTH_LONG).show(); showTab(TAB_SAVED) }
             .onFailure { Toast.makeText(this, "Backup not imported: ${it.message ?: "invalid data"}", Toast.LENGTH_LONG).show() }
     }
@@ -1918,7 +2559,7 @@ class MainActivity : Activity() {
                 isFocusable = true
                 isClickable = true
                 contentDescription = "More about $title"
-                background = rippleRounded(Color.WHITE, 24, null)
+                background = rippleRounded(Color.WHITE, 0, null)
                 setOnClickListener {
                     AlertDialog.Builder(this@MainActivity)
                         .setTitle(title)
@@ -1960,7 +2601,7 @@ class MainActivity : Activity() {
         val spinner = android.widget.Spinner(this).apply {
             minimumHeight = dp(48)
             setPadding(dp(12), 0, dp(12), 0)
-            background = rounded(COLOR_SURFACE, 14, COLOR_BORDER)
+            background = rounded(COLOR_SURFACE, 0, COLOR_BORDER)
         }
         val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, labels).apply {
             setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
@@ -1971,7 +2612,7 @@ class MainActivity : Activity() {
         return spinner
     }
 
-    private fun translationLanguageSpinner(): android.widget.Spinner {
+    private fun translationLanguageSpinner(onChanged: (() -> Unit)? = null): android.widget.Spinner {
         val choices = listOf(
             "english" to "English — Saheeh International",
             "malayalam" to "Malayalam — Abdul Hamid Haidar & Kunhi Muhammad"
@@ -1989,6 +2630,7 @@ class MainActivity : Activity() {
                 }
                 if (preferences.getString("translation_language", "english") != language) {
                     preferences.edit().putString("translation_language", language).apply()
+                    onChanged?.invoke()
                 }
             }
         }
@@ -2086,17 +2728,6 @@ class MainActivity : Activity() {
         visit(root)
     }
 
-    private fun offsetInput(name: String): EditText = EditText(this).apply {
-        setText(preferences.getInt(PrayerSchedule.offsetKey(name), 0).toString())
-        hint = "0"
-        textSize = 15f
-        inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED
-        setSingleLine(true)
-        setTextColor(COLOR_TEXT)
-        setPadding(dp(14), dp(8), dp(14), dp(8))
-        background = rounded(Color.WHITE, 14, COLOR_BORDER)
-    }
-
     private fun settingButton(label: String, primary: Boolean, onClick: () -> Unit): Button = Button(this).apply {
         text = label
         isAllCaps = false
@@ -2105,7 +2736,7 @@ class MainActivity : Activity() {
         setTextColor(if (primary) Color.WHITE else COLOR_GREEN)
         background = rippleRounded(
             if (primary) COLOR_GREEN else COLOR_SURFACE,
-            14,
+            0,
             if (primary) null else COLOR_BORDER,
             if (primary) 0x55FFFFFF else 0x22123D35
         )
@@ -2125,7 +2756,7 @@ class MainActivity : Activity() {
         gravity = Gravity.START or Gravity.CENTER_VERTICAL
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         setTextColor(COLOR_GREEN)
-        background = rippleRounded(Color.TRANSPARENT, 12, null)
+        background = rippleRounded(Color.TRANSPARENT, 0, null)
         minHeight = dp(48)
         minimumHeight = dp(48)
         setPadding(0, 0, dp(8), 0)
@@ -2218,12 +2849,17 @@ class MainActivity : Activity() {
     companion object {
         private const val TAB_HOME = "home"
         private const val TAB_WALLPAPER = "wallpaper"
-        private const val TAB_BROWSE = "browse"
-        private const val TAB_SAVED = "saved"
+        private const val TAB_BROWSE = "quran"
+        private const val TAB_SAVED = "library"
+        private const val TAB_TOPICS = "topics"
+        private const val TAB_DICTIONARY = "dictionary"
+        private const val TAB_STATS = "stats"
         private const val TAB_WIDGETS = "widgets"
         private const val TAB_PRAYER = "prayer"
         private const val TAB_QIBLA = "qibla"
         private const val TAB_CALENDAR = "calendar"
+        private const val TAB_DUAS = "duas"
+        private const val TAB_ABOUT = "about"
         private const val REQUEST_LOCATION = 2401
         private const val REQUEST_NOTIFICATIONS = 2402
         private const val REQUEST_PRAYER_TONE = 2403
