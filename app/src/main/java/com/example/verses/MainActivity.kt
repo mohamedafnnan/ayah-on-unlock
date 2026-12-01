@@ -1413,8 +1413,8 @@ class MainActivity : Activity() {
             imageTintList = android.content.res.ColorStateList.valueOf(COLOR_GREEN)
             scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
             setPadding(dp(12), dp(12), dp(12), dp(12))
-            minWidth = dp(48)
-            minHeight = dp(48)
+            minimumWidth = dp(48)
+            minimumHeight = dp(48)
             background = rounded(COLOR_SURFACE_ALT, 12, COLOR_BORDER)
         }
         fun updateIcon() {
