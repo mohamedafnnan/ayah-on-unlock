@@ -56,7 +56,7 @@ The app does not claim to set a requested screen directly. Android’s wallpaper
 - A separate next-prayer widget showing the next calculated prayer, its scheduled time, and an approximate time remaining.
 - Schema-version-1 backup and restore for bookmarks, pins, notes, tags, collections, and selected settings. Backups are not encrypted; saved coordinates are excluded.
 - A responsive shared safe area that centers and adapts the Arabic verse and selected translation across phone sizes and orientations.
-- Two selectable solid background colors: Black and White, with automatically contrasting text. These are the only wallpaper background choices currently supported; both work offline.
+- Wallpaper appearance controls with named offline swatches (Black, White, Forest, Navy, Plum, Sand, and Slate) plus a custom opaque RGB picker. The custom area includes Red, Green, and Blue sliders, live numeric values, a large preview, and a six-digit `#RRGGBB`/`RRGGBB` field with an explicit Apply action. Wallpaper text, accents, context panels, and word cards automatically choose readable contrast for the selected color.
 - A custom Ayah on Unlock launcher icon and an in-app link to the source repository.
 
 ## UI and UX design system
@@ -75,7 +75,7 @@ The word-by-word glosses remain English in either translation mode. The Surah-wi
 
 The wallpaper uses Android bidirectional text shaping: Arabic is laid out right-to-left, while English and Malayalam translations are laid out left-to-right. Both blocks are measured inside the same responsive safe area and centered independently, so mixed-script text does not inherit the wrong alignment. The bundled Noto Sans Malayalam font is used for Malayalam output.
 
-Arabic and the selected translation are the primary content. Optional Surah context, word-by-word cards, and the reference are removed first when vertical space is tight. Long translations can be paged in readable sections while the complete Arabic ayah remains visible. The wallpaper also supports minimal layout, reduced motion, text scaling, Arabic-Indic clock numerals, and contrast-aware Black or White backgrounds.
+Arabic and the selected translation are the primary content. Optional Surah context, word-by-word cards, and the reference are removed first when vertical space is tight. Long translations can be paged in readable sections while the complete Arabic ayah remains visible. The wallpaper also supports minimal layout, reduced motion, text scaling, Arabic-Indic clock numerals, and automatic contrast-aware text and panels for every selected standard or custom RGB background.
 
 The same language choice is available in the home-screen verse widget. Malayalam widget layouts use dedicated static resources so the script remains readable on compact and wide widget sizes.
 

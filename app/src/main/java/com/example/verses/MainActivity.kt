@@ -43,6 +43,7 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
+import android.widget.Space
 import android.widget.TextView
 import android.widget.Toast
 import com.batoulapps.adhan.CalculationMethod
@@ -504,29 +505,8 @@ class MainActivity : Activity() {
         displayCard.addView(translationLanguageSpinner())
         displayCard.addView(caption("Arabic and translation take priority; word glosses stay in English."))
 
-        val appearanceCard = addCard(page, "Background", "Solid color; text contrast adjusts automatically.", showSubtitleInline = true)
-        listOf("black" to "Black", "white" to "White").chunked(2).forEach { themeRow ->
-            val backgroundRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            themeRow.forEach { (key, label) ->
-                val selected = preferences.getString("theme", "black") == key
-                val button = Button(this).apply {
-                    text = label
-                    isAllCaps = false
-                    textSize = 12f
-                    setTextColor(if (key == "white") COLOR_GREEN else Color.WHITE)
-                    background = rounded(if (key == "white") Color.WHITE else COLOR_GREEN, 0, COLOR_BORDER)
-                    minHeight = dp(48)
-                    setOnClickListener {
-                        preferences.edit().putString("theme", key).putBoolean("force_refresh", true).apply()
-                        showTab(TAB_WALLPAPER)
-                    }
-                    contentDescription = if (selected) "$label background selected" else "Use $label background"
-                }
-                backgroundRow.addView(button, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(8) })
-            }
-            appearanceCard.addView(backgroundRow)
-        }
-        appearanceCard.addView(caption("Black and White are available offline and keep the Arabic verse and translation easy to read across phone sizes."))
+        val appearanceCard = addCard(page, "Wallpaper colors", "Choose a named swatch or apply an opaque custom RGB color.", showSubtitleInline = true)
+        addWallpaperColorControls(appearanceCard)
         appearanceCard.addView(fieldLabel("General app and Latin-text font"))
         addPreferenceSpinner(appearanceCard, listOf("sans" to "Sans-serif", "serif" to "Serif", "monospace" to "Monospace"), "general_font_family", "sans")
 
@@ -558,6 +538,140 @@ class MainActivity : Activity() {
         addPreferenceSpinner(prayerWidgetCard, listOf("dark" to "Dark", "light" to "Light"), "prayer_widget_style", "dark")
         prayerWidgetCard.addView(settingToggle("Show an approximate countdown", "prayer_widget_countdown", true))
         prayerWidgetCard.addView(primaryButton("Add next-prayer widget") { requestAddPrayerWidget() }, fullWidthParams())
+    }
+
+    private fun addWallpaperColorControls(parent: LinearLayout) {
+        val selectedColor = AppearanceColors.wallpaperBackground(preferences)
+        parent.addView(fieldLabel("Standard colors"))
+        AppearanceColors.standardColors.chunked(3).forEach { rowColors ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            rowColors.forEach { standard ->
+                val selected = standard.color == selectedColor
+                val label = if (selected) "${standard.label}\nSelected" else standard.label
+                val button = Button(this).apply {
+                    text = label
+                    isAllCaps = false
+                    textSize = 11f
+                    gravity = Gravity.CENTER
+                    setTextColor(AppearanceColors.primaryText(standard.color))
+                    background = rounded(standard.color, 0, if (selected) AppearanceColors.accent(standard.color) else COLOR_BORDER).apply {
+                        if (selected) setStroke(dp(3), AppearanceColors.accent(standard.color))
+                    }
+                    minHeight = dp(58)
+                    contentDescription = if (selected) "${standard.label} wallpaper color selected" else "Use ${standard.label} wallpaper color"
+                    setOnClickListener { applyStandardWallpaperColor(standard) }
+                }
+                row.addView(button, LinearLayout.LayoutParams(0, dp(62), 1f).apply { rightMargin = dp(6) })
+            }
+            repeat(3 - rowColors.size) { row.addView(Space(this), LinearLayout.LayoutParams(0, dp(62), 1f).apply { rightMargin = dp(6) }) }
+            parent.addView(row)
+        }
+        parent.addView(caption("Each swatch is labeled and selected state is shown with a border and text."))
+
+        parent.addView(fieldLabel("Custom color"))
+        val current = selectedColor
+        val preview = TextView(this).apply {
+            gravity = Gravity.CENTER
+            textSize = 15f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            minHeight = dp(86)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            contentDescription = "Current wallpaper color preview"
+        }
+        fun updatePreview(color: Int) {
+            preview.setBackgroundColor(color)
+            preview.setTextColor(AppearanceColors.primaryText(color))
+            preview.text = "${AppearanceColors.toHex(color)}  ·  RGB ${Color.red(color)}, ${Color.green(color)}, ${Color.blue(color)}"
+        }
+        parent.addView(preview, fullWidthParams())
+
+        val redValue = TextView(this).apply { textSize = 12f; setTextColor(COLOR_SECONDARY); gravity = Gravity.CENTER_VERTICAL }
+        val greenValue = TextView(this).apply { textSize = 12f; setTextColor(COLOR_SECONDARY); gravity = Gravity.CENTER_VERTICAL }
+        val blueValue = TextView(this).apply { textSize = 12f; setTextColor(COLOR_SECONDARY); gravity = Gravity.CENTER_VERTICAL }
+        lateinit var hexInput: EditText
+        var updatingHex = false
+        fun sliderRow(label: String, initial: Int, valueView: TextView, onChanged: (Int) -> Unit): LinearLayout {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            row.addView(TextView(this@MainActivity).apply { text = label; textSize = 13f; setTextColor(COLOR_TEXT) }, LinearLayout.LayoutParams(dp(44), dp(48)))
+            val seek = SeekBar(this).apply { max = 255; progress = initial; contentDescription = "$label color value" }
+            row.addView(seek, LinearLayout.LayoutParams(0, dp(48), 1f))
+            valueView.text = initial.toString()
+            row.addView(valueView, LinearLayout.LayoutParams(dp(42), dp(48)))
+            seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    valueView.text = progress.toString()
+                    onChanged(progress)
+                }
+                override fun onStartTrackingTouch(bar: SeekBar?) = Unit
+                override fun onStopTrackingTouch(bar: SeekBar?) = Unit
+            })
+            return row
+        }
+        var red = Color.red(current)
+        var green = Color.green(current)
+        var blue = Color.blue(current)
+        fun sliderColorChanged() {
+            val color = Color.rgb(red, green, blue)
+            updatePreview(color)
+            updatingHex = true
+            hexInput.setText(AppearanceColors.toHex(color))
+            hexInput.setSelection(hexInput.length())
+            updatingHex = false
+        }
+        parent.addView(sliderRow("Red", red, redValue) { red = it; sliderColorChanged() })
+        parent.addView(sliderRow("Green", green, greenValue) { green = it; sliderColorChanged() })
+        parent.addView(sliderRow("Blue", blue, blueValue) { blue = it; sliderColorChanged() })
+        hexInput = EditText(this).apply {
+            hint = "#RRGGBB"
+            setSingleLine(true)
+            textSize = 15f
+            inputType = InputType.TYPE_CLASS_TEXT
+            setText(AppearanceColors.toHex(current))
+            setSelectAllOnFocus(true)
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+            background = rounded(Color.WHITE, 0, COLOR_BORDER)
+            contentDescription = "Six digit hexadecimal wallpaper color"
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) {
+                    if (updatingHex) return
+                    val parsed = AppearanceColors.parseHex(text?.toString().orEmpty())
+                    error = if (text?.isNotBlank() == true && parsed == null) "Use exactly six hexadecimal digits, with an optional #" else null
+                    if (parsed != null) {
+                        red = Color.red(parsed); green = Color.green(parsed); blue = Color.blue(parsed)
+                        updatePreview(parsed)
+                    }
+                }
+                override fun afterTextChanged(text: Editable?) = Unit
+            })
+        }
+        parent.addView(fieldLabel("HEX value"))
+        parent.addView(hexInput, fullWidthParams())
+        parent.addView(primaryButton("Apply custom color") {
+            val parsed = AppearanceColors.parseHex(hexInput.text.toString())
+            if (parsed == null) {
+                hexInput.error = "Enter a valid #RRGGBB or RRGGBB value"
+                Toast.makeText(this, "Custom color was not applied.", Toast.LENGTH_SHORT).show()
+            } else {
+                applyWallpaperColor(parsed)
+            }
+        }, fullWidthParams())
+        val resetRow = horizontalActions()
+        resetRow.addView(secondaryButton("Reset to Black") { applyWallpaperColor(Color.BLACK, useCustom = false, legacyTheme = "black") }, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) })
+        resetRow.addView(secondaryButton("Reset to White") { applyWallpaperColor(Color.WHITE, useCustom = false, legacyTheme = "white") }, LinearLayout.LayoutParams(0, -2, 1f))
+        parent.addView(resetRow)
+        updatePreview(current)
+    }
+
+    private fun applyStandardWallpaperColor(standard: AppearanceColors.StandardColor) {
+        applyWallpaperColor(standard.color, useCustom = false, legacyTheme = if (AppearanceColors.isLight(standard.color)) "white" else "black")
+    }
+
+    private fun applyWallpaperColor(color: Int, useCustom: Boolean = true, legacyTheme: String = if (AppearanceColors.isLight(color)) "white" else "black") {
+        val editor = preferences.edit().putString("theme", legacyTheme).putBoolean("force_refresh", true)
+        if (useCustom) editor.putInt(AppearanceColors.PREFERENCE_KEY, color) else editor.remove(AppearanceColors.PREFERENCE_KEY)
+        editor.apply()
+        showTab(TAB_WALLPAPER)
     }
 
     private fun buildPrayerPage(page: LinearLayout) {
@@ -2218,7 +2332,7 @@ class MainActivity : Activity() {
     }
 
     private val backupPreferenceKeys = setOf(
-        "translation_language", "theme", "refresh_interval_minutes", "topic_filter", "selected_surahs", "favorites_only",
+        "translation_language", "theme", AppearanceColors.PREFERENCE_KEY, "refresh_interval_minutes", "topic_filter", "selected_surahs", "favorites_only",
         "show_arabic", "show_translation", "show_words", "show_context", "show_reference", "minimal_layout", "ayah_carousel",
         "show_wallpaper_clock", "wallpaper_text_scale", "wallpaper_high_contrast", "wallpaper_reduced_motion", TimeNumerals.PREFERENCE_KEY,
         "prayer_calculation_method", "prayer_hanafi_asr", "prayer_high_latitude_rule", "prayer_reminders_enabled", "prayer_reminder_sound",
@@ -2230,6 +2344,7 @@ class MainActivity : Activity() {
     private fun backupDefaultPreference(key: String): Any = when {
         key == "translation_language" -> "english"
         key == "theme" -> "black"
+        key == AppearanceColors.PREFERENCE_KEY -> Color.BLACK
         key == "refresh_interval_minutes" -> 0
         key == "topic_filter" || key == "selected_surahs" -> "all"
         key == "wallpaper_text_scale" -> 1.0f
@@ -2414,9 +2529,23 @@ class MainActivity : Activity() {
                         val value = settings.getString(key)
                         editor.putString(key, if (value == "white") "white" else "black")
                     }
+                    key == AppearanceColors.PREFERENCE_KEY -> {
+                        val value = settings.getLong(key)
+                        require(value in Int.MIN_VALUE.toLong()..-1L)
+                        val color = value.toInt()
+                        require(AppearanceColors.isOpaque(color)) { "Invalid wallpaper color" }
+                        editor.putInt(key, color)
+                    }
                     key == "prayer_widget_countdown" || key == "prayer_hanafi_asr" || key == "prayer_reminders_enabled" || key == "prayer_reminder_sound" || key == "prayer_alarm_volume_override" || key.startsWith("prayer_reminder_") || key in setOf("show_arabic", "show_translation", "show_words", "show_context", "show_reference", "minimal_layout", "ayah_carousel", "show_wallpaper_clock", "wallpaper_high_contrast", "wallpaper_reduced_motion", "favorites_only") -> editor.putBoolean(key, settings.getBoolean(key))
                     key == TimeNumerals.PREFERENCE_KEY -> { val v = settings.getString(key); require(v in setOf(TimeNumerals.SYSTEM_DEFAULT, TimeNumerals.ARABIC_INDIC)); editor.putString(key, v) }
                 }
+            }
+            if (settings.has(AppearanceColors.PREFERENCE_KEY) && !settings.isNull(AppearanceColors.PREFERENCE_KEY)) {
+                val value = settings.getLong(AppearanceColors.PREFERENCE_KEY)
+                require(value in Int.MIN_VALUE.toLong()..-1L)
+                val color = value.toInt()
+                require(AppearanceColors.isOpaque(color)) { "Invalid wallpaper color" }
+                editor.putString("theme", if (AppearanceColors.isLight(color)) "white" else "black")
             }
             editor.putBoolean("force_refresh", true).apply()
             if (preferences.getBoolean("favorites_only", false) && currentMatches().none { it.key in favoriteKeys() }) {
