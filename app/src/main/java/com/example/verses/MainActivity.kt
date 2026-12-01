@@ -217,7 +217,7 @@ class MainActivity : Activity() {
         pageHost.removeAllViews()
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(4), dp(18), dp(24))
+            setPadding(dp(16), dp(2), dp(16), dp(16))
         }
         when (tab) {
             TAB_HOME -> buildHomePage(content)
@@ -257,8 +257,8 @@ class MainActivity : Activity() {
             TAB_ABOUT to "About"
         )
         val icons = mapOf(
-            TAB_HOME to "⌂", TAB_BROWSE to "۞", TAB_SAVED to "▣", TAB_DUAS to "◉", TAB_PRAYER_HUB to "☼",
-            TAB_MORE to "⋮", TAB_ABOUT to "ⓘ"
+            TAB_HOME to "⌂", TAB_BROWSE to "☷", TAB_SAVED to "▤", TAB_DUAS to "✦", TAB_PRAYER_HUB to "◎",
+            TAB_MORE to "⋯", TAB_ABOUT to "ⓘ"
         )
         navigationItems.removeAllViews()
         tabs.forEach { (tab, label) ->
@@ -1870,7 +1870,7 @@ class MainActivity : Activity() {
     }
 
     private fun buildDuasPage(page: LinearLayout) {
-        addPageTitle(page, "Duas", "Occasion-based supplications with source references.")
+        addPageTitle(page, "Duas", "Choose an occasion to browse supplications.")
         val searchCard = addCard(page, "Find a dua", "Search by occasion, wording, or meaning.")
         val search = EditText(this).apply {
             hint = "Search occasions or words"
@@ -1879,106 +1879,221 @@ class MainActivity : Activity() {
             inputType = InputType.TYPE_CLASS_TEXT
             setTextColor(COLOR_TEXT)
             setHintTextColor(COLOR_SECONDARY)
+            contentDescription = "Search Dua occasions and wording"
         }
         searchCard.addView(search, fullWidthParams())
-        val categories = listOf("All occasions") + duas.map { it.category }.distinct().sorted()
-        val categorySpinner = spinner(categories, 0)
-        searchCard.addView(fieldLabel("Category"))
-        searchCard.addView(categorySpinner)
         val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         searchCard.addView(results)
         var selectedCategory: String? = null
-        val expandedCategories = mutableSetOf<String>()
+        var expandedDuaId: String? = null
+
         fun render() {
-            val query = normalizeReaderSearch(search.text.toString())
             results.removeAllViews()
+            val query = normalizeReaderSearch(search.text.toString())
             val matches = duas.filter { dua ->
-                (selectedCategory == null || dua.category == selectedCategory) &&
-                    (query.isBlank() || normalizeReaderSearch(listOf(
-                        dua.category, dua.occasion, dua.arabic, dua.transliteration,
-                        dua.meaning, dua.sourceReference, dua.notes
-                    ).joinToString(" ")).contains(query))
+                query.isBlank() || normalizeReaderSearch(listOf(
+                    dua.category, dua.occasion, dua.arabic, dua.transliteration,
+                    dua.meaning, dua.sourceReference, dua.notes
+                ).joinToString(" ")).contains(query)
             }
             if (matches.isEmpty()) {
+                selectedCategory = null
+                expandedDuaId = null
                 results.addView(caption("No duas match. Try another occasion or word."))
                 return
             }
-            results.addView(caption("${matches.size} duas in ${matches.map { it.category }.distinct().size} sections. Tap a section to expand it."))
-            val sectionActions = horizontalActions()
-            sectionActions.addView(textButton("Expand all") {
-                expandedCategories.addAll(matches.map { it.category })
-                render()
-            }, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) })
-            sectionActions.addView(textButton("Collapse all") {
-                expandedCategories.clear()
-                render()
-            }, LinearLayout.LayoutParams(0, -2, 1f))
-            results.addView(sectionActions)
-            matches.groupBy { it.category }.toSortedMap().forEach { (category, categoryDuas) ->
-                val section = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                val body = LinearLayout(this).apply {
+
+            val grouped = matches.groupBy { it.category }.toSortedMap()
+            if (selectedCategory?.let { it !in grouped.keys } == true) {
+                selectedCategory = null
+                expandedDuaId = null
+            }
+            results.addView(caption("${matches.size} duas · ${grouped.size} occasions"))
+
+            val screenWidthDp = (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt()
+            val columns = when {
+                screenWidthDp >= 700 -> 4
+                screenWidthDp >= 500 -> 3
+                else -> 2
+            }
+            val gap = dp(6)
+            val side = ((screenWidthDp - dp(32) - gap * (columns - 1)) / columns).coerceIn(dp(112), dp(176))
+            val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            val categories = grouped.entries.toList()
+            categories.forEachIndexed { index, (category, categoryDuas) ->
+                if (index % columns == 0) {
+                    grid.addView(LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.START
+                    }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(5) })
+                }
+                val row = grid.getChildAt(grid.childCount - 1) as LinearLayout
+                val selected = category == selectedCategory
+                val tile = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
-                    visibility = if (selectedCategory == category || category in expandedCategories) View.VISIBLE else View.GONE
+                    gravity = Gravity.CENTER
+                    setPadding(dp(8), dp(8), dp(8), dp(8))
+                    background = rippleRounded(duaCategoryColor(category), 0, if (selected) Color.WHITE else null)
+                    isClickable = true
+                    isFocusable = true
+                    isSelected = selected
+                    contentDescription = "${if (selected) "Close" else "Open"} $category, ${categoryDuas.size} supplications"
+                    setOnClickListener {
+                        selectedCategory = if (selectedCategory == category) null else category
+                        expandedDuaId = null
+                        render()
+                    }
                 }
-                val header = secondaryButton("${if (body.visibility == View.VISIBLE) "▾" else "▸"}  $category · ${categoryDuas.size} duas") { }
-                header.contentDescription = "${if (body.visibility == View.VISIBLE) "Collapse" else "Expand"} $category duas"
-                header.setOnClickListener {
-                    body.visibility = if (body.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-                    if (body.visibility == View.VISIBLE) expandedCategories.add(category) else expandedCategories.remove(category)
-                    header.text = "${if (body.visibility == View.VISIBLE) "▾" else "▸"}  $category · ${categoryDuas.size} duas"
-                    header.contentDescription = "${if (body.visibility == View.VISIBLE) "Collapse" else "Expand"} $category duas"
+                tile.addView(TextView(this).apply {
+                    text = duaCategoryIcon(category)
+                    textSize = 26f
+                    gravity = Gravity.CENTER
+                    setTextColor(Color.WHITE)
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }, LinearLayout.LayoutParams(-1, dp(34)))
+                tile.addView(TextView(this).apply {
+                    text = category
+                    textSize = 12f
+                    gravity = Gravity.CENTER
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    setTextColor(Color.WHITE)
+                    maxLines = 2
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                })
+                tile.addView(TextView(this).apply {
+                    text = if (selected) "SELECTED · ${categoryDuas.size}" else "${categoryDuas.size} duas"
+                    textSize = 10f
+                    gravity = Gravity.CENTER
+                    setTextColor(0xFFE8F0EA.toInt())
+                    setPadding(0, dp(2), 0, 0)
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                })
+                row.addView(tile, LinearLayout.LayoutParams(side, side).apply {
+                    if (index % columns != 0) leftMargin = gap
+                })
+            }
+            val remainder = categories.size % columns
+            if (remainder != 0) {
+                val row = grid.getChildAt(grid.childCount - 1) as LinearLayout
+                repeat(columns - remainder) { row.addView(Space(this), LinearLayout.LayoutParams(side, 1)) }
+            }
+            results.addView(grid)
+
+            val activeCategory = selectedCategory
+            if (activeCategory == null) {
+                results.addView(caption("Tap a category square to open its list. Dua text stays hidden until you choose an entry."))
+                return
+            }
+
+            val categoryDuas = grouped[activeCategory].orEmpty()
+            val listHeader = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(4), 0, 0)
+            }
+            listHeader.addView(TextView(this).apply {
+                text = "$activeCategory · ${categoryDuas.size}"
+                textSize = 16f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setTextColor(COLOR_TEXT)
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            listHeader.addView(textButton("All occasions") {
+                selectedCategory = null
+                expandedDuaId = null
+                render()
+            })
+            results.addView(listHeader, fullWidthParams())
+
+            categoryDuas.forEach { dua ->
+                val expanded = expandedDuaId == dua.id
+                val entry = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                val row = TextView(this).apply {
+                    text = "${if (expanded) "▾" else "›"}  ${dua.occasion}"
+                    textSize = 14f
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    setTextColor(COLOR_TEXT)
+                    gravity = Gravity.CENTER_VERTICAL
+                    minHeight = dp(48)
+                    setPadding(dp(4), dp(4), dp(4), dp(4))
+                    isClickable = true
+                    isFocusable = true
+                    contentDescription = "${if (expanded) "Collapse" else "Expand"} ${dua.occasion}"
+                    background = rippleRounded(Color.TRANSPARENT, 0, null)
+                    setOnClickListener {
+                        expandedDuaId = if (expandedDuaId == dua.id) null else dua.id
+                        render()
+                    }
                 }
-                section.addView(header, fullWidthParams())
-                section.addView(body)
-                categoryDuas.forEach { dua ->
-                    val duaCard = addCard(body, dua.occasion, category)
-                    duaCard.addView(TextView(this).apply {
+                entry.addView(row, fullWidthParams())
+                if (expanded) {
+                    val detail = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(10), dp(4), dp(10), dp(6))
+                    }
+                    detail.addView(TextView(this).apply {
                         text = dua.arabic
-                        textSize = 24f
+                        textSize = 23f
                         textDirection = View.TEXT_DIRECTION_RTL
                         gravity = Gravity.CENTER
                         setTextColor(COLOR_TEXT)
-                        setLineSpacing(0f, 1.2f)
-                        setPadding(0, dp(8), 0, dp(8))
-                    })
-                    if (dua.transliteration.isNotBlank()) duaCard.addView(caption(dua.transliteration))
-                    duaCard.addView(TextView(this).apply {
-                        text = dua.meaning
-                        textSize = 15f
-                        setTextColor(COLOR_TEXT)
                         setLineSpacing(0f, 1.15f)
+                        setPadding(0, dp(4), 0, dp(4))
                     })
-                    duaCard.addView(caption("${dua.sourceReference} · ${dua.status}"))
-                    if (dua.notes.isNotBlank()) duaCard.addView(textButton("Context and wording note") {
-                        AlertDialog.Builder(this).setTitle(dua.occasion)
+                    if (dua.transliteration.isNotBlank()) detail.addView(caption(dua.transliteration))
+                    detail.addView(TextView(this).apply {
+                        text = dua.meaning
+                        textSize = 14f
+                        setTextColor(COLOR_TEXT)
+                        setLineSpacing(0f, 1.1f)
+                    })
+                    detail.addView(caption("${dua.sourceReference} · ${dua.status}"))
+                    if (dua.notes.isNotBlank()) detail.addView(textButton("Context note") {
+                        AlertDialog.Builder(this@MainActivity).setTitle(dua.occasion)
                             .setMessage(dua.notes)
                             .setPositiveButton("Done", null)
                             .show()
                     }, fullWidthParams())
-                    duaCard.addView(textButton("Open cited source") {
+                    detail.addView(textButton("Open cited source") {
                         runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(dua.sourceUrl))) }
-                            .onFailure { Toast.makeText(this, "Unable to open the source link.", Toast.LENGTH_SHORT).show() }
+                            .onFailure { Toast.makeText(this@MainActivity, "Unable to open the source link.", Toast.LENGTH_SHORT).show() }
                     }, fullWidthParams())
+                    entry.addView(detail)
                 }
-                results.addView(section)
+                results.addView(entry, fullWidthParams())
+                if (dua != categoryDuas.last()) {
+                    results.addView(View(this).apply { setBackgroundColor(COLOR_BORDER) }, LinearLayout.LayoutParams(-1, dp(1)))
+                }
             }
         }
-        categorySpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            private var first = true
-            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                if (first) { first = false; return }
-                selectedCategory = categories[position].takeUnless { it == "All occasions" }
-                render()
-            }
-        }
+
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = render()
             override fun afterTextChanged(s: Editable?) = Unit
         })
-        searchCard.addView(caption("Qur’anic passages and hadith entries are identified separately; see each source for its wording and grading."))
         render()
+    }
+
+    private fun duaCategoryColor(category: String): Int = when (category.lowercase(Locale.ROOT)) {
+        "daily routine" -> Color.rgb(47, 83, 71)
+        "home" -> Color.rgb(55, 81, 110)
+        "mosque" -> Color.rgb(90, 67, 112)
+        "travel" -> Color.rgb(139, 83, 54)
+        "wellbeing" -> Color.rgb(126, 67, 75)
+        "everyday moments" -> Color.rgb(49, 91, 98)
+        "fasting" -> Color.rgb(105, 84, 43)
+        else -> Color.rgb(62, 79, 71)
+    }
+
+    private fun duaCategoryIcon(category: String): String = when (category.lowercase(Locale.ROOT)) {
+        "daily routine" -> "◷"
+        "home" -> "⌂"
+        "mosque" -> "✦"
+        "travel" -> "↗"
+        "wellbeing" -> "+"
+        "everyday moments" -> "☼"
+        "fasting" -> "☾"
+        else -> "•"
     }
 
     private fun buildAboutPage(page: LinearLayout) {
@@ -2884,7 +2999,7 @@ class MainActivity : Activity() {
             textSize = 26f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(COLOR_TEXT)
-            setPadding(0, dp(10), 0, dp(4))
+            setPadding(0, dp(8), 0, dp(3))
         })
         if (subtitle.isNotBlank()) {
             page.addView(TextView(this).apply {
@@ -2893,7 +3008,7 @@ class MainActivity : Activity() {
                 setTextColor(COLOR_SECONDARY)
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
-                setPadding(0, 0, 0, dp(14))
+                setPadding(0, 0, 0, dp(9))
             })
         }
     }
@@ -2906,11 +3021,11 @@ class MainActivity : Activity() {
     ): LinearLayout {
         if (parent.childCount > 0) {
             parent.addView(View(this).apply { setBackgroundColor(COLOR_BORDER) },
-                LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(4) })
+                LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(2) })
         }
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(14), 0, dp(14))
+            setPadding(0, dp(8), 0, dp(8))
             background = null
             elevation = 0f
         }
@@ -2966,7 +3081,7 @@ class MainActivity : Activity() {
         text = value
         textSize = 12f
         setTextColor(COLOR_SECONDARY)
-        setPadding(0, dp(6), 0, dp(6))
+        setPadding(0, dp(4), 0, dp(4))
     }
 
     private fun fieldLabel(value: String): TextView = TextView(this).apply {
@@ -2974,7 +3089,7 @@ class MainActivity : Activity() {
         textSize = 13f
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         setTextColor(COLOR_TEXT)
-        setPadding(0, dp(8), 0, dp(4))
+        setPadding(0, dp(6), 0, dp(2))
     }
 
     private fun spinner(labels: List<String>, selected: Int): android.widget.Spinner {
@@ -3151,8 +3266,8 @@ class MainActivity : Activity() {
     }
 
     private fun fullWidthParams(): LinearLayout.LayoutParams = LinearLayout.LayoutParams(-1, -2).apply {
-        topMargin = dp(6)
-        bottomMargin = dp(4)
+        topMargin = dp(4)
+        bottomMargin = dp(2)
     }
 
     private fun rounded(fill: Int, radiusDp: Int, stroke: Int?): GradientDrawable = GradientDrawable().apply {

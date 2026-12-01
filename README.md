@@ -47,7 +47,7 @@ The app does not claim to set a requested screen directly. Android’s wallpaper
 - **Topics**, **Dictionary**, and **Stats** remain available from **More** so the primary navigation stays focused.
 - Bookmark an ayah to save and queue it for the next wallpaper refresh. The **Library** also supports pins, personal notes and tags, and named collections.
 - **Stats** for marked ayahs, daily reading, time spent in the reader, reading streaks, and an optional private prayed-today check-in.
-- Eighteen occasion-based Duas grouped into collapsed sections so the full list is not displayed at once; each section expands to show Arabic, meaning, source links, and concise notes where a wording or context caveat matters.
+- Eighteen occasion-based Duas start as compact colored category squares with simple symbols and counts. Choose a category, then expand one entry at a time to see its Arabic, meaning, source link, and any concise context note.
 - Adjustable refresh intervals from each screen wake to once a day. The timer runs only while Android reports the wallpaper as visible; elapsed time is checked when the wallpaper becomes visible again.
 - Optional eight-second translation pages for long ayahs. When the selected translation takes more than four lines, it advances in pages while the complete Arabic ayah remains on screen.
 - Optional minimal layout that hides word cards and Surah context without changing their individual saved display settings.
@@ -62,11 +62,11 @@ The app does not claim to set a requested screen directly. Android’s wallpaper
 
 ## UI and UX design system
 
-The app uses reusable native Android views, compact spacing, high-contrast colors, accessible touch targets, and relevant icon labels in the bottom navigation. The header has no repeated app-name banner or sidebar; a horizontally swipeable bottom navigation provides **Home, Qur’an, Library, Duas, Prayer & Qibla, More,** and **About**. Topics, Dictionary, and Stats are grouped under More. Prayer and Qibla open together, while More contains Widgets, Wallpaper, Hijri Calendar, discovery tools, and About.
+The app uses reusable native Android views, tightened shared spacing, high-contrast colors, accessible touch targets, and a simplified set of relevant symbols in the bottom navigation and Dua category grid. The header has no repeated app-name banner or sidebar; a horizontally swipeable bottom navigation provides **Home, Qur’an, Library, Duas, Prayer & Qibla, More,** and **About**. Topics, Dictionary, and Stats are grouped under More. Prayer and Qibla open together, while More contains Widgets, Wallpaper, Hijri Calendar, discovery tools, and About.
 
 Buttons and section dividers use simple square corners. Home is the default destination except for direct prayer-times entry; advanced prayer calculations and settings remain available behind a compact settings disclosure.
 
-Cards keep routine copy short and show accuracy or privacy caveats where they matter. Detailed Dua notes and citations are available with each entry; less-common prayer controls remain in the advanced settings section.
+Sections keep routine copy short and avoid stacking decorative cards. Dua categories are square tiles; their entry list is compact, with one expanded detail at a time. Detailed notes and citations remain available with each entry; less-common prayer controls remain in the advanced settings section.
 
 Prayer rows use prayer-specific symbols, including Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha, and Jumu’ah. The current prayer uses a filled state, the next prayer uses an outlined state, and the dashboard shows the next-prayer countdown. The saved profile name is shown before coordinate detail, and **Change location** opens and scrolls to the location editor. Prayer offsets use sliders rather than text fields. Android notification permission, settings, and channels remain authoritative; on Android 8 and later, each selected tone uses its own notification channel because channel sound cannot be changed after creation.
 
@@ -110,7 +110,7 @@ The **Qur’an** reader searches Arabic, transliteration, English, Malayalam, an
 
 **Topics** provides suggested thematic browsing, not tafsir. **Dictionary** searches word-level Arabic, transliteration, and English glosses. **Library** stores bookmarks, pins, notes, tags, and collections on the device. Backups include those Library items and selected settings, but are unencrypted and exclude saved coordinates. **Stats** count an ayah when the user marks it as read; reading time measures time while the Qur’an reader is open, and the prayer check-in is self-reported.
 
-The Duas section groups eighteen sourced entries by occasion. It distinguishes Qur’an text from reported supplications and retains relevant context notes—for example, Qur’an 24:61 instructs entrants to exchange greetings but does not prescribe an exact spoken formula, and Bukhari 5376 instructs mentioning Allah before eating without prescribing a standalone formula. See [QURAN_DATA_SOURCES.md](QURAN_DATA_SOURCES.md) for links and attribution.
+The Duas section groups eighteen sourced entries by occasion in a compact colored-tile grid. Entries remain collapsed until selected, and only one entry’s full detail is expanded at a time. It distinguishes Qur’an text from reported supplications and retains relevant context notes—for example, Qur’an 24:61 instructs entrants to exchange greetings but does not prescribe an exact spoken formula, and Bukhari 5376 instructs mentioning Allah before eating without prescribing a standalone formula. See [QURAN_DATA_SOURCES.md](QURAN_DATA_SOURCES.md) for links and attribution.
 
 ## Use the home-screen widget
 
