@@ -6,13 +6,13 @@ Built by [Mohamed Afnnan](https://github.com/mohamedafnnan).
 
 ## Download the APK
 
-**[Download the latest APK from the successful build](https://github.com/mohamedafnnan/verse-on-unlock/actions/runs/46462908142)**
+**[Download the latest APK from the successful build](https://github.com/mohamedafnnan/verse-on-unlock/actions/runs/46575418733)**
 
 On that page, scroll to **Artifacts**, download **verse-on-unlock-apk**, and extract the ZIP file to get `app-debug.apk`.
 
 ## Install the APK
 
-1. Open the [successful Build APK run](https://github.com/mohamedafnnan/verse-on-unlock/actions/runs/46462908142), or use the [Actions page](https://github.com/mohamedafnnan/verse-on-unlock/actions/workflows/build.yml) for newer builds.
+1. Open the [successful Build APK run](https://github.com/mohamedafnnan/verse-on-unlock/actions/runs/46575418733), or use the [Actions page](https://github.com/mohamedafnnan/verse-on-unlock/actions/workflows/build.yml) for newer builds.
 2. Scroll to **Artifacts** and download **verse-on-unlock-apk**.
 3. Extract the downloaded ZIP file.
 4. Open `app-debug.apk` on your Android phone and install it.
@@ -45,7 +45,7 @@ The app does not claim to set a requested screen directly. Android’s wallpaper
 - Topic-tag feedback can be flagged and stays on the phone until the user explicitly shares it through Android’s share menu.
 - A resizable 2×2 or wider home-screen verse widget with the selected translation and a **New ayah** action.
 - A responsive shared safe area that centers and adapts the Arabic verse and selected translation across phone sizes and orientations.
-- Two selectable solid background colors: Black and White, with automatically contrasting text.
+- Two selectable solid background colors: Black and White, with automatically contrasting text. These are the only wallpaper background choices currently supported; both work offline.
 - A custom Verse on Unlock launcher icon and an in-app link to the source repository.
 
 ## UI and UX design system
@@ -60,7 +60,7 @@ The word-by-word glosses remain English in either translation mode. The Surah-wi
 
 The wallpaper uses Android bidirectional text shaping: Arabic is laid out right-to-left, while English and Malayalam translations are laid out left-to-right. Both blocks are measured inside the same responsive safe area and centered independently, so mixed-script text does not inherit the wrong alignment. The bundled Noto Sans Malayalam font is used for Malayalam output.
 
-Arabic and the selected translation are the primary content. Optional Surah context, word-by-word cards, and the reference are removed first when vertical space is tight. Long translations can be paged in readable sections while the complete Arabic ayah remains visible. The wallpaper also supports minimal layout, reduced motion, text scaling, Arabic-Indic clock numerals, contrast-aware backgrounds, and bundled image themes.
+Arabic and the selected translation are the primary content. Optional Surah context, word-by-word cards, and the reference are removed first when vertical space is tight. Long translations can be paged in readable sections while the complete Arabic ayah remains visible. The wallpaper also supports minimal layout, reduced motion, text scaling, Arabic-Indic clock numerals, and contrast-aware Black or White backgrounds.
 
 The same language choice is available in the home-screen verse widget. Malayalam widget layouts use dedicated static resources so the script remains readable on compact and wide widget sizes.
 
