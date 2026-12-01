@@ -365,12 +365,8 @@ class MainActivity : Activity() {
         displayCard.addView(translationLanguageSpinner())
         displayCard.addView(caption("Arabic and the selected translation keep priority when space is tight. Word-by-word glosses remain in English."))
 
-        val appearanceCard = addCard(page, "Background", "Text color adjusts to contrast with the selected background.")
-        val backgroundThemes = listOf(
-            "black" to "Black", "white" to "White", "green_geometric" to "Emerald geometry",
-            "sand_geometric" to "Sand geometry", "dark_geometric" to "Night geometry", "mosque_dusk" to "Mosque at dusk"
-        )
-        backgroundThemes.chunked(2).forEach { themeRow ->
+        val appearanceCard = addCard(page, "Background", "Choose a solid background; the verse text automatically switches to a readable contrast.")
+        listOf("black" to "Black", "white" to "White").chunked(2).forEach { themeRow ->
             val backgroundRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             themeRow.forEach { (key, label) ->
                 val selected = preferences.getString("theme", "black") == key
@@ -378,8 +374,8 @@ class MainActivity : Activity() {
                     text = label
                     isAllCaps = false
                     textSize = 12f
-                    setTextColor(if (key == "white" || key == "sand_geometric") COLOR_GREEN else Color.WHITE)
-                    background = rounded(if (key == "white" || key == "sand_geometric") Color.WHITE else COLOR_GREEN, 16, COLOR_BORDER)
+                    setTextColor(if (key == "white") COLOR_GREEN else Color.WHITE)
+                    background = rounded(if (key == "white") Color.WHITE else COLOR_GREEN, 16, COLOR_BORDER)
                     minHeight = dp(48)
                     setOnClickListener {
                         preferences.edit().putString("theme", key).putBoolean("force_refresh", true).apply()
@@ -391,7 +387,7 @@ class MainActivity : Activity() {
             }
             appearanceCard.addView(backgroundRow)
         }
-        appearanceCard.addView(caption("Bundled image themes are licensed from Unsplash; the app darkens them to help keep verse text legible."))
+        appearanceCard.addView(caption("Black and White are available offline and keep the Arabic verse and translation easy to read across phone sizes."))
         appearanceCard.addView(fieldLabel("General app and Latin-text font"))
         addPreferenceSpinner(appearanceCard, listOf("sans" to "Sans-serif", "serif" to "Serif", "monospace" to "Monospace"), "general_font_family", "sans")
 
@@ -1470,7 +1466,10 @@ class MainActivity : Activity() {
                     key.startsWith("prayer_offset_") -> { val v = settings.getInt(key); require(v in -30..30); editor.putInt(key, v) }
                     key.startsWith("prayer_reminder_lead_") -> { val v = settings.getInt(key); require(v in 0..60); editor.putInt(key, v) }
                     key.startsWith("mosque_") -> editor.putString(key, settings.getString(key).take(120))
-                    key == "theme" -> { val v = settings.getString(key); require(v in setOf("black", "white")); editor.putString(key, v) }
+                    key == "theme" -> {
+                        val value = settings.getString(key)
+                        editor.putString(key, if (value == "white") "white" else "black")
+                    }
                     key == "prayer_widget_countdown" || key == "prayer_hanafi_asr" || key == "prayer_reminders_enabled" || key == "prayer_reminder_sound" || key == "prayer_alarm_volume_override" || key.startsWith("prayer_reminder_") || key in setOf("show_arabic", "show_translation", "show_words", "show_context", "show_reference", "minimal_layout", "ayah_carousel", "show_wallpaper_clock", "wallpaper_high_contrast", "wallpaper_reduced_motion", "favorites_only") -> editor.putBoolean(key, settings.getBoolean(key))
                     key == TimeNumerals.PREFERENCE_KEY -> { val v = settings.getString(key); require(v in setOf(TimeNumerals.SYSTEM_DEFAULT, TimeNumerals.ARABIC_INDIC)); editor.putString(key, v) }
                 }
