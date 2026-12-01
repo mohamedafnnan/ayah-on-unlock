@@ -58,7 +58,9 @@ The app does not claim to set a requested screen directly. Android’s wallpaper
 
 The app UI follows the Android-oriented `muapi-ui-design` approach: reusable atoms and cards, an 8-point spacing rhythm, high-contrast color tokens, and touch targets sized for comfortable one-handed use. The shared native view helpers keep the Home, Wallpaper, Browse, Saved, Widgets, Prayer Times, Qibla, and Calendar screens visually consistent without introducing a separate UI framework.
 
-The implementation includes a compact app header, a grouped sidebar menu with Home, Quran, Widgets, and Prayer sections, clearer page-title hierarchy, elevated surface cards, consistent 48dp controls, and accessible selected-state feedback. Home is the default launch destination unless the app is opened directly for prayer times. Arabic, Malayalam, and English content remains supported by the existing language-aware layouts.
+The implementation includes a compact app header, a grouped sidebar menu with Home, Quran, Widgets, and Prayer sections, clearer page-title hierarchy, flat section blocks instead of a wall of cards, compact 48dp controls, and accessible selected-state feedback. Home is the default launch destination unless the app is opened directly for prayer times. Arabic, Malayalam, and English content remains supported by the existing language-aware layouts.
+
+The Prayer Times screen uses an icon-first reminder row. Tap a prayer’s sound icon to cycle sound, vibration, and off. Long-press the icon to open that prayer’s lead-time, tone, and inclusion settings. This keeps the common action visible while moving detailed controls out of the default view.
 
 The word-by-word glosses remain English in either translation mode. The Surah-wide theme is broad English chapter-level context, not an ayah-specific explanation, tafsir, translation explanation, historical occasion of revelation, or Malayalam translation.
 
