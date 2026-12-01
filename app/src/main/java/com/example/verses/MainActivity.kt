@@ -817,7 +817,7 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Mosque differences applied as prayer offsets.", Toast.LENGTH_SHORT).show()
         }, fullWidthParams())
 
-        val reminderCard = addCard(page, "Prayer reminders", "Tap an icon to cycle sound, vibration, or off. Hold it for more settings.")
+        val reminderCard = addCard(page, "Prayer reminders", "Tap a prayer to include or skip it. Hold for its settings.")
         val reminderEnabled = preferences.getBoolean("prayer_reminders_enabled", false)
         val reminderToggle = CheckBox(this).apply {
             text = "Reminders"
@@ -839,6 +839,7 @@ class MainActivity : Activity() {
             }
         }
         reminderCard.addView(reminderToggle)
+        reminderCard.addView(settingToggle("Play sound for prayer reminders", "prayer_reminder_sound", true))
         listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha").forEach { name ->
             reminderCard.addView(prayerReminderControl(name))
         }
@@ -1382,32 +1383,17 @@ class MainActivity : Activity() {
             background = rounded(Color.TRANSPARENT, 14, null)
         }
         fun updateIcon() {
-            val sound = preferences.getBoolean("prayer_alarm_sound_$key", true)
-            val vibrate = preferences.getBoolean("prayer_alarm_vibrate_$key", false)
-            icon.text = when {
-                sound && vibrate -> "🔔"
-                sound -> "🔔"
-                vibrate -> "〰"
-                else -> "○"
+            val included = preferences.getBoolean("prayer_reminder_$key", true)
+            icon.text = if (included) "✓" else "○"
+            icon.contentDescription = if (included) {
+                "$name reminder included. Tap to skip. Hold for settings."
+            } else {
+                "$name reminder skipped. Tap to include. Hold for settings."
             }
-            val state = when {
-                sound && vibrate -> "sound and vibration"
-                sound -> "sound"
-                vibrate -> "vibration"
-                else -> "off"
-            }
-            icon.contentDescription = "$name reminder $state. Tap to change. Hold for settings."
         }
         icon.setOnClickListener {
-            val sound = preferences.getBoolean("prayer_alarm_sound_$key", true)
-            val vibrate = preferences.getBoolean("prayer_alarm_vibrate_$key", false)
-            val editor = preferences.edit()
-            when {
-                sound && !vibrate -> editor.putBoolean("prayer_alarm_sound_$key", false).putBoolean("prayer_alarm_vibrate_$key", true)
-                !sound && vibrate -> editor.putBoolean("prayer_alarm_sound_$key", false).putBoolean("prayer_alarm_vibrate_$key", false)
-                else -> editor.putBoolean("prayer_alarm_sound_$key", true).putBoolean("prayer_alarm_vibrate_$key", false)
-            }
-            editor.apply()
+            val included = preferences.getBoolean("prayer_reminder_$key", true)
+            preferences.edit().putBoolean("prayer_reminder_$key", !included).apply()
             updateIcon()
             PrayerReminderScheduler.schedule(this)
         }
@@ -1606,7 +1592,7 @@ class MainActivity : Activity() {
         "prayer_alarm_volume_override", "prayer_alarm_volume_percent", "prayer_widget_size", "prayer_widget_style", "prayer_widget_countdown",
         "mosque_timetable_name", "mosque_time_fajr", "mosque_time_dhuhr", "mosque_time_asr", "mosque_time_maghrib", "mosque_time_isha"
     ) + listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha").flatMap { name ->
-        listOf(PrayerSchedule.offsetKey(name), "prayer_reminder_${name.lowercase()}", PrayerReminderScheduler.leadKey(name))
+        listOf(PrayerSchedule.offsetKey(name), "prayer_reminder_${name.lowercase()}", PrayerReminderScheduler.leadKey(name), "prayer_tone_${name.lowercase()}")
     }
 
     private fun backupDefaultPreference(key: String): Any = when {
@@ -1618,6 +1604,7 @@ class MainActivity : Activity() {
         key == TimeNumerals.PREFERENCE_KEY -> TimeNumerals.SYSTEM_DEFAULT
         key == "prayer_calculation_method" -> "MUSLIM_WORLD_LEAGUE"
         key == "prayer_high_latitude_rule" -> "MIDDLE_OF_THE_NIGHT"
+        key.startsWith("prayer_tone_") -> "DEFAULT"
         key == "prayer_alarm_volume_percent" -> 50
         key == "prayer_widget_size" -> "compact"
         key == "prayer_widget_style" -> "dark"
