@@ -18,7 +18,7 @@ On that page, scroll to **Artifacts**, download **verse-on-unlock-apk**, and ext
 4. Open `app-debug.apk` on your Android phone and install it.
 5. If Android asks, allow your browser or file manager to **install unknown apps**. This is only needed because the APK is downloaded directly rather than through Google Play.
 
-The APK is a debug build for personal testing. It does not require an account, internet connection, overlay permission, notification permission, or an always-running background service.
+The APK is a debug build for personal testing. Quran content, translations, prayer calculations, Qibla bearing, and the Hijri calendar work offline. Location, notification, and notification-policy permissions are optional and are requested only for the related features; the app does not require an account, overlay permission, or an always-running background service.
 
 ## Set it as your wallpaper
 
@@ -48,7 +48,21 @@ The app does not claim to set a requested screen directly. Android’s wallpaper
 - Two selectable solid background colors: Black and White, with automatically contrasting text.
 - A custom Verse on Unlock launcher icon and an in-app link to the source repository.
 
+## UI and UX design system
+
+The app UI follows the Android-oriented `muapi-ui-design` approach: reusable atoms and cards, an 8-point spacing rhythm, high-contrast color tokens, and touch targets sized for comfortable one-handed use. The shared native view helpers keep the Wallpaper, Browse, Saved, Prayer Times, Qibla, and Calendar screens visually consistent without introducing a separate UI framework.
+
+The implementation includes a calmer two-level app header, clearer page-title hierarchy, elevated surface cards, consistent 48dp controls, more legible spinner fields, and a persistent bottom navigation bar with selected-state feedback and accessibility descriptions. Arabic, Malayalam, and English content remains supported by the existing language-aware layouts; these changes improve hierarchy and interaction clarity without changing content behavior.
+
 The word-by-word glosses remain English in either translation mode. The Surah-wide theme is broad English chapter-level context, not an ayah-specific explanation, tafsir, translation explanation, historical occasion of revelation, or Malayalam translation.
+
+## Arabic and translation layout
+
+The wallpaper uses Android bidirectional text shaping: Arabic is laid out right-to-left, while English and Malayalam translations are laid out left-to-right. Both blocks are measured inside the same responsive safe area and centered independently, so mixed-script text does not inherit the wrong alignment. The bundled Noto Sans Malayalam font is used for Malayalam output.
+
+Arabic and the selected translation are the primary content. Optional Surah context, word-by-word cards, and the reference are removed first when vertical space is tight. Long translations can be paged in readable sections while the complete Arabic ayah remains visible. The wallpaper also supports minimal layout, reduced motion, text scaling, Arabic-Indic clock numerals, contrast-aware backgrounds, and bundled image themes.
+
+The same language choice is available in the home-screen verse widget. Malayalam widget layouts use dedicated static resources so the script remains readable on compact and wide widget sizes.
 
 ## Customizing the wallpaper
 
@@ -61,6 +75,18 @@ Refresh timing applies while the wallpaper is visible. The timer pauses when hid
 All visible text is measured and centered within the same safe area. Arabic uses right-to-left shaping; both English and Malayalam translations use left-to-right shaping. Malayalam text uses the bundled Noto Sans Malayalam font and wraps within the safe width. Long primary text adapts to fit rather than being intentionally truncated. When vertical space is tight, optional sections are removed in priority order: context first, then word cards, then the reference. The Arabic verse and selected translation retain priority.
 
 The wallpaper itself does **not** display the app title. The visible Arabic word tokens come from the verified full ayah text rather than private-use font glyphs. English word glosses remain attributed to the word-by-word source package documented below.
+
+## Prayer times, Qibla, and reminders
+
+The Prayer Times tab calculates Fajr, Dhuhr, Asr, Maghrib, and Isha on-device using the bundled Adhan Java library. You can use a one-time device location, enter coordinates manually, save named location profiles, select a calculation method and high-latitude rule, choose Shafi or Hanafi Asr, and apply manual offsets. The app does not fetch a mosque timetable or send coordinates to a server.
+
+You can enter a local mosque timetable for comparison and optionally apply the displayed differences as bounded offsets. A separate next-prayer widget supports compact or expanded presentation, dark or light styling, and an approximate countdown; Android controls its refresh timing.
+
+Prayer reminders use inexact Android alarms and are therefore best-effort. You can choose which prayers to remind about, choose a lead time and notification tone, and optionally request a temporary alarm-volume override. Android notification settings, Do Not Disturb, battery restrictions, and device scheduling remain authoritative.
+
+The Qibla compass uses the selected coordinates to calculate the true-north bearing to the Kaaba and combines that bearing with the phone’s orientation sensors. Hold the phone flat and calibrate it away from magnets or metal. Sensor accuracy and location accuracy vary by device, so the compass is an estimate rather than a 100% guarantee.
+
+The app also includes an offline Hijri-date view. Observance dates are informational estimates and can differ from local moon-sighting decisions.
 
 ## Use the home-screen widget
 
@@ -90,7 +116,7 @@ To install a newer version, download the newest successful APK from the [Build A
 
 ## Build from source
 
-The project is a standard Android Gradle project. GitHub Actions builds the debug APK automatically with Java 17, Gradle 8.7, and Android Gradle Plugin 8.5.2. To build locally with Gradle installed:
+The project is a standard Android Gradle project. GitHub Actions builds the debug APK automatically with Java 17, Gradle 8.7, Android Gradle Plugin 8.5.2, and Adhan Java 1.2.1. To build locally with Gradle installed:
 
 ```bash
 gradle assembleDebug

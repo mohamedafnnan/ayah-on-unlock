@@ -19,3 +19,7 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 }
+
+dependencies {
+    implementation("com.batoulapps:adhan:1.2.1")
+}
