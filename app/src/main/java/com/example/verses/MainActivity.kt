@@ -141,7 +141,7 @@ class MainActivity : Activity() {
             setFadingEdgeLength(dp(16))
             overScrollMode = View.OVER_SCROLL_NEVER
             setBackgroundColor(Color.WHITE)
-            addView(navigationItems, HorizontalScrollView.LayoutParams(-2, -1))
+            addView(navigationItems, ViewGroup.LayoutParams(-2, -1))
         }
         val bottomNavigation = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -2363,7 +2363,7 @@ class MainActivity : Activity() {
             }.toSet()
             val collectionObject = root.optJSONObject("collections") ?: JSONObject()
             require(collectionObject.length() <= 100) { "Too many collections" }
-            val parsedCollections = buildMap {
+            val parsedCollections = buildMap<String, Set<String>> {
                 val names = collectionObject.keys()
                 while (names.hasNext()) {
                     val originalName = names.next()
