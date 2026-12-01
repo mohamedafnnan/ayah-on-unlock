@@ -412,13 +412,13 @@ class MainActivity : Activity() {
                 if (applyFilters(topicId, surahs)) updateSelectionSummary(summary, examples)
             }
         }
-        selectionCard.addView(secondaryButton("Browse matching ayahs") { showTab(TAB_BROWSE) }, fullWidthParams())
+        selectionCard.addView(textButton("Browse matching ayahs") { showTab(TAB_BROWSE) }, fullWidthParams())
         selectionCard.addView(caption("Topic labels are community suggestions, not tafsir; some tags may be imperfect."))
 
         val favoritesCard = addCard(page, "Favorites", "Save ayahs from Browse, then optionally use only saved ayahs in rotation.")
         favoritesCard.addView(caption("${favoriteKeys().size} saved ayahs"))
         addFavoritesOnlyControl(favoritesCard)
-        favoritesCard.addView(secondaryButton("View saved ayahs") { showTab(TAB_SAVED) }, fullWidthParams())
+        favoritesCard.addView(textButton("View saved ayahs") { showTab(TAB_SAVED) }, fullWidthParams())
 
         val displayCard = addCard(page, "Wallpaper layout", "Keep it simple, or show the learning details you use.")
         displayCard.addView(settingToggle("Arabic verse", "show_arabic", true))
@@ -492,10 +492,10 @@ class MainActivity : Activity() {
         aboutCard.addView(secondaryButton("Report a possible verse or translation issue") { reportTextIssue() }, fullWidthParams())
         aboutCard.addView(caption("Reports open Android’s share sheet; nothing is sent unless you choose an app and share."))
         aboutCard.addView(caption("Prayer-time calculations use Adhan Java 1.2.1 under the MIT license; its notice is bundled with the app."))
-        aboutCard.addView(secondaryButton("View Quran data and translation sources") {
+        aboutCard.addView(textButton("Quran data and sources") {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/mohamedafnnan/verse-on-unlock/blob/main/QURAN_DATA_SOURCES.md")))
         }, fullWidthParams())
-        aboutCard.addView(secondaryButton("View source code on GitHub") {
+        aboutCard.addView(textButton("View source on GitHub") {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/mohamedafnnan/verse-on-unlock")))
         }, fullWidthParams())
     }
@@ -549,7 +549,7 @@ class MainActivity : Activity() {
             else Toast.makeText(this, "Set valid coordinates and enter a profile name first. Up to 20 locations are supported.", Toast.LENGTH_LONG).show()
         }, fullWidthParams())
         page.addView(primaryButton("Open Qibla compass") { showTab(TAB_QIBLA) }, fullWidthParams())
-        page.addView(secondaryButton("Islamic calendar and upcoming events") { showTab(TAB_CALENDAR) }, fullWidthParams())
+        page.addView(textButton("Islamic calendar and events") { showTab(TAB_CALENDAR) }, fullWidthParams())
 
         val settingsCard = addCard(page, "Calculation settings", "Choose the convention used by your local mosque or community.")
         val methodOptions = listOf(
@@ -838,15 +838,15 @@ class MainActivity : Activity() {
         qiblaStatusView = caption("Checking compass sensor…")
         card.addView(qiblaStatusView)
         card.addView(caption("Compass accuracy is not guaranteed. Local magnetic interference, nearby metal or magnets, device calibration, and location accuracy can all affect the result. This is a helpful estimate, not a 100% certainty or a substitute for trusted local guidance."))
-        card.addView(secondaryButton("Calibration tip") {
+        card.addView(textButton("Calibration tip") {
             Toast.makeText(this, "Move the phone slowly in a figure-eight, away from magnets and metal, then check the direction again.", Toast.LENGTH_LONG).show()
         }, fullWidthParams())
-        card.addView(secondaryButton("Open route map to the Kaaba") {
+        card.addView(textButton("Open route map") {
             val url = "https://maps.google.com/maps?saddr=${coords.first},${coords.second}&daddr=21.4225,39.8262"
             runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
                 .onFailure { Toast.makeText(this, "No map app is available to open this route.", Toast.LENGTH_LONG).show() }
         }, fullWidthParams())
-        page.addView(secondaryButton("Manage prayer locations") { showTab(TAB_PRAYER) }, fullWidthParams())
+        page.addView(textButton("Manage prayer locations") { showTab(TAB_PRAYER) }, fullWidthParams())
         registerQiblaSensor()
     }
 
@@ -908,7 +908,7 @@ class MainActivity : Activity() {
             eventCard.addView(caption("$title\n${DateFormat.getDateFormat(this).format(date)}"))
         }
         eventCard.addView(caption("Observances and their significance vary by community. This list is informational, not a religious ruling."))
-        page.addView(secondaryButton("Prayer times and location settings") { showTab(TAB_PRAYER) }, fullWidthParams())
+        page.addView(textButton("Prayer times and locations") { showTab(TAB_PRAYER) }, fullWidthParams())
     }
 
     private fun coordinateInput(hintText: String, value: String): EditText = EditText(this).apply {
@@ -1103,7 +1103,7 @@ class MainActivity : Activity() {
         if (reports.isNotEmpty()) {
             val reportCard = addCard(page, "Topic-tag feedback", "Saved locally on this phone; nothing is sent unless you choose to share it.")
             reportCard.addView(caption("${reports.size} report${if (reports.size == 1) "" else "s"} saved"))
-            reportCard.addView(secondaryButton("Share feedback") { shareTopicReports() }, fullWidthParams())
+            reportCard.addView(textButton("Share feedback") { shareTopicReports() }, fullWidthParams())
         }
     }
 
@@ -1180,7 +1180,7 @@ class MainActivity : Activity() {
         if (reportEntries().isNotEmpty()) {
             val feedback = addCard(page, "Topic-tag feedback", "Review your locally saved flags before sharing them.")
             feedback.addView(caption("${reportEntries().size} report${if (reportEntries().size == 1) "" else "s"}"))
-            feedback.addView(secondaryButton("Share feedback") { shareTopicReports() }, fullWidthParams())
+            feedback.addView(textButton("Share feedback") { shareTopicReports() }, fullWidthParams())
         }
     }
 
@@ -1840,6 +1840,20 @@ class MainActivity : Activity() {
 
     private fun primaryButton(label: String, onClick: () -> Unit): Button = settingButton(label, true, onClick)
     private fun secondaryButton(label: String, onClick: () -> Unit): Button = settingButton(label, false, onClick)
+    private fun textButton(label: String, onClick: () -> Unit): Button = Button(this).apply {
+        text = "›  $label"
+        isAllCaps = false
+        textSize = 14f
+        gravity = Gravity.START or Gravity.CENTER_VERTICAL
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        setTextColor(COLOR_GREEN)
+        background = rounded(Color.TRANSPARENT, 12, null)
+        minHeight = dp(48)
+        minimumHeight = dp(48)
+        setPadding(0, 0, dp(8), 0)
+        contentDescription = label
+        setOnClickListener { onClick() }
+    }
 
     private fun horizontalActions(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
