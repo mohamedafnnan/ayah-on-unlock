@@ -1450,6 +1450,7 @@ class MainActivity : Activity() {
         var selectedUnitNumber: Int? = null
         var selectedTopic = preferences.getString("reader_topic", "all") ?: "all"
         var visibleLimit = 20
+        var showSurahDirectory: (() -> Unit)? = null
         val unitTypeSpinner = spinner(unitOptions.map { it.second }, 0)
         val unitNumberSpinner = spinner(listOf("All"), 0)
         val topicOptions = listOf("all" to "All topics") + VerseTopicFilters.categories.map { it.id to it.label }
@@ -1523,7 +1524,7 @@ class MainActivity : Activity() {
             }
             resultPanel.removeAllViews()
             if (selectedUnitType == "surah" && selectedUnitNumber != null) {
-                resultPanel.addView(textButton("‹ All Surahs") { renderSurahDirectory() }, fullWidthParams())
+                resultPanel.addView(textButton("‹ All Surahs") { showSurahDirectory?.invoke() }, fullWidthParams())
             }
             if (matching.isEmpty()) {
                 resultPanel.addView(caption("No ayahs match. Try another search or division."))
@@ -1557,6 +1558,7 @@ class MainActivity : Activity() {
                 }, fullWidthParams())
             }
         }
+        showSurahDirectory = { renderSurahDirectory() }
         updateUnitChoices()
         unitTypeSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             private var first = true
