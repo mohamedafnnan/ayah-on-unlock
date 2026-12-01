@@ -113,10 +113,9 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = COLOR_BACKGROUND
+        window.statusBarColor = COLOR_GREEN
         window.navigationBarColor = Color.WHITE
-        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
-            View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
 
         val root = FrameLayout(this).apply { setBackgroundColor(COLOR_BACKGROUND) }
         val appContent = LinearLayout(this).apply {
@@ -124,41 +123,32 @@ class MainActivity : Activity() {
             setBackgroundColor(COLOR_BACKGROUND)
         }
         val header = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(20), dp(24), dp(16))
-            setBackgroundColor(Color.WHITE)
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(6), dp(20), dp(6))
+            minimumHeight = dp(60)
+            setBackgroundColor(COLOR_GREEN)
         }
         header.addView(TextView(this).apply {
-            text = "☰  Menu"
-            textSize = 14f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setTextColor(COLOR_GREEN)
-            gravity = Gravity.CENTER_VERTICAL
+            text = "☰"
+            textSize = 24f
+            gravity = Gravity.CENTER
+            minWidth = dp(48)
             minHeight = dp(48)
             isFocusable = true
             isClickable = true
+            setTextColor(Color.WHITE)
             contentDescription = "Open app menu"
             setOnClickListener { toggleDrawer() }
-        }, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
-        header.addView(TextView(this).apply {
-            text = "QURAN • REFLECTION • ROUTINE"
-            textSize = 11f
-            letterSpacing = 0.08f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setTextColor(COLOR_ACCENT)
-        })
+        }, LinearLayout.LayoutParams(dp(48), dp(48)))
         header.addView(TextView(this).apply {
             text = "Ayah on Unlock"
-            textSize = 26f
+            textSize = 19f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setTextColor(COLOR_GREEN)
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), 0, 0, 0)
             contentDescription = "Ayah on Unlock"
-        })
-        header.addView(TextView(this).apply {
-            text = "A calmer way to meet an ayah each day."
-            textSize = 14f
-            setTextColor(COLOR_SECONDARY)
-            setPadding(0, dp(6), 0, 0)
         })
         appContent.addView(header)
 
@@ -338,7 +328,25 @@ class MainActivity : Activity() {
     }
 
     private fun buildHomePage(page: LinearLayout) {
-        addPageTitle(page, "Assalamu alaikum", "Your daily space for an ayah, prayer, and a calmer lock screen.")
+        addPageTitle(page, "Assalamu alaikum", "A moment for reflection.")
+
+        val prayerCard = addCard(page, "Next prayer", "From your saved location")
+        val nextPrayer = PrayerSchedule.next(this)
+        if (nextPrayer == null) {
+            prayerCard.addView(caption("Set a location to see today’s prayer schedule."))
+            prayerCard.addView(primaryButton("Set prayer location") { showTab(TAB_PRAYER) }, fullWidthParams())
+        } else {
+            prayerCard.addView(TextView(this).apply {
+                text = "${nextPrayer.name}  ·  ${TimeNumerals.format(this@MainActivity, nextPrayer.time)}"
+                textSize = 24f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setTextColor(COLOR_GREEN)
+                setPadding(0, dp(6), 0, dp(4))
+            })
+            val reminders = if (preferences.getBoolean("prayer_reminders_enabled", false)) "Reminders on" else "Reminders off"
+            prayerCard.addView(caption("$reminders · ${currentLocationDescription()}"))
+            prayerCard.addView(textButton("Open prayer times") { showTab(TAB_PRAYER) }, fullWidthParams())
+        }
 
         val matches = currentMatches()
         val current = preferences.getString("last_ayah_key", null)?.let { key -> catalog.firstOrNull { it.key == key } }
@@ -364,28 +372,11 @@ class MainActivity : Activity() {
                 setLineSpacing(0f, 1.15f)
                 setPadding(0, 0, 0, dp(8))
             })
+            ayahCard.addView(primaryButton("Open wallpaper preview") { openWallpaperPreview() }, fullWidthParams())
             val actions = horizontalActions()
-            actions.addView(primaryButton("Browse ayahs") { showTab(TAB_BROWSE) }, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) })
-            actions.addView(secondaryButton("Saved") { showTab(TAB_SAVED) }, LinearLayout.LayoutParams(0, -2, 1f))
+            actions.addView(textButton("Browse ayahs") { showTab(TAB_BROWSE) }, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) })
+            actions.addView(textButton("Saved") { showTab(TAB_SAVED) }, LinearLayout.LayoutParams(0, -2, 1f))
             ayahCard.addView(actions)
-        }
-
-        val prayerCard = addCard(page, "Next prayer", "Calculated from your saved location")
-        val nextPrayer = PrayerSchedule.next(this)
-        if (nextPrayer == null) {
-            prayerCard.addView(caption("Set a location to see today’s prayer schedule."))
-            prayerCard.addView(primaryButton("Set prayer location") { showTab(TAB_PRAYER) }, fullWidthParams())
-        } else {
-            prayerCard.addView(TextView(this).apply {
-                text = "${nextPrayer.name}  ·  ${TimeNumerals.format(this@MainActivity, nextPrayer.time)}"
-                textSize = 22f
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                setTextColor(COLOR_GREEN)
-                setPadding(0, dp(6), 0, dp(4))
-            })
-            val reminders = if (preferences.getBoolean("prayer_reminders_enabled", false)) "Reminders are on" else "Reminders are off"
-            prayerCard.addView(caption("$reminders · ${currentLocationDescription()}"))
-            prayerCard.addView(textButton("Open prayer times") { showTab(TAB_PRAYER) }, fullWidthParams())
         }
 
         val dateCard = addCard(page, "Today", "Offline date information")
@@ -619,17 +610,32 @@ class MainActivity : Activity() {
     }
 
     private fun buildPrayerPage(page: LinearLayout) {
-        addPageTitle(page, "Prayer times", "Calculate today’s schedule on this phone, with no account or prayer-time server.")
+        addPageTitle(page, "Prayer times", "Today’s schedule and reminders.")
 
-        val locationCard = addCard(page, "Location", "Location is requested only when you tap the button. Coordinates stay on this device.")
+        val advancedSettings = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        val locationCard = addCard(page, "Location", "Saved on this device")
         locationCard.addView(caption(currentLocationDescription()))
-        locationCard.addView(primaryButton("Use current location") { requestCurrentLocation() }, fullWidthParams())
-        locationCard.addView(fieldLabel("Or enter coordinates manually"))
+        val locationDetails = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        lateinit var locationToggle: Button
+        locationToggle = secondaryButton("Change location") {
+            locationDetails.visibility = if (locationDetails.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            locationToggle.text = if (locationDetails.visibility == View.VISIBLE) "Hide location settings" else "Change location"
+        }
+        locationCard.addView(locationToggle, fullWidthParams())
+        locationDetails.addView(caption("Location is requested only when you tap the button. Coordinates stay on this device."))
+        locationDetails.addView(primaryButton("Use current location") { requestCurrentLocation() }, fullWidthParams())
         val latitudeInput = coordinateInput("Latitude · e.g. 6.9271", preferences.getString(KEY_PRAYER_LATITUDE, "") ?: "")
         val longitudeInput = coordinateInput("Longitude · e.g. 79.8612", preferences.getString(KEY_PRAYER_LONGITUDE, "") ?: "")
-        locationCard.addView(latitudeInput, fullWidthParams())
-        locationCard.addView(longitudeInput, fullWidthParams())
-        locationCard.addView(secondaryButton("Save coordinates") {
+        locationDetails.addView(fieldLabel("Or enter coordinates manually"))
+        locationDetails.addView(latitudeInput, fullWidthParams())
+        locationDetails.addView(longitudeInput, fullWidthParams())
+        locationDetails.addView(secondaryButton("Save coordinates") {
             val latitude = latitudeInput.text.toString().trim().toDoubleOrNull()
             val longitude = longitudeInput.text.toString().trim().toDoubleOrNull()
             val latitudeValid = latitude != null && latitude in -90.0..90.0
@@ -643,9 +649,9 @@ class MainActivity : Activity() {
             }
         }, fullWidthParams())
 
-        locationCard.addView(fieldLabel("Saved locations"))
+        locationDetails.addView(fieldLabel("Saved locations"))
         val savedProfiles = PrayerLocationProfiles.all(this)
-        if (savedProfiles.isEmpty()) locationCard.addView(caption("Name and save this location to add additional prayer-time locations."))
+        if (savedProfiles.isEmpty()) locationDetails.addView(caption("Name and save this location to add additional prayer-time locations."))
         else {
             val selectedProfile = PrayerLocationProfiles.activeName(this)
             val profileSpinner = spinner(savedProfiles.map { it.name }, savedProfiles.indexOfFirst { it.name == selectedProfile }.coerceAtLeast(0))
@@ -658,22 +664,25 @@ class MainActivity : Activity() {
                     showTab(TAB_PRAYER)
                 }
             }
-            locationCard.addView(profileSpinner)
+            locationDetails.addView(profileSpinner)
         }
         val profileName = EditText(this).apply {
             hint = "Name this location (e.g. Home or Makkah)"
             setSingleLine(true); textSize = 15f; setTextColor(COLOR_TEXT)
             setPadding(dp(14), dp(8), dp(14), dp(8)); background = rounded(Color.WHITE, 14, COLOR_BORDER)
         }
-        locationCard.addView(profileName, fullWidthParams())
-        locationCard.addView(secondaryButton("Save current location as a profile") {
+        locationDetails.addView(profileName, fullWidthParams())
+        locationDetails.addView(secondaryButton("Save current location as a profile") {
             if (PrayerLocationProfiles.saveCurrent(this, profileName.text.toString())) showTab(TAB_PRAYER)
             else Toast.makeText(this, "Set valid coordinates and enter a profile name first. Up to 20 locations are supported.", Toast.LENGTH_LONG).show()
         }, fullWidthParams())
-        page.addView(primaryButton("Open Qibla compass") { showTab(TAB_QIBLA) }, fullWidthParams())
-        page.addView(textButton("Islamic calendar and events") { showTab(TAB_CALENDAR) }, fullWidthParams())
+        locationCard.addView(locationDetails)
+        val prayerNavigation = horizontalActions()
+        prayerNavigation.addView(textButton("Qibla compass") { showTab(TAB_QIBLA) }, LinearLayout.LayoutParams(0, -2, 1f))
+        prayerNavigation.addView(textButton("Hijri calendar") { showTab(TAB_CALENDAR) }, LinearLayout.LayoutParams(0, -2, 1f))
+        page.addView(prayerNavigation)
 
-        val settingsCard = addCard(page, "Calculation settings", "Choose the convention used by your local mosque or community.")
+        val settingsCard = addCard(advancedSettings, "Calculation settings", "Choose the convention used by your local mosque or community.")
         val methodOptions = listOf(
             "MUSLIM_WORLD_LEAGUE" to "Muslim World League",
             "EGYPTIAN" to "Egyptian General Authority of Survey",
@@ -734,7 +743,7 @@ class MainActivity : Activity() {
         }
         settingsCard.addView(latitudeSpinner)
 
-        val offsetsCard = addCard(page, "Manual prayer-time adjustments", "Add or subtract minutes from calculated prayer times. Sunrise is not adjusted.")
+        val offsetsCard = addCard(advancedSettings, "Manual prayer-time adjustments", "Add or subtract minutes from calculated prayer times. Sunrise is not adjusted.")
         val offsetInputs = linkedMapOf<String, EditText>()
         listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha").forEach { name ->
             offsetsCard.addView(fieldLabel("$name · minutes (-30 to +30)"))
@@ -755,7 +764,7 @@ class MainActivity : Activity() {
             }
         }, fullWidthParams())
 
-        val mosqueCard = addCard(page, "Compare with my mosque timetable", "Enter today’s local timetable manually. The app does not fetch mosque schedules.")
+        val mosqueCard = addCard(advancedSettings, "Compare with my mosque timetable", "Enter today’s local timetable manually. The app does not fetch mosque schedules.")
         val mosqueName = EditText(this).apply { hint = "Mosque or timetable label (optional)"; setText(preferences.getString("mosque_timetable_name", "")); setSingleLine(true); textSize = 15f; setTextColor(COLOR_TEXT) }
         mosqueCard.addView(mosqueName, fullWidthParams())
         val mosqueInputs = linkedMapOf<String, EditText>()
@@ -843,19 +852,19 @@ class MainActivity : Activity() {
         listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha").forEach { name ->
             reminderCard.addView(prayerReminderControl(name))
         }
-        reminderCard.addView(settingToggle("Temporarily override shared alarm volume for reminders", "prayer_alarm_volume_override", false))
-        reminderCard.addView(fieldLabel("Volume override target: ${preferences.getInt("prayer_alarm_volume_percent", 50)}% of this device’s maximum"))
-        val volumeLabel = reminderCard.getChildAt(reminderCard.childCount - 1) as TextView
+        val volumeCard = addCard(advancedSettings, "Alarm volume", "Optional temporary change to this device’s shared alarm volume.")
+        volumeCard.addView(settingToggle("Temporarily override alarm volume", "prayer_alarm_volume_override", false))
+        volumeCard.addView(fieldLabel("Volume target: ${preferences.getInt("prayer_alarm_volume_percent", 50)}%"))
+        val volumeLabel = volumeCard.getChildAt(volumeCard.childCount - 1) as TextView
         val volumeSlider = SeekBar(this).apply { max = 99; progress = preferences.getInt("prayer_alarm_volume_percent", 50).coerceIn(1, 100) - 1 }
         volumeSlider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) { val value = progress + 1; volumeLabel.text = "Volume override target: $value% of this device’s maximum"; preferences.edit().putInt("prayer_alarm_volume_percent", value).apply() }
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) { val value = progress + 1; volumeLabel.text = "Volume target: $value%"; preferences.edit().putInt("prayer_alarm_volume_percent", value).apply() }
             override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
             override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
         })
-        reminderCard.addView(volumeSlider)
-        reminderCard.addView(caption("Hold a prayer row for lead time, tone, and whether that prayer is included. Android may delay notifications."))
+        volumeCard.addView(volumeSlider)
 
-        val dndCard = addCard(page, "Optional DND after prayer", "Only schedules Do Not Disturb when you enable it here and grant this app notification-policy access in Android settings.")
+        val dndCard = addCard(advancedSettings, "Optional DND after prayer", "Android may delay schedules; grant policy access to enable this feature.")
         listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha").forEach { name ->
             dndCard.addView(settingToggle("Start DND after $name", "prayer_dnd_${name.lowercase()}", false).apply {
                 setOnCheckedChangeListener { _, _ -> preferences.edit().putBoolean("prayer_dnd_${name.lowercase()}", isChecked).apply(); PrayerDndScheduler.schedule(this@MainActivity) }
@@ -866,9 +875,9 @@ class MainActivity : Activity() {
         dndCard.addView(secondaryButton("Open Android DND access settings") {
             if (Build.VERSION.SDK_INT >= 23) startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
         }, fullWidthParams())
-        dndCard.addView(caption("Android may delay these inexact schedules. If DND is already active for another reason, the app does not take it over. When this app starts DND, it attempts to restore the prior filter after the chosen duration, but Android settings and later manual changes remain in control."))
+        dndCard.addView(caption("If DND is already active, the app will not take it over. It attempts to restore the prior filter; Android settings and manual changes remain in control."))
 
-        val jummahCard = addCard(page, "Jummah timing", "Set your local Friday congregational prayer time; it is separate from calculated Dhuhr and is not fetched from a mosque.")
+        val jummahCard = addCard(advancedSettings, "Jummah timing", "Set a local Friday time for optional DND.")
         jummahCard.addView(settingToggle("Schedule DND around Jummah", "jummah_dnd_enabled", false).apply {
             setOnCheckedChangeListener { _, checked -> preferences.edit().putBoolean("jummah_dnd_enabled", checked).apply(); PrayerDndScheduler.schedule(this@MainActivity) }
         })
@@ -895,7 +904,7 @@ class MainActivity : Activity() {
             }
         }, fullWidthParams())
 
-        val scheduleCard = addCard(page, "Today’s schedule", "Times use the selected location and the phone’s current local timezone.")
+        val scheduleCard = addCard(page, "Today’s schedule", "Calculated for your saved location; shown in your phone’s timezone")
         val coordinates = prayerCoordinates()
         if (coordinates == null) {
             scheduleCard.addView(caption("Set a location above to calculate prayer times."))
@@ -921,17 +930,41 @@ class MainActivity : Activity() {
                     "Dhuhr" to (adjusted["Dhuhr"] ?: times.dhuhr), "Asr" to (adjusted["Asr"] ?: times.asr),
                     "Maghrib" to (adjusted["Maghrib"] ?: times.maghrib), "Isha" to (adjusted["Isha"] ?: times.isha)
                 )
+                PrayerSchedule.next(this)?.let { next ->
+                    scheduleCard.addView(TextView(this).apply {
+                        text = "${next.name}  ·  ${TimeNumerals.format(this@MainActivity, next.time)}"
+                        textSize = 23f
+                        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                        setTextColor(COLOR_GREEN)
+                        setPadding(0, dp(4), 0, dp(8))
+                        contentDescription = "Next prayer: ${next.name} at ${TimeNumerals.format(this@MainActivity, next.time)}"
+                    })
+                }
                 entries.forEach { (name, time) ->
                     val offset = if (name == "Sunrise") 0 else preferences.getInt(PrayerSchedule.offsetKey(name), 0)
                     addPrayerTimeRow(scheduleCard, name, TimeNumerals.format(this, time), offset)
                 }
-                val now = Date()
-                PrayerSchedule.next(this, now)?.let { scheduleCard.addView(caption("Next prayer: ${it.name} at ${TimeNumerals.format(this, it.time)}")) }
             }.onFailure { error ->
                 scheduleCard.addView(caption("Unable to calculate this schedule: ${error.message ?: "check the location and method"}"))
             }
         }
-        page.addView(caption("These are astronomical calculations, not a mosque timetable. Local conventions, Ramadan adjustments, and manual offsets can differ; compare with a trusted local source."))
+        val scheduleIndex = page.indexOfChild(scheduleCard)
+        val scheduleDivider = if (scheduleIndex > 0) page.getChildAt(scheduleIndex - 1) else null
+        page.removeView(scheduleCard)
+        if (scheduleDivider != null) page.removeView(scheduleDivider)
+        val scheduleInsert = (page.indexOfChild(locationCard) + 1).coerceAtMost(page.childCount)
+        if (scheduleDivider != null) page.addView(scheduleDivider, scheduleInsert)
+        val scheduleCardInsert = scheduleInsert + (if (scheduleDivider != null) 1 else 0)
+        page.addView(scheduleCard, scheduleCardInsert)
+        page.addView(caption("Calculated times can differ from a local mosque timetable."))
+        lateinit var moreSettingsButton: Button
+        moreSettingsButton = secondaryButton("More settings") {
+            advancedSettings.visibility = if (advancedSettings.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            moreSettingsButton.text = if (advancedSettings.visibility == View.VISIBLE) "Hide extra settings" else "More settings"
+        }
+        page.addView(moreSettingsButton, fullWidthParams())
+        page.addView(caption("Calculation · offsets · mosque comparison · DND · Jummah · volume"))
+        page.addView(advancedSettings)
     }
 
     private fun buildQiblaPage(page: LinearLayout) {
@@ -1125,19 +1158,22 @@ class MainActivity : Activity() {
     }
 
     private fun addPrayerTimeRow(parent: LinearLayout, name: String, formattedTime: String, offsetMinutes: Int = 0) {
+        parent.addView(View(this).apply { setBackgroundColor(COLOR_BORDER) },
+            LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(2) })
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(8), 0, dp(8))
+            minimumHeight = dp(52)
+            setPadding(0, dp(10), 0, dp(10))
         }
         row.addView(TextView(this).apply {
             text = if (offsetMinutes == 0 || name == "Sunrise") name else "$name (${if (offsetMinutes > 0) "+" else ""}${offsetMinutes}m)"
-            textSize = 15f
+            textSize = 16f
             setTextColor(COLOR_TEXT)
         }, LinearLayout.LayoutParams(0, -2, 1f))
         row.addView(TextView(this).apply {
             text = formattedTime
-            textSize = 15f
+            textSize = 16f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(COLOR_GREEN)
             gravity = Gravity.END
@@ -1818,10 +1854,10 @@ class MainActivity : Activity() {
     private fun addPageTitle(page: LinearLayout, title: String, subtitle: String) {
         page.addView(TextView(this).apply {
             text = title
-            textSize = 24f
+            textSize = 26f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(COLOR_TEXT)
-            setPadding(0, dp(12), 0, dp(4))
+            setPadding(0, dp(10), 0, dp(4))
         })
         page.addView(TextView(this).apply {
             text = subtitle
@@ -1830,23 +1866,27 @@ class MainActivity : Activity() {
             setLineSpacing(0f, 1.15f)
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
-            setPadding(0, 0, 0, dp(20))
+            setPadding(0, 0, 0, dp(14))
         })
     }
 
     private fun addCard(parent: LinearLayout, title: String, subtitle: String): LinearLayout {
+        if (parent.childCount > 0) {
+            parent.addView(View(this).apply { setBackgroundColor(COLOR_BORDER) },
+                LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(4) })
+        }
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(10), 0, dp(10))
+            setPadding(0, dp(14), 0, dp(14))
             background = null
             elevation = 0f
         }
-        parent.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(2) })
+        parent.addView(card, LinearLayout.LayoutParams(-1, -2))
         card.addView(TextView(this).apply {
             text = title
-            textSize = 16f
+            textSize = 17f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setTextColor(COLOR_GREEN)
+            setTextColor(COLOR_TEXT)
             setLineSpacing(0f, 1.1f)
         })
         if (subtitle.isNotBlank()) {
