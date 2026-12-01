@@ -1038,7 +1038,7 @@ class MainActivity : Activity() {
         hero.addView(TextView(this).apply {
             text = dateLine
             textSize = 15f
-            setTextColor(COLOR_MUTED)
+            setTextColor(COLOR_SECONDARY)
             setPadding(0, dp(2), 0, dp(12))
             contentDescription = "Today’s Gregorian and Hijri dates: $dateLine"
         })
@@ -1065,7 +1065,7 @@ class MainActivity : Activity() {
                 else -> "All calculated prayers have passed"
             }
             textSize = 15f
-            setTextColor(COLOR_MUTED)
+            setTextColor(COLOR_SECONDARY)
             setPadding(0, dp(4), 0, 0)
         })
         focus.addView(focusCopy)
