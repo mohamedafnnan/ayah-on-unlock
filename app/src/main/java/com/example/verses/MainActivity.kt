@@ -1839,6 +1839,7 @@ class MainActivity : Activity() {
         private const val TAB_CALENDAR = "calendar"
         private const val REQUEST_LOCATION = 2401
         private const val REQUEST_NOTIFICATIONS = 2402
+        private const val REQUEST_PRAYER_TONE = 2403
         private const val REQUEST_EXPORT_BACKUP = 2410
         private const val REQUEST_IMPORT_BACKUP = 2411
         private const val KEY_PRAYER_LATITUDE = "prayer_latitude"
