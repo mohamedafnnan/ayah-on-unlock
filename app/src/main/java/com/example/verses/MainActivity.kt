@@ -407,14 +407,14 @@ class MainActivity : Activity() {
     }
 
     private fun buildWidgetsPage(page: LinearLayout) {
-        addPageTitle(page, "Widgets", "Preview the cards before adding them to your home screen.")
-        val verseCard = addCard(page, "Verse widget", "Arabic, your selected translation, and a New ayah action.")
+        addPageTitle(page, "Widgets", "Add a verse or prayer widget.")
+        val verseCard = addCard(page, "Verse widget", "Arabic, selected translation, and New ayah.")
         verseCard.addView(widgetPreview("QURAN AYAH", "وَقُلْ رَبِّ زِدْنِي عِلْمًا", "And say: My Lord, increase me in knowledge.", "20:114", false))
         verseCard.addView(fieldLabel("Preview style"))
         addPreferenceSpinner(verseCard, listOf("dark" to "Dark", "light" to "Light"), "verse_widget_style", "dark")
         verseCard.addView(primaryButton("Add verse widget") { requestAddWidget() }, fullWidthParams())
 
-        val prayerCard = addCard(page, "Next-prayer widget", "A compact glance at the next calculated prayer.")
+        val prayerCard = addCard(page, "Next-prayer widget", "Next calculated prayer at a glance.")
         val next = PrayerSchedule.next(this)
         prayerCard.addView(widgetPreview("NEXT PRAYER", next?.name ?: "Set a location", next?.let { TimeNumerals.format(this, it.time) } ?: "Prayer times need a location", "Updates automatically", true))
         prayerCard.addView(fieldLabel("Preview style"))
@@ -443,9 +443,9 @@ class MainActivity : Activity() {
     }
 
     private fun buildWallpaperPage(page: LinearLayout) {
-        addPageTitle(page, "Your wallpaper", "Choose the rhythm and content that feel right for you.")
+        addPageTitle(page, "Your wallpaper", "Choose what appears and when.")
 
-        val refreshCard = addCard(page, "Ayah refresh", "Timers run while the wallpaper is visible; elapsed time is checked again when it becomes visible.")
+        val refreshCard = addCard(page, "Ayah refresh", "Timer runs while wallpaper is visible; elapsed time is checked when visible again.")
         val refreshOptions = listOf(
             0 to "On each screen wake",
             1 to "Every 1 minute",
@@ -476,7 +476,7 @@ class MainActivity : Activity() {
             }
         }
         refreshCard.addView(refreshSpinner)
-        refreshCard.addView(caption("Choose from each unlock to once a day. The timer pauses when the wallpaper is not visible."))
+        refreshCard.addView(caption("Timer pauses while the wallpaper is hidden."))
 
         val selectionCard = addCard(page, "Choose verses", "Topic and Surah filters work together.")
         val topicOptions = listOf("all" to "All ayahs") + VerseTopicFilters.categories.map { it.id to it.label }
@@ -522,27 +522,27 @@ class MainActivity : Activity() {
             }
         }
         selectionCard.addView(textButton("Browse matching ayahs") { showTab(TAB_BROWSE) }, fullWidthParams())
-        selectionCard.addView(caption("Topic labels are community suggestions, not tafsir; some tags may be imperfect."))
+        selectionCard.addView(caption("Topics are suggestions, not tafsir."))
 
-        val favoritesCard = addCard(page, "Favorites", "Save ayahs from Browse, then optionally use only saved ayahs in rotation.")
+        val favoritesCard = addCard(page, "Favorites", "Save ayahs or rotate only your favorites.")
         favoritesCard.addView(caption("${favoriteKeys().size} saved ayahs"))
         addFavoritesOnlyControl(favoritesCard)
         favoritesCard.addView(textButton("View saved ayahs") { showTab(TAB_SAVED) }, fullWidthParams())
 
-        val displayCard = addCard(page, "Wallpaper layout", "Keep it simple, or show the learning details you use.")
+        val displayCard = addCard(page, "Wallpaper layout", "Choose what appears on the wallpaper.")
         displayCard.addView(settingToggle("Arabic verse", "show_arabic", true))
         displayCard.addView(settingToggle("Ayah translation", "show_translation", true))
         displayCard.addView(settingToggle("Word-by-word cards", "show_words", true))
         displayCard.addView(settingToggle("Surah-wide context", "show_context", true))
         displayCard.addView(settingToggle("Surah and ayah reference", "show_reference", true))
         displayCard.addView(settingToggle("Minimal layout (hide word cards and context)", "minimal_layout", false))
-        displayCard.addView(settingToggle("Auto-page long translations every 8 seconds", "ayah_carousel", true))
-        displayCard.addView(caption("For a long ayah, the full Arabic verse stays visible while its selected translation advances in readable pages. The same carousel setting applies wherever Android shows this wallpaper."))
+        displayCard.addView(settingToggle("Auto-page long translations · 8 sec", "ayah_carousel", true))
+        displayCard.addView(caption("Full Arabic stays visible as long translations page."))
         displayCard.addView(fieldLabel("Translation language"))
         displayCard.addView(translationLanguageSpinner())
-        displayCard.addView(caption("Arabic and the selected translation keep priority when space is tight. Word-by-word glosses remain in English."))
+        displayCard.addView(caption("Arabic and translation take priority; word glosses stay in English."))
 
-        val appearanceCard = addCard(page, "Background", "Choose a solid background; the verse text automatically switches to a readable contrast.")
+        val appearanceCard = addCard(page, "Background", "Solid color; text contrast adjusts automatically.", showSubtitleInline = true)
         listOf("black" to "Black", "white" to "White").chunked(2).forEach { themeRow ->
             val backgroundRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             themeRow.forEach { (key, label) ->
@@ -568,7 +568,7 @@ class MainActivity : Activity() {
         appearanceCard.addView(fieldLabel("General app and Latin-text font"))
         addPreferenceSpinner(appearanceCard, listOf("sans" to "Sans-serif", "serif" to "Serif", "monospace" to "Monospace"), "general_font_family", "sans")
 
-        val clockCard = addCard(page, "Wallpaper clock", "An optional clock drawn into the wallpaper; Android still controls its own lock-screen clock.")
+        val clockCard = addCard(page, "Wallpaper clock", "Optional; Android controls its lock-screen clock.", showSubtitleInline = true)
         clockCard.addView(settingToggle("Show time on wallpaper", "show_wallpaper_clock", false))
         clockCard.addView(fieldLabel("Displayed time numerals"))
         clockCard.addView(timeNumeralSpinner())
@@ -579,17 +579,17 @@ class MainActivity : Activity() {
         accessibilityCard.addView(wallpaperTextScaleSpinner())
         accessibilityCard.addView(settingToggle("Stronger text contrast", "wallpaper_high_contrast", false))
         accessibilityCard.addView(settingToggle("Reduced motion (disable automatic translation paging)", "wallpaper_reduced_motion", false))
-        accessibilityCard.addView(caption("App text follows Android system font scaling. Wallpaper text has separate controls above; use the preview to check readability before applying."))
+        accessibilityCard.addView(caption("App text follows system scaling; preview wallpaper text before applying."))
         accessibilityCard.addView(secondaryButton("Preview wallpaper readability") { openWallpaperPreview() }, fullWidthParams())
 
         appearanceCard.addView(primaryButton("Open wallpaper preview") { openWallpaperPreview() }, fullWidthParams())
 
-        page.addView(caption("The Android wallpaper preview decides whether the wallpaper applies to the lock screen, home screen, or both."))
+        page.addView(caption("Android’s preview chooses the wallpaper screen."))
         val widgetCard = addCard(page, "Home-screen verse widget", "A resizable card with Arabic, your selected translation, and a New ayah button.")
-        widgetCard.addView(caption("Android controls scheduled widget updates. They are best-effort and are not guaranteed to change on every screen unlock."))
+        widgetCard.addView(caption("Android controls widget timing; changes aren’t guaranteed on every unlock."))
         widgetCard.addView(primaryButton("Add home-screen widget") { requestAddWidget() }, fullWidthParams())
         val prayerWidgetCard = addCard(page, "Next-prayer widget", "A separate home-screen card for the next calculated prayer time.")
-        prayerWidgetCard.addView(caption("Uses your saved location, calculation method, and per-prayer adjustments. Android controls refresh timing; countdowns are estimates refreshed periodically, not live seconds."))
+        prayerWidgetCard.addView(caption("Uses saved prayer settings. Android controls refresh; countdowns are estimates."))
         prayerWidgetCard.addView(fieldLabel("Widget size"))
         addPreferenceSpinner(prayerWidgetCard, listOf("compact" to "Compact", "expanded" to "Expanded"), "prayer_widget_size", "compact")
         prayerWidgetCard.addView(fieldLabel("Widget appearance"))
@@ -618,6 +618,7 @@ class MainActivity : Activity() {
         }
         val locationCard = addCard(page, "Location", "Saved on this device")
         locationCard.addView(caption(currentLocationDescription()))
+        locationCard.addView(caption("Requested only on tap; coordinates stay on this device."))
         val locationDetails = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
@@ -628,7 +629,6 @@ class MainActivity : Activity() {
             locationToggle.text = if (locationDetails.visibility == View.VISIBLE) "Hide location settings" else "Change location"
         }
         locationCard.addView(locationToggle, fullWidthParams())
-        locationDetails.addView(caption("Location is requested only when you tap the button. Coordinates stay on this device."))
         locationDetails.addView(primaryButton("Use current location") { requestCurrentLocation() }, fullWidthParams())
         val latitudeInput = coordinateInput("Latitude · e.g. 6.9271", preferences.getString(KEY_PRAYER_LATITUDE, "") ?: "")
         val longitudeInput = coordinateInput("Longitude · e.g. 79.8612", preferences.getString(KEY_PRAYER_LONGITUDE, "") ?: "")
@@ -743,7 +743,7 @@ class MainActivity : Activity() {
         }
         settingsCard.addView(latitudeSpinner)
 
-        val offsetsCard = addCard(advancedSettings, "Manual prayer-time adjustments", "Add or subtract minutes from calculated prayer times. Sunrise is not adjusted.")
+        val offsetsCard = addCard(advancedSettings, "Manual prayer-time adjustments", "Add or subtract minutes; sunrise is not adjusted.", showSubtitleInline = true)
         val offsetInputs = linkedMapOf<String, EditText>()
         listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha").forEach { name ->
             offsetsCard.addView(fieldLabel("$name · minutes (-30 to +30)"))
@@ -764,7 +764,7 @@ class MainActivity : Activity() {
             }
         }, fullWidthParams())
 
-        val mosqueCard = addCard(advancedSettings, "Compare with my mosque timetable", "Enter today’s local timetable manually. The app does not fetch mosque schedules.")
+        val mosqueCard = addCard(advancedSettings, "Compare with my mosque timetable", "Manual entry only; schedules aren’t fetched.", showSubtitleInline = true)
         val mosqueName = EditText(this).apply { hint = "Mosque or timetable label (optional)"; setText(preferences.getString("mosque_timetable_name", "")); setSingleLine(true); textSize = 15f; setTextColor(COLOR_TEXT) }
         mosqueCard.addView(mosqueName, fullWidthParams())
         val mosqueInputs = linkedMapOf<String, EditText>()
@@ -826,7 +826,7 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Mosque differences applied as prayer offsets.", Toast.LENGTH_SHORT).show()
         }, fullWidthParams())
 
-        val reminderCard = addCard(page, "Prayer reminders", "Tap a speaker to include or skip its reminder. Hold for settings.")
+        val reminderCard = addCard(page, "Prayer reminders", "Tap a speaker to toggle · hold for settings.", showSubtitleInline = true)
         val reminderEnabled = preferences.getBoolean("prayer_reminders_enabled", false)
         val reminderToggle = CheckBox(this).apply {
             text = "Reminders"
@@ -848,11 +848,12 @@ class MainActivity : Activity() {
             }
         }
         reminderCard.addView(reminderToggle)
+        reminderCard.addView(caption("Android notification permission and settings apply; reminders are best-effort."))
         reminderCard.addView(settingToggle("Play sound for prayer reminders", "prayer_reminder_sound", true))
         listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha").forEach { name ->
             reminderCard.addView(prayerReminderControl(name))
         }
-        val volumeCard = addCard(advancedSettings, "Alarm volume", "Optional temporary change to this device’s shared alarm volume.")
+        val volumeCard = addCard(advancedSettings, "Alarm volume", "Optional temporary change to shared device alarm volume.", showSubtitleInline = true)
         volumeCard.addView(settingToggle("Temporarily override alarm volume", "prayer_alarm_volume_override", false))
         volumeCard.addView(fieldLabel("Volume target: ${preferences.getInt("prayer_alarm_volume_percent", 50)}%"))
         val volumeLabel = volumeCard.getChildAt(volumeCard.childCount - 1) as TextView
@@ -864,7 +865,7 @@ class MainActivity : Activity() {
         })
         volumeCard.addView(volumeSlider)
 
-        val dndCard = addCard(advancedSettings, "Optional DND after prayer", "Android may delay schedules; grant policy access to enable this feature.")
+        val dndCard = addCard(advancedSettings, "Optional DND after prayer", "Android may delay schedules; policy access is required.", showSubtitleInline = true)
         listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha").forEach { name ->
             dndCard.addView(settingToggle("Start DND after $name", "prayer_dnd_${name.lowercase()}", false).apply {
                 setOnCheckedChangeListener { _, _ -> preferences.edit().putBoolean("prayer_dnd_${name.lowercase()}", isChecked).apply(); PrayerDndScheduler.schedule(this@MainActivity) }
@@ -904,7 +905,7 @@ class MainActivity : Activity() {
             }
         }, fullWidthParams())
 
-        val scheduleCard = addCard(page, "Today’s schedule", "Calculated for your saved location; shown in your phone’s timezone")
+        val scheduleCard = addCard(page, "Today’s schedule", "Local calculation in your phone’s timezone.")
         val coordinates = prayerCoordinates()
         if (coordinates == null) {
             scheduleCard.addView(caption("Set a location above to calculate prayer times."))
@@ -968,7 +969,7 @@ class MainActivity : Activity() {
     }
 
     private fun buildQiblaPage(page: LinearLayout) {
-        addPageTitle(page, "Qibla compass", "A sensor-assisted direction estimate from your selected location toward the Kaaba.")
+        addPageTitle(page, "Qibla compass", "Direction estimate from your saved location.")
         val coords = prayerCoordinates()
         if (coords == null) {
             addCard(page, "Location needed", "Set or switch to a saved location on the Prayer Times page first.")
@@ -977,13 +978,13 @@ class MainActivity : Activity() {
         }
         qiblaBearing = QiblaDirection.bearingDegrees(coords.first, coords.second)
         qiblaDeclination = android.hardware.GeomagneticField(coords.first.toFloat(), coords.second.toFloat(), 0f, System.currentTimeMillis()).declination.toDouble()
-        val card = addCard(page, "Direction", "Hold the phone flat and rotate until the arrow points toward the top of the dial.")
+        val card = addCard(page, "Direction", "Hold flat; rotate until the arrow points to the dial top.", showSubtitleInline = true)
         card.addView(caption("Qibla bearing from this saved location: ${String.format(Locale.US, "%.1f° true north", qiblaBearing)}"))
         qiblaCompassView = QiblaCompassView(this).apply { contentDescription = "Compass arrow indicating Qibla direction" }
         card.addView(qiblaCompassView, LinearLayout.LayoutParams(-1, dp(260)))
         qiblaStatusView = caption("Checking compass sensor…")
         card.addView(qiblaStatusView)
-        card.addView(caption("Compass accuracy is not guaranteed. Local magnetic interference, nearby metal or magnets, device calibration, and location accuracy can all affect the result. This is a helpful estimate, not a 100% certainty or a substitute for trusted local guidance."))
+        card.addView(caption("Estimate only: sensors, magnets, calibration, and location accuracy can affect direction."))
         card.addView(textButton("Calibration tip") {
             Toast.makeText(this, "Move the phone slowly in a figure-eight, away from magnets and metal, then check the direction again.", Toast.LENGTH_LONG).show()
         }, fullWidthParams())
@@ -1020,7 +1021,7 @@ class MainActivity : Activity() {
     }
 
     private fun buildCalendarPage(page: LinearLayout) {
-        addPageTitle(page, "Islamic calendar", "An offline Hijri date estimate and a short list of commonly observed dates.")
+        addPageTitle(page, "Islamic calendar", "Offline Hijri estimate; dates may vary.")
         val calendar = android.icu.util.Calendar.getInstance(ULocale("en@calendar=islamic-umalqura")) as IslamicCalendar
         calendar.time = Date()
         val monthNames = listOf("Muharram", "Safar", "Rabi al-Awwal", "Rabi al-Thani", "Jumada al-Awwal", "Jumada al-Thani", "Rajab", "Sha‘ban", "Ramadan", "Shawwal", "Dhu al-Qi‘dah", "Dhu al-Hijjah")
@@ -1048,7 +1049,7 @@ class MainActivity : Activity() {
             }
             scan.add(IslamicCalendar.DATE, 1)
         }
-        val eventCard = addCard(page, "Upcoming dates", "Dates are estimates; local moon-sighting decisions can move observances by a day or more.")
+        val eventCard = addCard(page, "Upcoming dates", "Estimates; local moon-sighting decisions may differ.", showSubtitleInline = true)
         if (upcoming.isEmpty()) eventCard.addView(caption("No upcoming event dates found in this calendar range."))
         else upcoming.take(8).forEach { (date, title) ->
             eventCard.addView(caption("$title\n${DateFormat.getDateFormat(this).format(date)}"))
@@ -1182,8 +1183,8 @@ class MainActivity : Activity() {
     }
 
     private fun buildBrowsePage(page: LinearLayout) {
-        addPageTitle(page, "Browse ayahs", "Search a reference, explore your current filters, and save verses to revisit.")
-        val searchCard = addCard(page, "Find by reference", "Try 2:255, 2 255, or a Surah name and ayah such as Al-Baqara 255.")
+        addPageTitle(page, "Browse ayahs", "Find, explore, and save ayahs.")
+        val searchCard = addCard(page, "Find by reference", "Examples: 2:255 or Al-Baqara 255.")
         val referenceInput = EditText(this).apply {
             hint = "Surah:Ayah  ·  e.g. 2:255"
             textSize = 16f
@@ -1216,7 +1217,7 @@ class MainActivity : Activity() {
             } else false
         }
 
-        val matchesCard = addCard(page, "Your matching set", "Based on the topic and Surah filters on the Wallpaper tab.")
+        val matchesCard = addCard(page, "Your matching set", "Current topic and Surah filters.")
         val matching = currentMatches()
         matchesCard.addView(TextView(this).apply {
             text = "${matching.size} ayahs match"
@@ -1225,7 +1226,9 @@ class MainActivity : Activity() {
             setTextColor(COLOR_GREEN)
             setPadding(0, 0, 0, dp(6))
         })
-        matchesCard.addView(caption(if (matching.size > PREVIEW_LIMIT) "Showing the first $PREVIEW_LIMIT in Quran order." else "Select a verse to view its translation, save it, or queue it for the wallpaper."))
+        if (matching.isNotEmpty()) {
+            matchesCard.addView(caption(if (matching.size > PREVIEW_LIMIT) "First $PREVIEW_LIMIT in Quran order." else "Tap an ayah for actions."))
+        }
         matching.take(PREVIEW_LIMIT).forEach { verse ->
             val row = TextView(this).apply {
                 text = "${verse.reference}\n${displayTranslation(verse).take(145)}${if (displayTranslation(verse).length > 145) "…" else ""}"
@@ -1250,7 +1253,7 @@ class MainActivity : Activity() {
         if (matching.isEmpty()) matchesCard.addView(caption("No ayahs match these filters. Choose a broader topic or more Surahs."))
         val reports = reportEntries()
         if (reports.isNotEmpty()) {
-            val reportCard = addCard(page, "Topic-tag feedback", "Saved locally on this phone; nothing is sent unless you choose to share it.")
+            val reportCard = addCard(page, "Topic-tag feedback", "Saved locally; shared only if you choose.", showSubtitleInline = true)
             reportCard.addView(caption("${reports.size} report${if (reports.size == 1) "" else "s"} saved"))
             reportCard.addView(textButton("Share feedback") { shareTopicReports() }, fullWidthParams())
         }
@@ -1258,11 +1261,12 @@ class MainActivity : Activity() {
 
     private fun buildSavedPage(page: LinearLayout) {
         val saved = favoriteKeys()
-        addPageTitle(page, "Saved ayahs", "Your favorites stay on this phone and can be used in verse rotation.")
-        val controlCard = addCard(page, "Rotation", "Favorites-only rotation still respects your selected topic and Surahs.")
+        addPageTitle(page, "Saved ayahs", "Your favorites and backup.")
+        val controlCard = addCard(page, "Rotation", "Favorites-only rotation respects your filters.")
         addFavoritesOnlyControl(controlCard)
         controlCard.addView(caption("${saved.size} saved ayahs"))
         val backupCard = addCard(page, "Backup and portability", "Exported JSON is not encrypted. It contains favorite references, personal notes, tags, and settings; saved coordinates are excluded. Import replaces current favorites and included settings. Store the file somewhere you trust.")
+        backupCard.addView(caption("Not encrypted · Import replaces favorites and settings."))
         backupCard.addView(secondaryButton("Export backup") { exportBackup() }, fullWidthParams())
         backupCard.addView(secondaryButton("Import backup") { importBackup() }, fullWidthParams())
         if (saved.isNotEmpty()) {
@@ -1305,8 +1309,8 @@ class MainActivity : Activity() {
                 card.addView(caption(displayTranslation(verse)))
                 val note = preferences.getString(favoriteNoteKey(verse), null).orEmpty()
                 val tags = favoriteTags(verse)
-                card.addView(caption(if (note.isBlank()) "Reflection: none yet." else "Reflection: $note"))
-                card.addView(caption(if (tags.isEmpty()) "Tags: none" else "Tags: ${tags.joinToString(", ")}"))
+                if (note.isNotBlank()) card.addView(caption("Reflection: $note"))
+                if (tags.isNotEmpty()) card.addView(caption("Tags: ${tags.joinToString(", ")}"))
                 card.addView(secondaryButton(if (note.isBlank() && tags.isEmpty()) "Add reflection and tags" else "Edit reflection and tags") { editFavoriteNote(verse) }, fullWidthParams())
                 searchableCards.add(card to listOf(verse.reference, displayTranslation(verse), note, tags.joinToString(" ")).joinToString(" ").lowercase(Locale.ROOT))
                 val actions = horizontalActions()
@@ -1327,7 +1331,7 @@ class MainActivity : Activity() {
             })
         }
         if (reportEntries().isNotEmpty()) {
-            val feedback = addCard(page, "Topic-tag feedback", "Review your locally saved flags before sharing them.")
+            val feedback = addCard(page, "Topic-tag feedback", "Saved locally; shared only if you choose.", showSubtitleInline = true)
             feedback.addView(caption("${reportEntries().size} report${if (reportEntries().size == 1) "" else "s"}"))
             feedback.addView(textButton("Share feedback") { shareTopicReports() }, fullWidthParams())
         }
@@ -1861,18 +1865,24 @@ class MainActivity : Activity() {
             setTextColor(COLOR_TEXT)
             setPadding(0, dp(10), 0, dp(4))
         })
-        page.addView(TextView(this).apply {
-            text = subtitle
-            textSize = 14f
-            setTextColor(COLOR_SECONDARY)
-            setLineSpacing(0f, 1.15f)
-            maxLines = 2
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            setPadding(0, 0, 0, dp(14))
-        })
+        if (subtitle.isNotBlank()) {
+            page.addView(TextView(this).apply {
+                text = subtitle
+                textSize = 14f
+                setTextColor(COLOR_SECONDARY)
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setPadding(0, 0, 0, dp(14))
+            })
+        }
     }
 
-    private fun addCard(parent: LinearLayout, title: String, subtitle: String): LinearLayout {
+    private fun addCard(
+        parent: LinearLayout,
+        title: String,
+        subtitle: String,
+        showSubtitleInline: Boolean = false
+    ): LinearLayout {
         if (parent.childCount > 0) {
             parent.addView(View(this).apply { setBackgroundColor(COLOR_BORDER) },
                 LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(4) })
@@ -1884,21 +1894,47 @@ class MainActivity : Activity() {
             elevation = 0f
         }
         parent.addView(card, LinearLayout.LayoutParams(-1, -2))
-        card.addView(TextView(this).apply {
+
+        val showDetails = subtitle.isNotBlank() && subtitle.length > 42 && !showSubtitleInline
+        val titleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        titleRow.addView(TextView(this).apply {
             text = title
             textSize = 17f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(COLOR_TEXT)
             setLineSpacing(0f, 1.1f)
-        })
-        if (subtitle.isNotBlank()) {
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        if (showDetails) {
+            titleRow.addView(TextView(this).apply {
+                text = "ⓘ"
+                textSize = 20f
+                gravity = Gravity.CENTER
+                minWidth = dp(48)
+                minHeight = dp(48)
+                setTextColor(COLOR_GREEN)
+                isFocusable = true
+                isClickable = true
+                contentDescription = "More about $title"
+                background = rippleRounded(Color.WHITE, 24, null)
+                setOnClickListener {
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle(title)
+                        .setMessage(subtitle)
+                        .setPositiveButton("Close", null)
+                        .show()
+                }
+            }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        }
+        card.addView(titleRow)
+        if (subtitle.isNotBlank() && !showDetails) {
             card.addView(TextView(this).apply {
                 text = subtitle
                 textSize = 12f
                 setTextColor(COLOR_SECONDARY)
                 setLineSpacing(0f, 1.15f)
-                maxLines = 2
-                ellipsize = android.text.TextUtils.TruncateAt.END
                 setPadding(0, dp(3), 0, dp(6))
             })
         }
