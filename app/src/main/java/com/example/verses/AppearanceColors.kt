@@ -7,6 +7,7 @@ import kotlin.math.roundToInt
 /** Shared wallpaper color state and contrast decisions for settings and the live wallpaper. */
 object AppearanceColors {
     const val PREFERENCE_KEY = "wallpaper_background_color"
+    const val PRESET_KEY = "wallpaper_preset"
     const val NO_CUSTOM_COLOR = Int.MIN_VALUE
 
     data class StandardColor(val key: String, val label: String, val color: Int)
@@ -22,6 +23,8 @@ object AppearanceColors {
     )
 
     fun wallpaperBackground(preferences: SharedPreferences): Int {
+        val preset = preferences.getString(PRESET_KEY, null)
+        standardColors.firstOrNull { it.key == preset }?.let { return it.color }
         val custom = preferences.getInt(PREFERENCE_KEY, NO_CUSTOM_COLOR)
         return if (isOpaque(custom)) custom else if (preferences.getString("theme", "black") == "white") Color.WHITE else Color.BLACK
     }
