@@ -302,7 +302,7 @@ class MainActivity : Activity() {
             minHeight = dp(48)
             setOnClickListener {
                 undo()
-                undoBanner?.let { rootView.removeView(it) }
+                undoBanner?.let { this@MainActivity.rootView.removeView(it) }
                 undoBanner = null
             }
         })
