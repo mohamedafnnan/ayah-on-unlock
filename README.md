@@ -52,7 +52,7 @@ The app does not claim to set a requested screen directly. Android’s wallpaper
 
 The app UI follows the Android-oriented `muapi-ui-design` approach: reusable atoms and cards, an 8-point spacing rhythm, high-contrast color tokens, and touch targets sized for comfortable one-handed use. The shared native view helpers keep the Wallpaper, Browse, Saved, Prayer Times, Qibla, and Calendar screens visually consistent without introducing a separate UI framework.
 
-The implementation includes a calmer two-level app header, clearer page-title hierarchy, elevated surface cards, consistent 48dp controls, more legible spinner fields, and a persistent bottom navigation bar with selected-state feedback and accessibility descriptions. Arabic, Malayalam, and English content remains supported by the existing language-aware layouts; these changes improve hierarchy and interaction clarity without changing content behavior.
+The implementation includes a compact app header, a grouped sidebar menu for Wallpaper, Browse, Saved, Prayer, Qibla, and Calendar, clearer page-title hierarchy, elevated surface cards, consistent 48dp controls, and accessible selected-state feedback. Arabic, Malayalam, and English content remains supported by the existing language-aware layouts.
 
 The word-by-word glosses remain English in either translation mode. The Surah-wide theme is broad English chapter-level context, not an ayah-specific explanation, tafsir, translation explanation, historical occasion of revelation, or Malayalam translation.
 

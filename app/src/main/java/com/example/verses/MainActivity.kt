@@ -75,7 +75,8 @@ class MainActivity : Activity() {
     }
     private var widgetPreferenceListenerRegistered = false
     private lateinit var pageHost: FrameLayout
-    private lateinit var bottomNavigation: LinearLayout
+    private lateinit var drawerPanel: LinearLayout
+    private lateinit var drawerScrim: View
     private var activeTab = TAB_WALLPAPER
     private val locationHandler = Handler(Looper.getMainLooper())
     private var pendingLocationListener: LocationListener? = null
@@ -117,7 +118,8 @@ class MainActivity : Activity() {
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
             View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
 
-        val root = LinearLayout(this).apply {
+        val root = FrameLayout(this).apply { setBackgroundColor(COLOR_BACKGROUND) }
+        val appContent = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(COLOR_BACKGROUND)
         }
@@ -126,6 +128,18 @@ class MainActivity : Activity() {
             setPadding(dp(24), dp(20), dp(24), dp(16))
             setBackgroundColor(Color.WHITE)
         }
+        header.addView(TextView(this).apply {
+            text = "☰  Menu"
+            textSize = 14f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(COLOR_GREEN)
+            gravity = Gravity.CENTER_VERTICAL
+            minHeight = dp(48)
+            isFocusable = true
+            isClickable = true
+            contentDescription = "Open app menu"
+            setOnClickListener { toggleDrawer() }
+        }, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
         header.addView(TextView(this).apply {
             text = "QURAN • REFLECTION • ROUTINE"
             textSize = 11f
@@ -146,18 +160,27 @@ class MainActivity : Activity() {
             setTextColor(COLOR_SECONDARY)
             setPadding(0, dp(6), 0, 0)
         })
-        root.addView(header)
+        appContent.addView(header)
 
         pageHost = FrameLayout(this)
-        root.addView(pageHost, LinearLayout.LayoutParams(-1, 0, 1f))
-        bottomNavigation = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setBackgroundColor(Color.WHITE)
-            setPadding(dp(10), dp(8), dp(10), dp(8))
-            elevation = dp(10).toFloat()
+        appContent.addView(pageHost, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(appContent, FrameLayout.LayoutParams(-1, -1))
+
+        drawerScrim = View(this).apply {
+            setBackgroundColor(0x66000000)
+            visibility = View.GONE
+            setOnClickListener { closeDrawer() }
+            contentDescription = "Close app menu"
         }
-        root.addView(bottomNavigation, LinearLayout.LayoutParams(-1, dp(72)))
+        root.addView(drawerScrim, FrameLayout.LayoutParams(-1, -1))
+        drawerPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(24), dp(14), dp(18))
+            setBackgroundColor(Color.WHITE)
+            elevation = dp(18).toFloat()
+            visibility = View.GONE
+        }
+        root.addView(drawerPanel, FrameLayout.LayoutParams(dp(304), -1, Gravity.START))
         setContentView(root)
         showTab(if (intent.getBooleanExtra("open_prayer_times", false)) TAB_PRAYER else TAB_WALLPAPER)
     }
@@ -215,7 +238,8 @@ class MainActivity : Activity() {
 
     private fun showTab(tab: String) {
         activeTab = tab
-        renderBottomNavigation()
+        renderNavigationDrawer()
+        closeDrawer()
         pageHost.removeAllViews()
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -236,33 +260,77 @@ class MainActivity : Activity() {
         }
         pageHost.addView(scroll, FrameLayout.LayoutParams(-1, -1))
         applyGeneralFont(pageHost)
-        applyGeneralFont(bottomNavigation)
+        applyGeneralFont(drawerPanel)
     }
 
-    private fun renderBottomNavigation() {
-        bottomNavigation.removeAllViews()
-        listOf(TAB_WALLPAPER to "Wallpaper", TAB_BROWSE to "Browse", TAB_SAVED to "Saved", TAB_PRAYER to "Prayer\nTimes").forEach { (tab, label) ->
-            val selected = activeTab == tab
-            val item = TextView(this).apply {
-                text = label
-                textSize = 12f
-                gravity = Gravity.CENTER
+    private fun renderNavigationDrawer() {
+        drawerPanel.removeAllViews()
+        drawerPanel.addView(TextView(this).apply {
+            text = "Verse on Unlock"
+            textSize = 21f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(COLOR_GREEN)
+            setPadding(0, 0, 0, dp(4))
+        })
+        drawerPanel.addView(caption("Quran and prayer"))
+        drawerGroup("Main")
+        drawerItem(TAB_WALLPAPER, "Wallpaper", "Ayah and display")
+        drawerItem(TAB_BROWSE, "Browse ayahs", "Search")
+        drawerItem(TAB_SAVED, "Saved ayahs", "Favorites and backup")
+        drawerGroup("Prayer")
+        drawerItem(TAB_PRAYER, "Prayer times", "Schedule and reminders")
+        drawerItem(TAB_QIBLA, "Qibla compass", "Direction")
+        drawerItem(TAB_CALENDAR, "Islamic calendar", "Hijri date and events")
+        drawerPanel.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
+        drawerPanel.addView(caption("Offline-first"))
+    }
+
+    private fun drawerGroup(label: String) {
+        drawerPanel.addView(TextView(this).apply {
+            text = label.uppercase(Locale.ROOT)
+            textSize = 11f
+            letterSpacing = 0.08f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(COLOR_ACCENT)
+            setPadding(0, dp(16), 0, dp(6))
+        })
+    }
+
+    private fun drawerItem(tab: String, title: String, subtitle: String) {
+        val selected = activeTab == tab
+        drawerPanel.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(10), dp(10), dp(10))
+            background = rounded(if (selected) COLOR_SURFACE_ALT else Color.TRANSPARENT, 16, if (selected) COLOR_BORDER else null)
+            isFocusable = true
+            isClickable = true
+            contentDescription = if (selected) "$title selected" else "Open $title"
+            setOnClickListener { showTab(tab) }
+            addView(TextView(this@MainActivity).apply {
+                text = title
+                textSize = 15f
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                setTextColor(if (selected) Color.WHITE else COLOR_GREEN)
-                background = rounded(if (selected) COLOR_GREEN else COLOR_SURFACE_ALT, 16, if (selected) null else COLOR_BORDER)
-                minHeight = dp(48)
-                minWidth = dp(64)
-                setPadding(dp(6), 0, dp(6), 0)
-                isFocusable = true
-                isClickable = true
-                contentDescription = if (selected) "$label tab selected" else "Open $label tab"
-                setOnClickListener { showTab(tab) }
-            }
-            bottomNavigation.addView(item, LinearLayout.LayoutParams(0, -1, 1f).apply {
-                leftMargin = dp(4)
-                rightMargin = dp(4)
+                setTextColor(if (selected) COLOR_GREEN else COLOR_TEXT)
             })
+            addView(TextView(this@MainActivity).apply {
+                text = subtitle
+                textSize = 12f
+                setTextColor(COLOR_SECONDARY)
+                setPadding(0, dp(2), 0, 0)
+            })
+        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(4) })
+    }
+
+    private fun toggleDrawer() {
+        if (drawerPanel.visibility == View.VISIBLE) closeDrawer() else {
+            drawerPanel.visibility = View.VISIBLE
+            drawerScrim.visibility = View.VISIBLE
         }
+    }
+
+    private fun closeDrawer() {
+        if (::drawerPanel.isInitialized) drawerPanel.visibility = View.GONE
+        if (::drawerScrim.isInitialized) drawerScrim.visibility = View.GONE
     }
 
     private fun buildWallpaperPage(page: LinearLayout) {
