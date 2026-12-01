@@ -59,10 +59,15 @@ The app does not claim to set a requested screen directly. Android’s wallpaper
 - A responsive shared safe area that centers and adapts the Arabic verse and selected translation across phone sizes and orientations.
 - Wallpaper appearance controls with named offline swatches (Black, White, Forest, Navy, Plum, Sand, and Slate) plus a custom opaque RGB picker. The custom area includes Red, Green, and Blue sliders, live numeric values, a large preview, and a six-digit `#RRGGBB`/`RRGGBB` field with an explicit Apply action. Wallpaper text, accents, context panels, and word cards automatically choose readable contrast for the selected color.
 - A custom Ayah on Unlock launcher icon and an in-app link to the source repository.
+- A Home dashboard with **Today’s ayah**, **Continue reading**, marked-reading counts, recently opened Surahs, and a skippable first-run setup for interface language and wallpaper color. Continue Reading opens a nearby passage in the selected Surah; location remains optional.
+- Reader state is remembered across tabs, including search, division, selected translation, display preferences, focus mode, and per-tab scroll. The reader also offers a clearable search, focus mode, adjustable Arabic/translation size and line spacing, transliteration visibility, and verse actions for copy/share, bookmark, pin, mark-read, continue position, collections, and feedback.
+- Library filters cover bookmarks, pins, recent items, notes/tags, and collections; collections can be renamed or deleted, saved items can be removed with a short undo window, and note/tag editing remains available per ayah.
+- Verse cards can be previewed using the selected wallpaper color and automatic contrast, then shared as a generated PNG through Android’s share sheet. The card uses the current ayah translation and reference; the share URI exposes only the generated read-only cache image.
+- Five-item bottom navigation keeps the primary destinations visible without requiring a horizontal swipe; the reader and calendar retain their tab state. Wide screens use a centered content column, and navigation height expands at larger system font scales.
 
 ## UI and UX design system
 
-The app uses reusable native Android views, tightened shared spacing, high-contrast colors, accessible touch targets, and a simplified set of relevant symbols in the bottom navigation and Dua category grid. The header has no repeated app-name banner or sidebar; a horizontally swipeable bottom navigation provides **Home, Qur’an, Library, Duas, Prayer & Qibla, More,** and **About**. Topics, Dictionary, and Stats are grouped under More. Prayer and Qibla open together, while More contains Widgets, Wallpaper, Hijri Calendar, discovery tools, and About.
+The app uses reusable native Android views, tightened shared spacing, high-contrast colors, accessible touch targets, and a simplified set of relevant symbols in the bottom navigation and Dua category grid. The header has no repeated app-name banner or sidebar; a five-item bottom navigation keeps **Home, Qur’an, Library, Duas,** and **More** always visible. Topics, Dictionary, Stats, Prayer & Qibla, Widgets, Wallpaper, Hijri Calendar, and About are discoverable from More. Prayer and Qibla open together, and selected navigation state is marked.
 
 Buttons and section dividers use simple square corners. Home is the default destination except for direct prayer-times entry; advanced prayer calculations and settings remain available behind a compact settings disclosure.
 
@@ -71,6 +76,8 @@ Sections keep routine copy short and avoid stacking decorative cards. Dua catego
 Prayer rows use prayer-specific symbols, including Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha, and Jumu’ah. The current prayer uses a filled state, the next prayer uses an outlined state, and the dashboard shows the next-prayer countdown. The saved profile name is shown before coordinate detail, and **Change location** opens and scrolls to the location editor. Prayer offsets use sliders rather than text fields. Android notification permission, settings, and channels remain authoritative; on Android 8 and later, each selected tone uses its own notification channel because channel sound cannot be changed after creation.
 
 The word-by-word glosses remain English in either translation mode. The Surah-wide theme is broad English chapter-level context, not an ayah-specific explanation, tafsir, translation explanation, historical occasion of revelation, or Malayalam translation.
+
+The app interface offers an **English/Malayalam** choice, separate from the Qur’an translation choice. Malayalam interface translation is currently partial and uses exact-match string entries; unmatched interface wording may remain in English. This limitation is disclosed in the language setup. The supplied [UI/UX manual test plan](UI_UX_TEST_PLAN.md) is a checklist only: it is not evidence of completed TalkBack, accessibility, device-matrix, or participant usability testing. Those checks must be run on real candidate builds and devices before treating them as passed.
 
 ## Arabic and translation layout
 

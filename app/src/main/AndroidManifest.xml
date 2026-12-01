@@ -12,6 +12,7 @@
         android:label="Ayah on Unlock"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
         android:theme="@style/AppTheme">
 
         <activity android:name=".MainActivity" android:exported="true">
@@ -62,5 +63,11 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+
+        <provider
+            android:name=".VerseCardProvider"
+            android:authorities="com.example.verses.versecards"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>
