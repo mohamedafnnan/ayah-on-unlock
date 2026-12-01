@@ -826,7 +826,7 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Mosque differences applied as prayer offsets.", Toast.LENGTH_SHORT).show()
         }, fullWidthParams())
 
-        val reminderCard = addCard(page, "Prayer reminders", "Tap a prayer to include or skip it. Hold for its settings.")
+        val reminderCard = addCard(page, "Prayer reminders", "Tap a speaker to include or skip its reminder. Hold for settings.")
         val reminderEnabled = preferences.getBoolean("prayer_reminders_enabled", false)
         val reminderToggle = CheckBox(this).apply {
             text = "Reminders"
@@ -1408,23 +1408,23 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         row.addView(label, LinearLayout.LayoutParams(0, -1, 1f))
-        val icon = TextView(this).apply {
-            textSize = 22f
-            gravity = Gravity.CENTER
-            minWidth = dp(56)
+        val icon = android.widget.ImageButton(this).apply {
+            setImageResource(R.drawable.ic_speaker_on)
+            imageTintList = android.content.res.ColorStateList.valueOf(COLOR_GREEN)
+            scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            minWidth = dp(48)
             minHeight = dp(48)
-            isFocusable = true
-            isClickable = true
-            setTextColor(COLOR_GREEN)
-            background = rounded(Color.TRANSPARENT, 14, null)
+            background = rounded(COLOR_SURFACE_ALT, 12, COLOR_BORDER)
         }
         fun updateIcon() {
             val included = preferences.getBoolean("prayer_reminder_$key", true)
-            icon.text = if (included) "✓" else "○"
+            icon.setImageResource(if (included) R.drawable.ic_speaker_on else R.drawable.ic_speaker_off)
+            icon.imageTintList = android.content.res.ColorStateList.valueOf(if (included) COLOR_GREEN else COLOR_SECONDARY)
             icon.contentDescription = if (included) {
-                "$name reminder included. Tap to skip. Hold for settings."
+                "$name reminder on. Tap to skip this prayer. Hold for settings."
             } else {
-                "$name reminder skipped. Tap to include. Hold for settings."
+                "$name reminder off. Tap to include this prayer. Hold for settings."
             }
         }
         icon.setOnClickListener {
