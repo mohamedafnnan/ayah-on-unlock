@@ -662,6 +662,7 @@ class MainActivity : Activity() {
         val savedTopic = preferences.getString("topic_filter", "all") ?: "all"
         val topicPosition = topicOptions.indexOfFirst { it.first == savedTopic }.coerceAtLeast(0)
         val topicSpinner = spinner(topicLabels(topicOptions, selectedSurahsOrAll()), topicPosition)
+        topicSpinner.contentDescription = "Wallpaper topic filter"
         val summary = caption("")
         summary.setTextColor(COLOR_GREEN)
         summary.setPadding(0, dp(10), 0, dp(2))
@@ -670,10 +671,21 @@ class MainActivity : Activity() {
             setTextColor(COLOR_SECONDARY)
             setPadding(0, 0, 0, dp(8))
         }
-        selectionCard.addView(fieldLabel("Topic"))
-        selectionCard.addView(topicSpinner)
+        val filterPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setPadding(dp(12), dp(8), dp(12), dp(10))
+            background = rounded(COLOR_SURFACE_ALT, 10, null)
+        }
+        val filterDisclosure = textButton("Filter options") { }
+        filterDisclosure.tag = "wallpaper_filter_disclosure"
+        selectionCard.addView(filterDisclosure, fullWidthParams())
+        selectionCard.addView(filterPanel, fullWidthParams())
+        filterPanel.addView(fieldLabel("Topic"))
+        filterPanel.addView(topicSpinner)
         val surahButton = secondaryButton(surahButtonLabel()) { }
         surahButton.tag = "surah_picker_button"
+        surahButton.contentDescription = "Choose Surahs. ${surahButtonLabel()}"
         surahButton.setOnClickListener {
             showSurahPicker {
                 surahButton.text = surahButtonLabel()
@@ -682,10 +694,19 @@ class MainActivity : Activity() {
                 topicSpinner.setSelection(topicOptions.indexOfFirst { it.first == activeTopic() }.coerceAtLeast(0))
             }
         }
-        selectionCard.addView(fieldLabel("Surahs"))
-        selectionCard.addView(surahButton, fullWidthParams())
-        selectionCard.addView(summary)
-        selectionCard.addView(examples)
+        filterPanel.addView(fieldLabel("Surahs"))
+        filterPanel.addView(surahButton, fullWidthParams())
+        filterPanel.addView(summary)
+        filterPanel.addView(examples)
+        fun refreshFilterDisclosure() {
+            val selectedTopic = if (activeTopic() == "all") "All ayahs" else VerseTopicFilters.category(activeTopic())?.label ?: "Selected topic"
+            updateDisclosureButton(filterDisclosure, "Filter options", "${surahButtonLabel()} · $selectedTopic", filterPanel.visibility == View.VISIBLE)
+        }
+        refreshFilterDisclosure()
+        filterDisclosure.setOnClickListener {
+            filterPanel.visibility = if (filterPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            refreshFilterDisclosure()
+        }
         updateSelectionSummary(summary, examples)
         topicSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             private var firstCallback = true
@@ -810,8 +831,24 @@ class MainActivity : Activity() {
     }
 
     private fun moreRoute(parent: LinearLayout, title: String, description: String, route: String) {
-        parent.addView(textButton(title) { showTab(route) }, fullWidthParams())
-        parent.addView(caption(description))
+        val inMalayalam = preferences.getString("interface_language", "en") == "ml"
+        val displayTitle = if (inMalayalam) UiMalayalam.translate(title) else title
+        val displayDescription = if (inMalayalam) UiMalayalam.translate(description) else description
+        val label = "$displayTitle\n$displayDescription"
+        val button = textButton(label) { showTab(route) }
+        val descriptionStart = displayTitle.length + 1
+        val styledLabel = android.text.SpannableString(label).apply {
+            setSpan(android.text.style.StyleSpan(Typeface.BOLD), 0, displayTitle.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(android.text.style.ForegroundColorSpan(COLOR_SECONDARY), descriptionStart, label.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(android.text.style.RelativeSizeSpan(0.9f), descriptionStart, label.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        button.text = styledLabel
+        button.contentDescription = "$displayTitle. $displayDescription"
+        button.textSize = 15f
+        button.minHeight = dp(60)
+        button.minimumHeight = dp(60)
+        button.setPadding(dp(8), dp(6), dp(8), dp(6))
+        parent.addView(button, fullWidthParams())
     }
 
     private fun buildBackupPage(page: LinearLayout) {
@@ -1645,17 +1682,19 @@ class MainActivity : Activity() {
         var focusIndex = preferences.getInt("reader_focus_index", 0).coerceAtLeast(0)
         var focusMode = preferences.getBoolean("reader_focus_mode", false)
         var showSurahDirectory: (() -> Unit)? = null
+        val browsePanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setPadding(dp(12), dp(8), dp(12), dp(10))
+            background = rounded(COLOR_SURFACE_ALT, 10, null)
+        }
         val unitTypeSpinner = spinner(unitOptions.map { it.second }, unitOptions.indexOfFirst { it.first == selectedUnitType }.coerceAtLeast(0))
+        unitTypeSpinner.contentDescription = "Browse by"
         val unitNumberSpinner = spinner(listOf("All"), 0)
+        unitNumberSpinner.contentDescription = "Choose a Surah or division"
         val topicOptions = listOf("all" to "All topics") + VerseTopicFilters.categories.map { it.id to it.label }
         val topicSpinner = spinner(topicOptions.map { it.second }, topicOptions.indexOfFirst { it.first == selectedTopic }.coerceAtLeast(0))
-        searchCard.addView(fieldLabel("Browse by"))
-        searchCard.addView(unitTypeSpinner)
-        searchCard.addView(fieldLabel("Choose a Surah or division"))
-        searchCard.addView(unitNumberSpinner)
-        searchCard.addView(fieldLabel("Topic"))
-        searchCard.addView(topicSpinner)
-        searchCard.addView(fieldLabel("Translation"))
+        topicSpinner.contentDescription = "Topic filter"
 
         val matchesCard = addCard(page, "Surahs", "Choose a Surah to open its ayahs; the full reader stays on demand.")
         val resultPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -1695,9 +1734,36 @@ class MainActivity : Activity() {
             "ruku" -> selectedUnitNumber == null || verse.ruku == selectedUnitNumber
             else -> true
         }
+        fun currentBrowseSummary(): String {
+            val scope = when {
+                selectedUnitType == "all" || selectedUnitType == "surah" && selectedUnitNumber == null -> "All Surahs"
+                selectedUnitNumber != null -> unitLabel(selectedUnitType, selectedUnitNumber!!)
+                else -> "All ${unitOptions.firstOrNull { it.first == selectedUnitType }?.second ?: "divisions"}"
+            }
+            val topic = topicOptions.firstOrNull { it.first == selectedTopic }?.second ?: "All topics"
+            return "$scope · $topic"
+        }
+        val browseDisclosure = textButton("Browse filters") { }
+        fun refreshBrowseDisclosure() {
+            updateDisclosureButton(browseDisclosure, "Browse filters", currentBrowseSummary(), browsePanel.visibility == View.VISIBLE)
+        }
+        browseDisclosure.setOnClickListener {
+            browsePanel.visibility = if (browsePanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            refreshBrowseDisclosure()
+        }
+        searchCard.addView(browseDisclosure, fullWidthParams())
+        searchCard.addView(browsePanel, fullWidthParams())
+        browsePanel.addView(fieldLabel("Browse by"))
+        browsePanel.addView(unitTypeSpinner)
+        browsePanel.addView(fieldLabel("Choose a Surah or division"))
+        browsePanel.addView(unitNumberSpinner)
+        browsePanel.addView(fieldLabel("Topic"))
+        browsePanel.addView(topicSpinner)
+
         fun renderResults(resetLimit: Boolean = true) {
             if (resetLimit) visibleLimit = 20
             if (resetLimit) focusIndex = 0
+            refreshBrowseDisclosure()
             val rawQuery = queryInput.text.toString().trim()
             val normalizedQuery = normalizeReaderSearch(rawQuery)
             val exactReference = if (rawQuery.isBlank()) null else VerseCatalog.parseReference(rawQuery, catalog)
@@ -1766,10 +1832,11 @@ class MainActivity : Activity() {
         }
         fun renderSurahDirectory() {
             resultPanel.removeAllViews()
+            refreshBrowseDisclosure()
             val surahs = catalog.groupBy { it.chapterNumber }.toSortedMap().values.map { verses -> verses.first() }
             resultPanel.addView(caption("${surahs.size} Surahs · choose a name to open its ayahs."))
             surahs.forEach { surah ->
-                resultPanel.addView(secondaryButton("${surah.chapterNumber}. ${surah.surahName}") {
+                val row = textButton("${surah.chapterNumber.toString().padStart(3, '0')}    ${surah.surahName}") {
                     selectedUnitType = "surah"
                     selectedUnitNumber = surah.chapterNumber
                     recordRecentSurah(surah)
@@ -1782,7 +1849,12 @@ class MainActivity : Activity() {
                     unitNumberSpinner.setSelection(availableUnitValues("surah").indexOf(surah.chapterNumber) + 1)
                     selectedUnitNumber = surah.chapterNumber
                     renderResults()
-                }, fullWidthParams())
+                }
+                row.textSize = 15f
+                row.minHeight = dp(52)
+                row.minimumHeight = dp(52)
+                row.contentDescription = "Surah ${surah.chapterNumber}: ${surah.surahName}"
+                resultPanel.addView(row, fullWidthParams())
             }
             applyUiLocalization(resultPanel)
         }
@@ -1822,8 +1894,9 @@ class MainActivity : Activity() {
                 renderResults()
             }
         }
-        searchCard.addView(translationLanguageSpinner { renderResults(resetLimit = false) })
-        searchCard.addView(primaryButton("Display") { showReaderDisplayDialog { renderResults() } }, fullWidthParams())
+        browsePanel.addView(fieldLabel("Translation"))
+        browsePanel.addView(translationLanguageSpinner { renderResults(resetLimit = false) })
+        browsePanel.addView(textButton("Display settings") { showReaderDisplayDialog { renderResults() } }, fullWidthParams())
         val transliterationToggle = CheckBox(this).apply {
             text = "Show transliteration"
             textSize = 14f
@@ -1835,7 +1908,7 @@ class MainActivity : Activity() {
             preferences.edit().putBoolean("reader_show_transliteration", checked).apply()
             renderResults()
         }
-        searchCard.addView(transliterationToggle)
+        browsePanel.addView(transliterationToggle)
         val focusToggle = CheckBox(this).apply {
             text = "Focus mode · one ayah at a time"
             textSize = 14f
@@ -1849,14 +1922,14 @@ class MainActivity : Activity() {
             preferences.edit().putBoolean("reader_focus_mode", checked).putInt("reader_focus_index", 0).apply()
             renderResults()
         }
-        searchCard.addView(focusToggle)
-        searchCard.addView(secondaryButton("Reading comfort settings") { showReaderComfortDialog() }, fullWidthParams())
+        browsePanel.addView(focusToggle)
+        browsePanel.addView(textButton("Reading comfort settings") { showReaderComfortDialog() }, fullWidthParams())
         searchCard.addView(primaryButton("Search ayahs") { renderResults() }, fullWidthParams())
         queryInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEARCH) { renderResults(); true } else false
         }
 
-        val quickCard = addCard(page, "Quick links", "Open a passage in the reader.")
+        browsePanel.addView(fieldLabel("Quick links"))
         val quickScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
         val quickRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         listOf(
@@ -1885,9 +1958,9 @@ class MainActivity : Activity() {
             }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(6) })
         }
         quickScroll.addView(quickRow)
-        quickCard.addView(quickScroll)
-        quickCard.addView(caption("Page, juz, hizb, and ruku follow the bundled Hafs structure index."))
-        searchCard.addView(caption("Word transliteration is assembled from the bundled word-level source."))
+        browsePanel.addView(quickScroll)
+        browsePanel.addView(caption("Page, juz, hizb, and ruku follow the bundled Hafs structure index."))
+        browsePanel.addView(caption("Word transliteration is assembled from the bundled word-level source."))
 
         val reports = reportEntries()
         if (reports.isNotEmpty()) {
@@ -1895,6 +1968,7 @@ class MainActivity : Activity() {
             reportCard.addView(caption("${reports.size} reports saved"))
             reportCard.addView(textButton("Share feedback") { shareTopicReports() }, fullWidthParams())
         }
+        refreshBrowseDisclosure()
         if (queryInput.text.isNotBlank() || selectedUnitNumber != null || selectedTopic != "all") renderResults()
         else renderSurahDirectory()
     }
@@ -3164,7 +3238,16 @@ class MainActivity : Activity() {
         summary.text = "${matches.size} ayahs match your selection"
         examples.text = matches.take(4).joinToString(" · ") { it.key }
         val button = pageHost.findViewWithTag<Button>("surah_picker_button")
-        if (button != null) button.text = surahButtonLabel()
+        if (button != null) {
+            val label = surahButtonLabel()
+            button.text = label
+            button.contentDescription = "Choose Surahs. $label"
+        }
+        val disclosure = pageHost.findViewWithTag<Button>("wallpaper_filter_disclosure")
+        if (disclosure != null) {
+            val topic = if (activeTopic() == "all") "All ayahs" else VerseTopicFilters.category(activeTopic())?.label ?: "Selected topic"
+            updateDisclosureButton(disclosure, "Filter options", "${surahButtonLabel()} · $topic", disclosure.isSelected)
+        }
     }
 
     private fun currentMatches(): List<CatalogAyah> = VerseCatalog.filter(catalog, activeTopic(), selectedSurahsOrAll())
@@ -3594,19 +3677,17 @@ class MainActivity : Activity() {
     private fun addPageTitle(page: LinearLayout, title: String, subtitle: String) {
         page.addView(TextView(this).apply {
             text = title
-            textSize = 25f
-            typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
+            textSize = 26f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(COLOR_TEXT)
-            setPadding(0, dp(8), 0, dp(3))
+            setPadding(0, dp(12), 0, dp(4))
         })
         if (subtitle.isNotBlank()) {
             page.addView(TextView(this).apply {
                 text = subtitle
-                textSize = 14f
+                textSize = 15f
                 setTextColor(COLOR_SECONDARY)
-                maxLines = 1
-                ellipsize = android.text.TextUtils.TruncateAt.END
-                setPadding(0, 0, 0, dp(9))
+                setPadding(0, 0, 0, dp(14))
             })
         }
     }
@@ -3619,17 +3700,15 @@ class MainActivity : Activity() {
     ): LinearLayout {
         if (parent.childCount > 0) {
             parent.addView(View(this).apply { setBackgroundColor(Color.TRANSPARENT) },
-                LinearLayout.LayoutParams(-1, dp(8)))
+                LinearLayout.LayoutParams(-1, dp(14)))
         }
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(10), dp(14), dp(12))
-            background = rounded(COLOR_SURFACE, 16, COLOR_BORDER)
-            elevation = dp(1).toFloat()
+            setPadding(dp(16), dp(12), dp(16), dp(14))
+            background = rounded(COLOR_SURFACE, 12, null)
         }
         parent.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(2) })
 
-        val showDetails = subtitle.isNotBlank() && subtitle.length > 42 && !showSubtitleInline
         val titleRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -3641,35 +3720,14 @@ class MainActivity : Activity() {
             setTextColor(COLOR_TEXT)
             setLineSpacing(0f, 1.1f)
         }, LinearLayout.LayoutParams(0, -2, 1f))
-        if (showDetails) {
-            titleRow.addView(TextView(this).apply {
-                text = "ⓘ"
-                textSize = 20f
-                gravity = Gravity.CENTER
-                minWidth = dp(48)
-                minHeight = dp(48)
-                setTextColor(COLOR_GREEN)
-                isFocusable = true
-                isClickable = true
-                contentDescription = "More about $title"
-                background = rippleRounded(COLOR_SURFACE, 0, null)
-                setOnClickListener {
-                    AlertDialog.Builder(this@MainActivity)
-                        .setTitle(title)
-                        .setMessage(subtitle)
-                        .setPositiveButton("Close", null)
-                        .show()
-                }
-            }, LinearLayout.LayoutParams(dp(48), dp(48)))
-        }
         card.addView(titleRow)
-        if (subtitle.isNotBlank() && !showDetails) {
+        if (subtitle.isNotBlank()) {
             card.addView(TextView(this).apply {
                 text = subtitle
-                textSize = 12f
+                textSize = if (showSubtitleInline) 13f else 12f
                 setTextColor(COLOR_SECONDARY)
                 setLineSpacing(0f, 1.15f)
-                setPadding(0, dp(3), 0, dp(6))
+                setPadding(0, dp(4), 0, dp(8))
             })
         }
         return card
@@ -3677,14 +3735,14 @@ class MainActivity : Activity() {
 
     private fun caption(value: String): TextView = TextView(this).apply {
         text = value
-        textSize = 12f
+        textSize = 13f
         setTextColor(COLOR_SECONDARY)
         setPadding(0, dp(4), 0, dp(4))
     }
 
     private fun fieldLabel(value: String): TextView = TextView(this).apply {
         text = value
-        textSize = 13f
+        textSize = 14f
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         setTextColor(COLOR_TEXT)
         setPadding(0, dp(6), 0, dp(2))
@@ -3852,10 +3910,10 @@ class MainActivity : Activity() {
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         setTextColor(if (primary) Color.WHITE else COLOR_GREEN)
         background = rippleRounded(
-            if (primary) COLOR_PRIMARY else COLOR_SURFACE,
-            12,
-            if (primary) null else COLOR_BORDER,
-            if (primary) 0x55FFFFFF else 0x22123D35
+            if (primary) COLOR_PRIMARY else COLOR_SURFACE_ALT,
+            10,
+            null,
+            if (primary) 0x44FFFFFF else 0x332A6B5A
         )
         minHeight = dp(52)
         minimumHeight = dp(52)
@@ -3873,12 +3931,25 @@ class MainActivity : Activity() {
         gravity = Gravity.START or Gravity.CENTER_VERTICAL
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         setTextColor(COLOR_GREEN)
-        background = rippleRounded(COLOR_SURFACE_ALT, 10, COLOR_BORDER)
+        background = rippleRounded(Color.TRANSPARENT, 8, null, if (isDarkTheme) 0x332A6B5A else 0x222A6B5A)
         minHeight = dp(50)
         minimumHeight = dp(50)
-        setPadding(0, 0, dp(8), 0)
+        setPadding(dp(8), 0, dp(8), 0)
         contentDescription = label
         setOnClickListener { onClick() }
+    }
+
+    private fun updateDisclosureButton(button: Button, title: String, summary: String, expanded: Boolean) {
+        button.text = "$title  ${if (expanded) "▴" else "▾"}\n$summary"
+        button.textSize = 13f
+        button.maxLines = 2
+        button.ellipsize = android.text.TextUtils.TruncateAt.END
+        button.gravity = Gravity.START or Gravity.CENTER_VERTICAL
+        button.minHeight = dp(62)
+        button.minimumHeight = dp(62)
+        button.setPadding(dp(10), dp(7), dp(10), dp(7))
+        button.isSelected = expanded
+        button.contentDescription = "$title, ${if (expanded) "expanded" else "collapsed"}. $summary. Double-tap to ${if (expanded) "close" else "open"}."
     }
 
     private fun horizontalActions(): LinearLayout = LinearLayout(this).apply {
