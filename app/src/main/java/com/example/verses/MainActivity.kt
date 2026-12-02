@@ -13,6 +13,7 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.location.Location
 import android.location.LocationListener
@@ -416,28 +417,62 @@ class MainActivity : Activity() {
 
     private fun primaryDestinationFor(tab: String): String = if (isPrimaryDestination(tab)) tab else TAB_MORE
     private fun buildHomePage(page: LinearLayout) {
-        addPageTitle(page, "Assalamu alaikum", "Find your next moment of reflection.")
+        val monthNames = listOf("Muharram", "Safar", "Rabi al-Awwal", "Rabi al-Thani", "Jumada al-Awwal", "Jumada al-Thani", "Rajab", "Sha‘ban", "Ramadan", "Shawwal", "Dhu al-Qi‘dah", "Dhu al-Hijjah")
+        val now = Date()
+        val hijri = (android.icu.util.Calendar.getInstance(ULocale("en@calendar=islamic-umalqura")) as IslamicCalendar).apply { time = now }
+        val location = currentLocationDescription().removePrefix("Location: ").ifBlank { "Set location" }
 
-        val searchCard = addCard(page, "Search the app", "Search Qur’an ayahs, duas, topics, and the Arabic dictionary from one place.")
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(10), 0, dp(8))
+        }
+        header.addView(TextView(this).apply {
+            text = "Home"
+            textSize = 22f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(COLOR_TEXT)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(secondaryButton("⌾  $location") { showTab(TAB_PRAYER) }.apply {
+            textSize = 13f
+            minHeight = dp(44)
+            minimumHeight = dp(44)
+            setPadding(dp(12), 0, dp(12), 0)
+            contentDescription = "Prayer location: $location. Open Prayer times to change it."
+        })
+        page.addView(header)
+
+        val searchShell = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(COLOR_SURFACE_ALT, 14, null)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+        }
         val searchInput = EditText(this).apply {
-            hint = "Search the whole app"
+            hint = "Search Qur’an, duas, topics, or dictionary"
             setSingleLine(true)
-            textSize = 16f
+            textSize = 15f
             inputType = InputType.TYPE_CLASS_TEXT
             imeOptions = EditorInfo.IME_ACTION_SEARCH
             setTextColor(COLOR_TEXT)
             setHintTextColor(COLOR_SECONDARY)
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            background = rounded(COLOR_SURFACE_ALT, 10, COLOR_BORDER)
-            contentDescription = "Search Qur’an, duas, topics, and dictionary"
+            setPadding(dp(10), 0, dp(10), 0)
+            background = ColorDrawable(Color.TRANSPARENT)
+            contentDescription = "Search the whole app"
         }
         val searchResults = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val searchRow = horizontalActions()
-        searchRow.addView(searchInput, LinearLayout.LayoutParams(0, dp(54), 1f).apply { rightMargin = dp(6) })
-        searchRow.addView(primaryButton("Search") { renderHomeSearch(searchInput.text.toString(), searchResults) },
-            LinearLayout.LayoutParams(dp(96), dp(54)))
-        searchCard.addView(searchRow, fullWidthParams())
-        searchCard.addView(searchResults)
+        searchRow.addView(TextView(this).apply {
+            text = "⌕"
+            textSize = 27f
+            gravity = Gravity.CENTER
+            setTextColor(COLOR_GREEN)
+            contentDescription = null
+        }, LinearLayout.LayoutParams(dp(32), dp(52)))
+        searchRow.addView(searchInput, LinearLayout.LayoutParams(0, dp(52), 1f))
+        searchRow.addView(textButton("Search") { renderHomeSearch(searchInput.text.toString(), searchResults) }, LinearLayout.LayoutParams(dp(74), dp(52)))
+        searchShell.addView(searchRow)
+        searchShell.addView(searchResults)
+        page.addView(searchShell, fullWidthParams())
         searchInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEARCH) {
                 renderHomeSearch(searchInput.text.toString(), searchResults)
@@ -445,41 +480,165 @@ class MainActivity : Activity() {
             } else false
         }
 
-        val reflect = addCard(page, "Read and reflect", "Keep Duas, Topics, and Dictionary close at hand.")
-        addHomeCascadeRow(reflect, R.drawable.ic_home_dua, "Duas", "Occasion-based supplications", "Open Duas") { showTab(TAB_DUAS) }
-        addHomeCascadeRow(reflect, R.drawable.ic_home_topics, "Topics", "Suggested themes and related ayahs", "Open Topics") { showTab(TAB_TOPICS) }
-        addHomeCascadeRow(reflect, R.drawable.ic_home_dictionary, "Dictionary", "Arabic words, transliteration, and glosses", "Open Dictionary") { showTab(TAB_DICTIONARY) }
+        val dateRow = horizontalActions().apply { setPadding(0, dp(18), 0, dp(10)) }
+        dateRow.addView(TextView(this).apply {
+            text = "السلام عليكم"
+            textSize = 27f
+            textDirection = View.TEXT_DIRECTION_RTL
+            typeface = Typeface.create("serif", Typeface.NORMAL)
+            setTextColor(COLOR_TEXT)
+            contentDescription = "Assalamu alaikum"
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        dateRow.addView(TextView(this).apply {
+            text = "${hijri.get(IslamicCalendar.DATE)} ${monthNames[hijri.get(IslamicCalendar.MONTH)]}, ${hijri.get(IslamicCalendar.YEAR)}"
+            textSize = 14f
+            gravity = Gravity.END
+            setTextColor(COLOR_SECONDARY)
+        })
+        page.addView(dateRow)
 
-        val prayerAndCalendar = addCard(page, "Prayer and calendar", "Plan today’s worship and explore the Hijri date.")
-        addHomeCascadeRow(prayerAndCalendar, R.drawable.ic_home_prayer, "Prayer times", "Schedule, Qibla, reminders, and location", "Open Prayer times") { showTab(TAB_PRAYER) }
-        addHomeCascadeRow(prayerAndCalendar, R.drawable.ic_home_calendar, "Hijri calendar", "Dates and informational observances", "Open Calendar") { showTab(TAB_CALENDAR) }
+        val prayerSurface = homeSurface()
+        val events = PrayerSchedule.events(this).orEmpty()
+        val next = PrayerSchedule.next(this)
+        val current = events.filter { !it.time.after(now) }.maxByOrNull { it.time.time }
+        val prayerTop = horizontalActions()
+        prayerTop.addView(TextView(this).apply {
+            text = next?.let { TimeNumerals.format(this@MainActivity, it.time) } ?: "Prayer times"
+            textSize = 22f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(COLOR_TEXT)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        prayerTop.addView(TextView(this).apply {
+            text = next?.name ?: "Set a location"
+            textSize = 15f
+            setTextColor(COLOR_SECONDARY)
+            gravity = Gravity.END
+        })
+        prayerSurface.addView(prayerTop)
+        val prayerLine = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progress = if (next != null && current != null) 42 else 0
+            progressTintList = android.content.res.ColorStateList.valueOf(COLOR_ACCENT)
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(if (isDarkTheme) 0xFF243C38.toInt() else 0xFFDCE8E1.toInt())
+            contentDescription = "Prayer schedule progress"
+        }
+        prayerSurface.addView(prayerLine, LinearLayout.LayoutParams(-1, dp(8)).apply { topMargin = dp(12); bottomMargin = dp(8) })
+        prayerSurface.addView(TextView(this).apply {
+            text = when {
+                next != null -> prayerCountdown(next.time)
+                events.isEmpty() -> "Set a location to calculate today’s prayers"
+                else -> "All calculated prayers have passed"
+            }
+            textSize = 30f
+            typeface = Typeface.create("monospace", Typeface.BOLD)
+            setTextColor(COLOR_TEXT)
+            setPadding(0, dp(8), 0, dp(10))
+            contentDescription = next?.let { "${it.name} prayer in ${prayerCountdown(it.time)}" } ?: "Prayer schedule status"
+        })
+        prayerSurface.addView(TextView(this).apply {
+            text = if (current != null) "Current prayer · ${current.name}" else "Prayer schedule"
+            textSize = 14f
+            setTextColor(COLOR_SECONDARY)
+        })
+        page.addView(prayerSurface, fullWidthParams())
 
-        val continueKey = preferences.getString("continue_reading_key", null)
-            ?: preferences.getString("last_read_ayah_key", null)
+        val reflection = homeSurface()
+        reflection.setPadding(dp(16), dp(14), dp(16), dp(14))
+        val continueKey = preferences.getString("continue_reading_key", null) ?: preferences.getString("last_read_ayah_key", null)
         val verse = continueKey?.let { key -> catalog.firstOrNull { it.key == key } }
-        val reading = addCard(page, if (verse == null) "Begin reading" else "Continue reading", verse?.reference ?: "Open the Qur’an reader")
-        if (verse != null) {
-            reading.addView(TextView(this).apply {
-                text = verse.arabic; textSize = 25f; gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_RTL
-                setTextColor(COLOR_TEXT); setLineSpacing(0f, 1.2f); setPadding(0, dp(10), 0, dp(10))
-                contentDescription = "Arabic text of ${verse.reference}"
-            })
-            reading.addView(TextView(this).apply {
-                text = displayTranslation(verse); textSize = 16f; gravity = Gravity.CENTER
-                setTextColor(COLOR_TEXT); setLineSpacing(0f, 1.15f); setPadding(0, 0, 0, dp(10))
-                contentDescription = "${translationDisplayLabel()} for ${verse.reference}"
-            })
-            reading.addView(caption(verse.reference))
-            reading.addView(primaryButton("Continue at ${verse.reference}") { openReaderAt(verse) }, fullWidthParams())
-        } else {
-            reading.addView(caption("Your reading position will be remembered on this device."))
-            reading.addView(primaryButton("Open Qur’an reader") { showTab(TAB_BROWSE) }, fullWidthParams())
+        reflection.addView(TextView(this).apply {
+            text = if (verse == null) "A quiet moment" else "Continue reading"
+            textSize = 17f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(COLOR_TEXT)
+        })
+        reflection.addView(TextView(this).apply {
+            text = if (verse == null) "Open the Qur’an when you are ready for one ayah." else displayTranslation(verse).take(190)
+            textSize = 15f
+            setTextColor(COLOR_TEXT)
+            setLineSpacing(0f, 1.25f)
+            setPadding(0, dp(8), 0, dp(8))
+        })
+        reflection.addView(textButton(if (verse == null) "Open Qur’an" else "Continue at ${verse.reference}") {
+            if (verse == null) showTab(TAB_BROWSE) else openReaderAt(verse)
+        }, fullWidthParams())
+        page.addView(reflection, fullWidthParams())
+
+        page.addView(homeSectionLabel("Explore"), fullWidthParams())
+        val explore = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val tiles = listOf(
+            Triple("Qur’an", R.drawable.ic_nav_quran) { showTab(TAB_BROWSE) },
+            Triple("Dua & Zikr", R.drawable.ic_home_dua) { showTab(TAB_DUAS) },
+            Triple("Qibla", R.drawable.ic_home_prayer) { showTab(TAB_QIBLA) },
+            Triple("Calendar", R.drawable.ic_home_calendar) { showTab(TAB_CALENDAR) },
+            Triple("Topics", R.drawable.ic_home_topics) { showTab(TAB_TOPICS) },
+            Triple("Dictionary", R.drawable.ic_home_dictionary) { showTab(TAB_DICTIONARY) }
+        )
+        tiles.chunked(3).forEach { chunk ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            chunk.forEach { (label, icon, action) ->
+                row.addView(homeExploreTile(label, icon, action), LinearLayout.LayoutParams(0, dp(112), 1f).apply { leftMargin = dp(2); rightMargin = dp(2); bottomMargin = dp(4) })
+            }
+            explore.addView(row, LinearLayout.LayoutParams(-1, dp(116)))
         }
-        val recent = recentSurahs()
-        if (recent.isNotEmpty()) {
-            val recentCard = addCard(page, "Recent Surahs", "Return to a recently opened passage.")
-            recent.forEach { item -> recentCard.addView(textButton(item.surahName) { openReaderAt(item) }, fullWidthParams()) }
+        page.addView(explore, fullWidthParams())
+
+        page.addView(homeSectionLabel("Quick access"), fullWidthParams())
+        val quick = homeSurface()
+        val quickPrayerNames = listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha")
+        val adjusted = events.associate { it.name to it.time }
+        val quickRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        quickPrayerNames.forEach { name ->
+            val time = adjusted[name]
+            val column = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
+            column.addView(TextView(this@MainActivity).apply {
+                text = "○"
+                textSize = 20f
+                gravity = Gravity.CENTER
+                setTextColor(if (name == next?.name) COLOR_ACCENT else COLOR_SECONDARY)
+            })
+            column.addView(TextView(this@MainActivity).apply { text = name; textSize = 12f; setTextColor(COLOR_SECONDARY); gravity = Gravity.CENTER })
+            column.addView(TextView(this@MainActivity).apply { text = time?.let { TimeNumerals.format(this@MainActivity, it) } ?: "—"; textSize = 14f; typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); setTextColor(COLOR_TEXT); gravity = Gravity.CENTER })
+            quickRow.addView(column, LinearLayout.LayoutParams(0, dp(80), 1f))
         }
+        quick.addView(quickRow)
+        page.addView(quick, fullWidthParams())
+    }
+
+    private fun homeSurface(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(16), dp(14), dp(16), dp(14))
+        background = rounded(if (isDarkTheme) 0xFF142521.toInt() else COLOR_SURFACE_ALT, 18, null)
+    }
+
+    private fun homeSectionLabel(label: String): TextView = TextView(this).apply {
+        text = label
+        textSize = 14f
+        setTextColor(COLOR_SECONDARY)
+        setPadding(0, dp(14), 0, dp(8))
+    }
+
+    private fun homeExploreTile(label: String, icon: Int, onClick: () -> Unit): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.START
+        setPadding(dp(12), dp(10), dp(8), dp(8))
+        background = rippleRounded(if (isDarkTheme) 0xFF142521.toInt() else COLOR_SURFACE_ALT, 15, null, if (isDarkTheme) 0x443C8C70 else 0x223C8C70)
+        isClickable = true
+        isFocusable = true
+        contentDescription = "Open $label"
+        setOnClickListener { onClick() }
+        addView(TextView(this@MainActivity).apply {
+            text = label
+            textSize = 15f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(COLOR_TEXT)
+        })
+        addView(View(this@MainActivity), LinearLayout.LayoutParams(1, 0, 1f))
+        addView(ImageView(this@MainActivity).apply {
+            setImageResource(icon)
+            imageTintList = android.content.res.ColorStateList.valueOf(COLOR_ACCENT)
+            contentDescription = null
+        }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { gravity = Gravity.END })
     }
 
     private fun renderHomeSearch(queryText: String, results: LinearLayout) {
