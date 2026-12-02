@@ -262,6 +262,7 @@ class MainActivity : Activity() {
             TAB_TOPICS -> buildTopicsPage(content)
             TAB_DICTIONARY -> buildDictionaryPage(content)
             TAB_STATS -> buildStatsPage(content)
+            TAB_BACKUP -> buildBackupPage(content)
             TAB_PRAYER_HUB -> buildPrayerHubPage(content)
             TAB_PRAYER -> buildPrayerPage(content)
             TAB_QIBLA -> buildQiblaPage(content)
@@ -471,7 +472,7 @@ class MainActivity : Activity() {
         }
         val header = horizontalActions()
         header.addView(TextView(this).apply {
-            text = "✦ LEVEL $level"
+            text = "Reading level $level"
             textSize = 15f
             typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
             setTextColor(COLOR_GAME_PURPLE)
@@ -782,32 +783,66 @@ class MainActivity : Activity() {
         showTab(TAB_WALLPAPER)
     }
     private fun buildPrayerHubPage(page: LinearLayout) {
-        page.addView(caption("This saved route now opens Prayer Times directly."))
+        addPageTitle(page, "Prayer", "Times, Qibla, reminders, and saved locations.")
+        val times = addCard(page, "Prayer times", "Today’s schedule, next prayer, location, and calculation settings.")
+        times.addView(primaryButton("Open prayer times") { showTab(TAB_PRAYER) }, fullWidthParams())
+        val qibla = addCard(page, "Qibla", "Use the device compass to find the direction of the Kaaba.")
+        qibla.addView(secondaryButton("Open Qibla compass") { showTab(TAB_QIBLA) }, fullWidthParams())
+        val tools = addCard(page, "Prayer tools", "Reminders and location profiles are managed from Prayer times.")
+        tools.addView(caption("Open Prayer times to manage notification reminders, calculation settings, and saved locations."))
+        tools.addView(textButton("Open prayer settings") { showTab(TAB_PRAYER) }, fullWidthParams())
     }
 
     private fun buildMorePage(page: LinearLayout) {
-        addPageTitle(page, "More", "Duas, tools, settings, and app information.")
-        page.addView(gameProgressCard(compact = true))
-        val language = addCard(page, "App language", "Qur’an translation language is selected separately.")
+        addPageTitle(page, "More", "Organized tools, settings, and app information.")
+
+        val journey = addCard(page, "Journey", "Level, XP, streaks, badges, and reading stats.")
+        journey.addView(gameProgressCard(compact = true))
+        journey.addView(primaryButton("Open Journey") { showTab(TAB_STATS) }, fullWidthParams())
+
+        val readReflect = addCard(page, "Read and reflect", "Explore meaning, supplications, and the Islamic calendar.")
+        moreRoute(readReflect, "Duas", "Browse occasion-based supplications.", TAB_DUAS)
+        moreRoute(readReflect, "Topics", "Browse suggested themes and related ayahs.", TAB_TOPICS)
+        moreRoute(readReflect, "Dictionary", "Search Arabic words, transliteration, and glosses.", TAB_DICTIONARY)
+        moreRoute(readReflect, "Hijri calendar", "View dates and informational observances.", TAB_CALENDAR)
+
+        val prayer = addCard(page, "Prayer", "Times, Qibla, reminders, and saved locations.")
+        moreRoute(prayer, "Prayer times", "Today’s schedule and reminder settings.", TAB_PRAYER_HUB)
+        moreRoute(prayer, "Qibla", "Open the compass direction view.", TAB_QIBLA)
+
+        val personalize = addCard(page, "Personalize", "Change how the app and device surfaces look.")
+        moreRoute(personalize, "Wallpaper", "Preview and configure the live wallpaper.", TAB_WALLPAPER)
+        moreRoute(personalize, "Widgets", "Add and configure verse or prayer widgets.", TAB_WIDGETS)
+        val language = addCard(personalize, "Interface language", "Qur’an translation language is selected separately.", showSubtitleInline = true)
         language.addView(interfaceLanguageSpinner())
         language.addView(caption(if (preferences.getString("interface_language", "en") == "ml")
             "ചില ആപ്പ് വാചകങ്ങൾ ഇപ്പോഴും ഇംഗ്ലീഷിലായിരിക്കും; ഖുർആൻ വിവർത്തന ഭാഷ പ്രത്യേകം തിരഞ്ഞെടുക്കാം."
         else "Malayalam interface wording is partial; Qur’an translation remains separate."))
-        val explore = addCard(page, "Explore topics and dictionary", "Focused browsing tools for themes and word meanings.")
-        explore.addView(primaryButton("Explore topics and dictionary") { showTab(TAB_TOPICS) }, fullWidthParams())
-        explore.addView(caption("Topics and Dictionary remain available inside this Explore route."))
-        val rows = listOf(
-            "Duas" to TAB_DUAS, "Prayer times" to TAB_PRAYER, "Wallpaper" to TAB_WALLPAPER,
-            "Widgets" to TAB_WIDGETS, "Hijri calendar" to TAB_CALENDAR, "About" to TAB_ABOUT
-        )
-        rows.forEach { (label, route) -> page.addView(textButton(label) { showTab(route) }, fullWidthParams()) }
-        page.addView(textButton("Reading stats") { showTab(TAB_STATS) }, fullWidthParams())
-        val appearance = addCard(page, "Appearance", "App light/dark appearance is separate from wallpaper and widget colors.")
+        val appearance = addCard(personalize, "Appearance", "App light/dark appearance is separate from wallpaper and widget colors.", showSubtitleInline = true)
         val toggle = android.widget.Switch(this).apply { text = "Dark theme"; textSize = 15f; setTextColor(COLOR_TEXT); isChecked = isDarkTheme; contentDescription = "Dark theme" }
         toggle.setOnCheckedChangeListener { _, enabled ->
             if (enabled != isDarkTheme) { saveCurrentScrollPosition(); preferences.edit().putBoolean(PREF_DARK_THEME, enabled).apply(); recreate() }
         }
         appearance.addView(toggle, fullWidthParams())
+
+        val aboutData = addCard(page, "About and data", "Sources, backups, local storage, and app information.")
+        moreRoute(aboutData, "Backup and restore", "Export or import your saved data and settings.", TAB_BACKUP)
+        moreRoute(aboutData, "About Ayah on Unlock", "Version, credits, sources, and repository.", TAB_ABOUT)
+    }
+
+    private fun moreRoute(parent: LinearLayout, title: String, description: String, route: String) {
+        parent.addView(textButton(title) { showTab(route) }, fullWidthParams())
+        parent.addView(caption(description))
+    }
+
+    private fun buildBackupPage(page: LinearLayout) {
+        addPageTitle(page, "Backup and restore", "Keep a portable copy of your saved data.")
+        val backup = addCard(page, "Local backup", "Exports are not encrypted. Keep the file somewhere you trust.")
+        backup.addView(caption("Includes bookmarks, pins, notes, tags, collections, and selected settings. Saved coordinates stay on this device."))
+        backup.addView(primaryButton("Export backup") { exportBackup() }, fullWidthParams())
+        backup.addView(secondaryButton("Import backup") { importBackup() }, fullWidthParams())
+        val privacy = addCard(page, "What stays private", "Backup files are handled only when you choose an export or import action.")
+        privacy.addView(caption("The app does not require an account. Reading history, prayer check-ins, and saved coordinates remain on this device and are not included in the backup file."))
     }
     private fun buildPrayerPage(page: LinearLayout) {
         addPageTitle(page, "Prayer times", "Today’s schedule and reminders.")
@@ -2802,11 +2837,6 @@ class MainActivity : Activity() {
         }
         filterCard.addView(filterSpinner)
 
-        val backupCard = addCard(page, "Backup and portability", "Exports are not encrypted. Keep the file somewhere you trust.")
-        backupCard.addView(caption("Includes bookmarks, pins, notes, tags, collections, and selected settings. Saved coordinates stay on this device."))
-        backupCard.addView(secondaryButton("Export backup") { exportBackup() }, fullWidthParams())
-        backupCard.addView(secondaryButton("Import backup") { importBackup() }, fullWidthParams())
-
         if (saved.isNotEmpty()) {
             overview.addView(secondaryButton("Remove all saved ayah membership") {
                 AlertDialog.Builder(this)
@@ -3855,7 +3885,7 @@ class MainActivity : Activity() {
     private fun primaryButton(label: String, onClick: () -> Unit): Button = settingButton(label, true, onClick)
     private fun secondaryButton(label: String, onClick: () -> Unit): Button = settingButton(label, false, onClick)
     private fun textButton(label: String, onClick: () -> Unit): Button = Button(this).apply {
-        text = "✦  $label"
+        text = label
         isAllCaps = false
         textSize = 14f
         gravity = Gravity.START or Gravity.CENTER_VERTICAL
@@ -3962,6 +3992,7 @@ class MainActivity : Activity() {
         private const val TAB_TOPICS = "topics"
         private const val TAB_DICTIONARY = "dictionary"
         private const val TAB_STATS = "stats"
+        private const val TAB_BACKUP = "backup"
         private const val TAB_PRAYER_HUB = "prayer_hub"
         private const val TAB_WIDGETS = "widgets"
         private const val TAB_MORE = "more"
