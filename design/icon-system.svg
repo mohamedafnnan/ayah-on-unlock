@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="320" viewBox="0 0 1024 320" role="img" aria-labelledby="title desc">
+  <title id="title">Ayah on Unlock navigation icon system</title>
+  <desc id="desc">Four 128 by 128 outlined icons for Home, Qur’an, Library, and More, arranged on a 4-up presentation board.</desc>
+  <rect width="1024" height="320" rx="32" fill="#F4F6F1"/>
+  <g fill="none" stroke="#123D35" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(64 72)"><path d="M8 62 64 14l56 48v62H8z"/><path d="M48 124V78h32v46"/><path d="M30 62h68"/></g>
+    <g transform="translate(320 72)"><path d="M12 18h104v108H12z"/><path d="M12 18h52v108"/><path d="M64 18h52"/><path d="M82 48h20M82 72h20M82 96h20"/></g>
+    <g transform="translate(576 72)"><path d="M18 22h92v104H18z"/><path d="M18 48h92M18 76h92M18 104h92"/><path d="M48 22v104M80 22v104"/></g>
+    <g transform="translate(832 72)"><circle cx="16" cy="76" r="6" fill="#123D35"/><circle cx="64" cy="76" r="6" fill="#123D35"/><circle cx="112" cy="76" r="6" fill="#123D35"/></g>
+  </g>
+  <g fill="#5B685F" font-family="sans-serif" font-size="20" text-anchor="middle"><text x="128" y="270">Home</text><text x="384" y="270">Qur’an</text><text x="640" y="270">Library</text><text x="896" y="270">More</text></g>
+</svg>

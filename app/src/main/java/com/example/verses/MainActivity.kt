@@ -41,6 +41,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -361,17 +362,18 @@ class MainActivity : Activity() {
             TAB_SAVED to "Library",
             TAB_MORE to "More"
         )
-        val icons = mapOf(TAB_HOME to "⌂", TAB_BROWSE to "☷", TAB_SAVED to "▤", TAB_MORE to "⋯")
+        val icons = mapOf(
+            TAB_HOME to R.drawable.ic_nav_home,
+            TAB_BROWSE to R.drawable.ic_nav_quran,
+            TAB_SAVED to R.drawable.ic_nav_library,
+            TAB_MORE to R.drawable.ic_nav_more
+        )
         navigationItems.removeAllViews()
         tabs.forEach { (tab, label) ->
             val selected = activeTab == tab || (tab == TAB_MORE && activeTab !in setOf(TAB_HOME, TAB_BROWSE, TAB_SAVED))
-            val item = TextView(this).apply {
-                text = "${icons[tab].orEmpty()}\n$label"
-                textSize = 11f
-                maxLines = 3
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                setTextColor(if (selected) COLOR_GREEN else COLOR_SECONDARY)
                 background = rippleRounded(if (selected) COLOR_SURFACE_ALT else COLOR_SURFACE, 14, if (selected) COLOR_BORDER else null)
                 minHeight = navigationHeight()
                 isFocusable = true
@@ -379,6 +381,20 @@ class MainActivity : Activity() {
                 isSelected = selected
                 contentDescription = if (selected) "$label selected" else "Open $label"
                 setOnClickListener { showTab(tab) }
+                addView(ImageView(this@MainActivity).apply {
+                    setImageResource(icons.getValue(tab))
+                    imageTintList = android.content.res.ColorStateList.valueOf(if (selected) COLOR_GREEN else COLOR_SECONDARY)
+                    contentDescription = null
+                }, LinearLayout.LayoutParams(dp(24), dp(24)).apply { topMargin = dp(6) })
+                addView(TextView(this@MainActivity).apply {
+                    text = label
+                    textSize = 11f
+                    maxLines = 2
+                    gravity = Gravity.CENTER
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    setTextColor(if (selected) COLOR_GREEN else COLOR_SECONDARY)
+                    setPadding(0, dp(2), 0, dp(4))
+                }, LinearLayout.LayoutParams(-1, 0, 1f))
             }
             navigationItems.addView(item, LinearLayout.LayoutParams(0, navigationHeight(), 1f))
         }
@@ -473,8 +489,13 @@ class MainActivity : Activity() {
         gravity = Gravity.CENTER_VERTICAL
         setPadding(dp(10), dp(8), dp(10), dp(8))
         background = rounded(if (complete) COLOR_SELECTED else COLOR_SURFACE_ALT, 12, color)
+        addView(ImageView(this@MainActivity).apply {
+            setImageResource(R.drawable.ic_game_quest)
+            imageTintList = android.content.res.ColorStateList.valueOf(color)
+            contentDescription = null
+        }, LinearLayout.LayoutParams(dp(24), dp(24)).apply { rightMargin = dp(8) })
         addView(TextView(this@MainActivity).apply {
-            text = if (complete) "✓  $title" else "⚔  $title"
+            text = if (complete) "Complete · $title" else title
             textSize = 14f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(if (complete) COLOR_GREEN else COLOR_TEXT)
@@ -492,21 +513,30 @@ class MainActivity : Activity() {
         gravity = Gravity.CENTER_VERTICAL
         val (streak, best) = readingStreaks()
         val badges = listOf(
-            "✦" to if (totalReadAyahs() >= 1) "First light" else "Locked",
-            "⚡" to if (streak >= 3) "3-day spark" else "3-day spark",
-            "♛" to if (best >= 7) "Week warrior" else "Week warrior"
+            R.drawable.ic_game_badge_first to "First light",
+            R.drawable.ic_game_badge_streak to "3-day spark",
+            R.drawable.ic_game_badge_week to "Week warrior"
         )
         badges.forEach { (icon, label) ->
             val unlocked = when (label) { "First light" -> totalReadAyahs() >= 1; "3-day spark" -> streak >= 3; else -> best >= 7 }
-            addView(TextView(this@MainActivity).apply {
-                text = "$icon\n${if (unlocked) label else "???"}"
-                textSize = if (expanded) 12f else 10f
+            val badge = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                setTextColor(if (unlocked) COLOR_GAME_GOLD else COLOR_DISABLED)
                 setPadding(dp(6), dp(6), dp(6), dp(6))
                 contentDescription = if (unlocked) "Unlocked badge: $label" else "Locked badge"
-            }, LinearLayout.LayoutParams(0, if (expanded) dp(68) else dp(58), 1f))
+                addView(ImageView(this@MainActivity).apply {
+                    setImageResource(icon)
+                    imageTintList = android.content.res.ColorStateList.valueOf(if (unlocked) COLOR_GAME_GOLD else COLOR_DISABLED)
+                }, LinearLayout.LayoutParams(dp(24), dp(24)))
+                addView(TextView(this@MainActivity).apply {
+                    text = if (unlocked) label else "Locked"
+                    textSize = if (expanded) 12f else 10f
+                    gravity = Gravity.CENTER
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    setTextColor(if (unlocked) COLOR_GAME_GOLD else COLOR_DISABLED)
+                })
+            }
+            addView(badge, LinearLayout.LayoutParams(0, if (expanded) dp(68) else dp(58), 1f))
         }
     }
 
@@ -3535,7 +3565,7 @@ class MainActivity : Activity() {
 
     private fun addPageTitle(page: LinearLayout, title: String, subtitle: String) {
         page.addView(TextView(this).apply {
-            text = "◆  $title"
+            text = title
             textSize = 25f
             typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
             setTextColor(COLOR_TEXT)

@@ -66,6 +66,7 @@ The app does not claim to set a requested screen directly. Android’s wallpaper
 - Verse cards can be previewed using the selected wallpaper color and automatic contrast, then shared as a generated PNG through Android’s share sheet. The card uses the current ayah translation and reference; the share URI exposes only the generated read-only cache image.
 - Four-item bottom navigation keeps Home, Qur’an, Library, and More visible without horizontal scrolling. Duas, Explore topics and dictionary, Prayer times, Wallpaper, Widgets, Hijri calendar, About, and lower-priority Stats are available from More. Wide screens use a centered content column, and navigation height expands at larger system font scales.
 - A game-like reading journey is layered across the interface: Home and More show level, XP, daily quest progress, streak, and badge progress; Stats becomes the Journey screen with a badge cabinet. XP is explainable and local: each distinct ayah explicitly marked as read contributes 10 XP. No prayer, wallpaper, widget, or Library action grants reading XP.
+- The four primary destinations use a proper vector icon system rather than Unicode glyphs. The portable Illustrator handoff is [design/icon-system.svg](design/icon-system.svg), with Android-ready vector drawables and limitations documented in [design/ICON_HANDOFF.md](design/ICON_HANDOFF.md).
 
 ## UI and UX design system
 
