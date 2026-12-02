@@ -168,7 +168,92 @@ class MainActivity : Activity() {
         appContent.addView(bottomNavigation, LinearLayout.LayoutParams(-1, navigationHeight() + dp(1)))
         rootView.addView(appContent, FrameLayout.LayoutParams(-1, -1))
         setContentView(rootView)
-        showTab(savedInstanceState?.getString("active_tab") ?: if (intent.getBooleanExtra("open_prayer_times", false)) TAB_PRAYER else TAB_HOME)
+        val launchTab = savedInstanceState?.getString("active_tab") ?: if (intent.getBooleanExtra("open_prayer_times", false)) TAB_PRAYER else TAB_HOME
+        if (savedInstanceState == null && !preferences.getBoolean(PREF_INTRO_SEEN, false) && !intent.getBooleanExtra("open_prayer_times", false)) {
+            showIntro(launchTab)
+        } else {
+            showTab(launchTab)
+        }
+    }
+
+    private fun showIntro(launchTab: String) {
+        val overlay = FrameLayout(this).apply { setBackgroundColor(COLOR_BACKGROUND) }
+        val scroll = ScrollView(this).apply { clipToPadding = false }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(28), dp(34), dp(28), dp(28))
+        }
+        content.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_app_icon)
+            contentDescription = "Ayah on Unlock logo"
+        }, LinearLayout.LayoutParams(dp(132), dp(132)).apply { bottomMargin = dp(22) })
+        content.addView(TextView(this).apply {
+            text = "AYAH ON UNLOCK"
+            textSize = 12f
+            letterSpacing = 0.18f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(COLOR_ACCENT)
+            gravity = Gravity.CENTER
+        }, fullWidthParams())
+        content.addView(TextView(this).apply {
+            text = "A little light\nfor every unlock."
+            textSize = 32f
+            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+            setTextColor(COLOR_TEXT)
+            gravity = Gravity.CENTER
+            setLineSpacing(0f, 1.05f)
+            setPadding(0, dp(12), 0, dp(12))
+        }, fullWidthParams())
+        content.addView(TextView(this).apply {
+            text = "A calm place for an ayah, a prayer, and a moment to return to yourself."
+            textSize = 16f
+            setTextColor(COLOR_SECONDARY)
+            gravity = Gravity.CENTER
+            setLineSpacing(0f, 1.2f)
+            setPadding(dp(8), 0, dp(8), dp(24))
+        }, fullWidthParams())
+        val features = listOf(
+            Triple(R.drawable.ic_nav_quran, "One ayah at a time", "Read, reflect, and continue where you left off."),
+            Triple(R.drawable.ic_home_prayer, "Your day in rhythm", "Prayer times, Qibla, and the Hijri calendar in one place."),
+            Triple(R.drawable.ic_home_dua, "Keep it close", "Save the duas and reflections you want to return to.")
+        )
+        features.forEach { (icon, title, detail) ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = rounded(if (isDarkTheme) 0xFF142521.toInt() else COLOR_SURFACE_ALT, 16, null)
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+            }
+            row.addView(ImageView(this).apply {
+                setImageResource(icon)
+                imageTintList = android.content.res.ColorStateList.valueOf(COLOR_ACCENT)
+                contentDescription = null
+            }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { rightMargin = dp(12) })
+            val copy = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            copy.addView(TextView(this@MainActivity).apply {
+                text = title
+                textSize = 15f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setTextColor(COLOR_TEXT)
+            })
+            copy.addView(TextView(this@MainActivity).apply {
+                text = detail
+                textSize = 13f
+                setTextColor(COLOR_SECONDARY)
+                setPadding(0, dp(3), 0, 0)
+            })
+            row.addView(copy, LinearLayout.LayoutParams(0, -2, 1f))
+            content.addView(row, fullWidthParams().apply { bottomMargin = dp(8) })
+        }
+        content.addView(primaryButton("Begin") {
+            preferences.edit().putBoolean(PREF_INTRO_SEEN, true).apply()
+            rootView.removeView(overlay)
+            showTab(launchTab)
+        }, fullWidthParams().apply { topMargin = dp(18) })
+        scroll.addView(content, ViewGroup.LayoutParams(-1, -2))
+        overlay.addView(scroll, FrameLayout.LayoutParams(-1, -1))
+        rootView.addView(overlay, FrameLayout.LayoutParams(-1, -1))
     }
 
     override fun onResume() {
@@ -4388,6 +4473,7 @@ class MainActivity : Activity() {
         private const val KEY_PRAYER_HANAFI = "prayer_hanafi_asr"
         private const val KEY_PRAYER_HIGH_LATITUDE_RULE = "prayer_high_latitude_rule"
         private const val PREF_DARK_THEME = "app_dark_theme"
+        private const val PREF_INTRO_SEEN = "intro_seen_v1"
         private const val PREVIEW_LIMIT = 40
     }
 }
