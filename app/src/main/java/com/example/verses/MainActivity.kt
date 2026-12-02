@@ -369,14 +369,14 @@ class MainActivity : Activity() {
             TAB_MORE to R.drawable.ic_nav_more
         )
         navigationItems.removeAllViews()
-        tabs.forEach { (tab, label) ->
-            val selected = activeTab == tab || (tab == TAB_MORE && activeTab !in setOf(TAB_HOME, TAB_BROWSE, TAB_SAVED))
-            val item = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                background = rippleRounded(if (selected) COLOR_SURFACE_ALT else COLOR_SURFACE, 14, if (selected) COLOR_BORDER else null)
-                minHeight = navigationHeight()
-                isFocusable = true
+	        tabs.forEach { (tab, label) ->
+	            val selected = activeTab == tab || (tab == TAB_MORE && activeTab !in setOf(TAB_HOME, TAB_BROWSE, TAB_SAVED))
+	            val item = LinearLayout(this).apply {
+	                orientation = LinearLayout.VERTICAL
+	                gravity = Gravity.CENTER
+	                background = rippleRounded(if (selected) COLOR_SURFACE_ALT else COLOR_SURFACE, 14, if (selected) COLOR_BORDER else null)
+	                minimumHeight = navigationHeight()
+	                isFocusable = true
                 isClickable = true
                 isSelected = selected
                 contentDescription = if (selected) "$label selected" else "Open $label"
