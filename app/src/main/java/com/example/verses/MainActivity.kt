@@ -263,7 +263,6 @@ class MainActivity : Activity() {
             TAB_DICTIONARY -> buildDictionaryPage(content)
             TAB_STATS -> buildStatsPage(content)
             TAB_BACKUP -> buildBackupPage(content)
-            TAB_PRAYER_HUB -> buildPrayerHubPage(content)
             TAB_PRAYER -> buildPrayerPage(content)
             TAB_QIBLA -> buildQiblaPage(content)
             TAB_CALENDAR -> buildCalendarPage(content)
@@ -417,12 +416,7 @@ class MainActivity : Activity() {
 
     private fun primaryDestinationFor(tab: String): String = if (isPrimaryDestination(tab)) tab else TAB_MORE
     private fun buildHomePage(page: LinearLayout) {
-        addPageTitle(page, "Assalamu alaikum", "Your Qur’an journey · earn XP by showing up.")
-        page.addView(gameProgressCard())
-        val quest = addCard(page, "Daily quest", "A small, repeatable goal for today.")
-        val questProgress = dailyReadKeys().size.coerceAtMost(3)
-        quest.addView(gameQuestRow("Read 3 ayahs", "$questProgress / 3", questProgress >= 3, COLOR_GAME_PURPLE))
-        quest.addView(secondaryButton(if (questProgress >= 3) "Quest complete · keep exploring" else "Start today’s quest") { showTab(TAB_BROWSE) }, fullWidthParams())
+        addPageTitle(page, "Assalamu alaikum", "Continue your Qur’an reading.")
         val continueKey = preferences.getString("continue_reading_key", null)
             ?: preferences.getString("last_read_ayah_key", null)
         val verse = continueKey?.let { key -> catalog.firstOrNull { it.key == key } }
@@ -449,8 +443,6 @@ class MainActivity : Activity() {
             val recentCard = addCard(page, "Recent Surahs", "Return to a recently opened passage.")
             recent.forEach { item -> recentCard.addView(textButton(item.surahName) { openReaderAt(item) }, fullWidthParams()) }
         }
-        val rewards = addCard(page, "Milestones", "Keep your streak alive and unlock the next badge.")
-        rewards.addView(gameBadgeRow())
     }
 
     private fun totalReadAyahs(): Int = preferences.getStringSet("read_ayah_keys", emptySet())?.size ?: 0
@@ -459,11 +451,11 @@ class MainActivity : Activity() {
 
     private fun journeyLevel(): Int = journeyXp() / 100 + 1
 
-    private fun gameProgressCard(compact: Boolean = false): LinearLayout {
+    private fun gameProgressCard(): LinearLayout {
         val xp = journeyXp()
         val level = journeyLevel()
         val intoLevel = xp % 100
-        val (streak, best) = readingStreaks()
+        val (streak, _) = readingStreaks()
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = rounded(if (isDarkTheme) 0xFF27213A.toInt() else 0xFFF0EBFF.toInt(), 18, COLOR_GAME_PURPLE)
@@ -494,7 +486,7 @@ class MainActivity : Activity() {
         }
         card.addView(bar, LinearLayout.LayoutParams(-1, dp(10)).apply { topMargin = dp(8); bottomMargin = dp(4) })
         card.addView(TextView(this).apply {
-            text = if (compact) "$intoLevel / 100 XP to Level ${level + 1} · Best streak $best days" else "$intoLevel / 100 XP to Level ${level + 1} · ${totalReadAyahs()} ayahs in your archive"
+            text = "$intoLevel / 100 XP to Level ${level + 1} · ${totalReadAyahs()} ayahs read"
             textSize = 12f
             setTextColor(if (isDarkTheme) 0xFFE5DDF5.toInt() else 0xFF4D3A78.toInt())
         })
@@ -782,22 +774,10 @@ class MainActivity : Activity() {
             .putString("theme", if (AppearanceColors.isLight(standard.color)) "white" else "black").putBoolean("force_refresh", true).apply()
         showTab(TAB_WALLPAPER)
     }
-    private fun buildPrayerHubPage(page: LinearLayout) {
-        addPageTitle(page, "Prayer", "Times, Qibla, reminders, and saved locations.")
-        val times = addCard(page, "Prayer times", "Today’s schedule, next prayer, location, and calculation settings.")
-        times.addView(primaryButton("Open prayer times") { showTab(TAB_PRAYER) }, fullWidthParams())
-        val qibla = addCard(page, "Qibla", "Use the device compass to find the direction of the Kaaba.")
-        qibla.addView(secondaryButton("Open Qibla compass") { showTab(TAB_QIBLA) }, fullWidthParams())
-        val tools = addCard(page, "Prayer tools", "Reminders and location profiles are managed from Prayer times.")
-        tools.addView(caption("Open Prayer times to manage notification reminders, calculation settings, and saved locations."))
-        tools.addView(textButton("Open prayer settings") { showTab(TAB_PRAYER) }, fullWidthParams())
-    }
-
     private fun buildMorePage(page: LinearLayout) {
         addPageTitle(page, "More", "Organized tools, settings, and app information.")
 
-        val journey = addCard(page, "Journey", "Level, XP, streaks, badges, and reading stats.")
-        journey.addView(gameProgressCard(compact = true))
+        val journey = addCard(page, "Journey", "Daily goals, reading stats, and badges.")
         journey.addView(primaryButton("Open Journey") { showTab(TAB_STATS) }, fullWidthParams())
 
         val readReflect = addCard(page, "Read and reflect", "Explore meaning, supplications, and the Islamic calendar.")
@@ -807,8 +787,7 @@ class MainActivity : Activity() {
         moreRoute(readReflect, "Hijri calendar", "View dates and informational observances.", TAB_CALENDAR)
 
         val prayer = addCard(page, "Prayer", "Times, Qibla, reminders, and saved locations.")
-        moreRoute(prayer, "Prayer times", "Today’s schedule and reminder settings.", TAB_PRAYER_HUB)
-        moreRoute(prayer, "Qibla", "Open the compass direction view.", TAB_QIBLA)
+        moreRoute(prayer, "Prayer times", "Today’s schedule, Qibla, reminders, and location settings.", TAB_PRAYER)
 
         val personalize = addCard(page, "Personalize", "Change how the app and device surfaces look.")
         moreRoute(personalize, "Wallpaper", "Preview and configure the live wallpaper.", TAB_WALLPAPER)
@@ -1391,7 +1370,7 @@ class MainActivity : Activity() {
         if (upcoming.isEmpty()) eventCard.addView(caption("No upcoming event dates found in this calendar range."))
         else upcoming.take(8).forEach { (date, title) -> eventCard.addView(caption("$title\n${DateFormat.getDateFormat(this).format(date)}")) }
         eventCard.addView(caption("Observances and their significance vary by community. This list is informational, not a religious ruling."))
-        page.addView(textButton("Prayer times and locations") { showTab(TAB_PRAYER_HUB) }, fullWidthParams())
+        page.addView(textButton("Prayer times and locations") { showTab(TAB_PRAYER) }, fullWidthParams())
     }
 
     private fun renderHijriMonth(
@@ -2305,12 +2284,15 @@ class MainActivity : Activity() {
         page.addView(gameProgressCard())
         val today = todayKey()
         val dailyCount = dailyReadKeys().size
+        val questProgress = dailyCount.coerceAtMost(3)
+        val quest = addCard(page, "Daily quest", "Mark 3 ayahs as read to complete today’s goal.")
+        quest.addView(gameQuestRow("Read 3 ayahs", "$questProgress / 3", questProgress >= 3, COLOR_GAME_PURPLE))
+        quest.addView(secondaryButton("Open Qur’an") { showTab(TAB_BROWSE) }, fullWidthParams())
         val overallCount = preferences.getStringSet("read_ayah_keys", emptySet())?.size ?: 0
         val activeSeconds = preferences.getLong("reading_seconds_total", 0L) +
             if (readingSessionStartedAt > 0L) ((System.currentTimeMillis() - readingSessionStartedAt).coerceAtLeast(0L) / 1000L) else 0L
         val (currentStreak, bestStreak) = readingStreaks()
         val card = addCard(page, "Reading run", "Counts increase when you explicitly mark an ayah as read.")
-        card.addView(statLine("Ayahs read today", dailyCount.toString()))
         card.addView(statLine("Distinct ayahs read", overallCount.toString()))
         card.addView(statLine("Reading time", formatReadingTime(activeSeconds)))
         card.addView(statLine("Current streak", "$currentStreak days"))
@@ -3993,7 +3975,6 @@ class MainActivity : Activity() {
         private const val TAB_DICTIONARY = "dictionary"
         private const val TAB_STATS = "stats"
         private const val TAB_BACKUP = "backup"
-        private const val TAB_PRAYER_HUB = "prayer_hub"
         private const val TAB_WIDGETS = "widgets"
         private const val TAB_MORE = "more"
         private const val TAB_PRAYER = "prayer"
