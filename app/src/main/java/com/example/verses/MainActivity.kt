@@ -207,6 +207,15 @@ class MainActivity : Activity() {
         super.onSaveInstanceState(outState)
     }
 
+    @Deprecated("Deprecated in Android, retained for compatibility with the app's minSdk")
+    override fun onBackPressed() {
+        if (!isPrimaryDestination(activeTab)) {
+            showTab(TAB_MORE)
+            return
+        }
+        super.onBackPressed()
+    }
+
     override fun onDestroy() {
         stopLocationUpdates()
         super.onDestroy()
@@ -238,7 +247,7 @@ class MainActivity : Activity() {
         saveCurrentScrollPosition()
         if (activeTab == TAB_BROWSE && tab != TAB_BROWSE) recordReadingSession()
         if (activeTab != TAB_BROWSE && tab == TAB_BROWSE) startReadingSessionIfNeeded()
-        activeTab = if (tab == TAB_PRAYER_HUB) TAB_PRAYER else tab
+        activeTab = tab
         renderBottomNavigation()
         pageHost.removeAllViews()
         val content = LinearLayout(this).apply {
@@ -369,14 +378,14 @@ class MainActivity : Activity() {
             TAB_MORE to R.drawable.ic_nav_more
         )
         navigationItems.removeAllViews()
-	        tabs.forEach { (tab, label) ->
-	            val selected = activeTab == tab || (tab == TAB_MORE && activeTab !in setOf(TAB_HOME, TAB_BROWSE, TAB_SAVED))
-	            val item = LinearLayout(this).apply {
-	                orientation = LinearLayout.VERTICAL
-	                gravity = Gravity.CENTER
-	                background = rippleRounded(if (selected) COLOR_SURFACE_ALT else COLOR_SURFACE, 14, if (selected) COLOR_BORDER else null)
-	                minimumHeight = navigationHeight()
-	                isFocusable = true
+        tabs.forEach { (tab, label) ->
+            val selected = primaryDestinationFor(activeTab) == tab
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                background = rippleRounded(if (selected) COLOR_SURFACE_ALT else COLOR_SURFACE, 14, if (selected) COLOR_BORDER else null)
+                minimumHeight = navigationHeight()
+                isFocusable = true
                 isClickable = true
                 isSelected = selected
                 contentDescription = if (selected) "$label selected" else "Open $label"
@@ -399,6 +408,13 @@ class MainActivity : Activity() {
             navigationItems.addView(item, LinearLayout.LayoutParams(0, navigationHeight(), 1f))
         }
     }
+
+    private fun isPrimaryDestination(tab: String): Boolean = when (tab) {
+        TAB_HOME, TAB_BROWSE, TAB_SAVED, TAB_MORE -> true
+        else -> false
+    }
+
+    private fun primaryDestinationFor(tab: String): String = if (isPrimaryDestination(tab)) tab else TAB_MORE
     private fun buildHomePage(page: LinearLayout) {
         addPageTitle(page, "Assalamu alaikum", "Your Qur’an journey · earn XP by showing up.")
         page.addView(gameProgressCard())
