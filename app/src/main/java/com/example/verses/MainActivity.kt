@@ -94,8 +94,8 @@ class MainActivity : Activity() {
     private val COLOR_SURFACE: Int get() = if (isDarkTheme) 0xFF18211E.toInt() else Color.WHITE
     private val COLOR_SURFACE_ALT: Int get() = if (isDarkTheme) 0xFF202B27.toInt() else 0xFFF7FAF6.toInt()
     private val COLOR_PRIMARY: Int get() = if (isDarkTheme) 0xFF286C50.toInt() else 0xFF123D35.toInt()
-    private val COLOR_GREEN: Int get() = if (isDarkTheme) 0xFF89D5B5.toInt() else 0xFF123D35.toInt()
-    private val COLOR_ACCENT: Int get() = if (isDarkTheme) 0xFFE6BA77.toInt() else 0xFF8A5A2B.toInt()
+    private val COLOR_GREEN: Int get() = selectedAccentColor()
+    private val COLOR_ACCENT: Int get() = selectedAccentColor()
     private val COLOR_TEXT: Int get() = if (isDarkTheme) 0xFFEAF0EC.toInt() else 0xFF17231F.toInt()
     private val COLOR_SECONDARY: Int get() = if (isDarkTheme) 0xFFB1BDB6.toInt() else 0xFF5B685F.toInt()
     private val COLOR_BORDER: Int get() = if (isDarkTheme) 0xFF35433D.toInt() else 0xFFDCE4DC.toInt()
@@ -103,6 +103,11 @@ class MainActivity : Activity() {
     private val COLOR_DISABLED: Int get() = if (isDarkTheme) 0xFF77857D.toInt() else COLOR_BORDER
     private val COLOR_GAME_PURPLE: Int get() = if (isDarkTheme) 0xFFC7A6FF.toInt() else 0xFF6941C6.toInt()
     private val COLOR_GAME_GOLD: Int get() = if (isDarkTheme) 0xFFFFD27D.toInt() else 0xFFB56B00.toInt()
+
+    private fun selectedAccentColor(): Int = preferences.getInt(
+        PREF_ACCENT_COLOR,
+        if (isDarkTheme) 0xFF89D5B5.toInt() else 0xFF123D35.toInt()
+    )
     private val locationHandler = Handler(Looper.getMainLooper())
     private var pendingLocationListener: LocationListener? = null
     private var locationTimeout: Runnable? = null
@@ -1145,18 +1150,75 @@ class MainActivity : Activity() {
 
     private fun addWallpaperColorControls(parent: LinearLayout) {
         val custom = preferences.getInt(AppearanceColors.PREFERENCE_KEY, AppearanceColors.NO_CUSTOM_COLOR)
-        if (preferences.getString(AppearanceColors.PRESET_KEY, null) == null && AppearanceColors.isOpaque(custom)) {
-            parent.addView(caption("Compatibility preview: your older custom wallpaper color is still active. Selecting a named preset will replace it."))
-            parent.addView(TextView(this).apply { text = "Current custom color"; minHeight = dp(64); gravity = Gravity.CENTER; setTextColor(AppearanceColors.primaryText(custom)); setBackgroundColor(custom) }, fullWidthParams())
+        val current = if (preferences.getString(AppearanceColors.PRESET_KEY, null) != null) AppearanceColors.wallpaperBackground(preferences) else custom.takeIf { AppearanceColors.isOpaque(it) } ?: AppearanceColors.wallpaperBackground(preferences)
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        row.addView(TextView(this).apply { text = "Background"; textSize = 14f; setTextColor(COLOR_SECONDARY) }, LinearLayout.LayoutParams(0, dp(48), 1f))
+        row.addView(colorChip(current, "Current wallpaper color") { showCustomWallpaperColorDialog() }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { leftMargin = dp(6) })
+        row.addView(textButton("Choose") { showCustomWallpaperColorDialog() }, LinearLayout.LayoutParams(dp(82), dp(48)))
+        parent.addView(row, fullWidthParams())
+        val swatches = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        AppearanceColors.standardColors.take(7).forEach { standard ->
+            swatches.addView(colorChip(standard.color, "Use ${standard.label} wallpaper color") { applyStandardWallpaperColor(standard) }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { rightMargin = dp(8) })
         }
-        parent.addView(fieldLabel("Named wallpaper presets"))
-        AppearanceColors.standardColors.forEach { standard ->
-            val selected = preferences.getString(AppearanceColors.PRESET_KEY, null) == standard.key
-            val button = secondaryButton("${if (selected) "✓ " else ""}${standard.label}") { applyStandardWallpaperColor(standard) }
-            button.contentDescription = "${if (selected) "Selected " else "Use "}${standard.label} wallpaper preset"
-            parent.addView(button, fullWidthParams())
+        parent.addView(swatches, fullWidthParams())
+        parent.addView(caption("Text contrast follows the background automatically."))
+    }
+
+    private fun accentColorPicker(): LinearLayout {
+        val container = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        row.addView(TextView(this@MainActivity).apply { text = "Accent"; textSize = 14f; setTextColor(COLOR_SECONDARY) }, LinearLayout.LayoutParams(0, dp(48), 1f))
+        row.addView(colorChip(selectedAccentColor(), "Current app accent") { showCustomAccentDialog() }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { leftMargin = dp(6) })
+        row.addView(textButton("Choose") { showCustomAccentDialog() }, LinearLayout.LayoutParams(dp(82), dp(48)))
+        container.addView(row)
+        val swatches = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        listOf("#89D5B5", "#E6BA77", "#A8C7FA", "#D6A6E8", "#F29B8F", "#D5D88B").mapNotNull { AppearanceColors.parseHex(it) }.forEach { color ->
+            swatches.addView(colorChip(color, "Use ${AppearanceColors.toHex(color)} app accent") { applyAccentColor(color) }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { rightMargin = dp(8) })
         }
-        parent.addView(caption("Named presets replace an older custom color and refresh the wallpaper."))
+        container.addView(swatches, fullWidthParams())
+        container.addView(caption("The accent updates buttons, icons, highlights, and selected navigation."))
+        return container
+    }
+
+    private fun colorChip(color: Int, description: String, onClick: () -> Unit): TextView = TextView(this).apply {
+        text = ""
+        background = rippleRounded(color, 21, if (color == COLOR_BACKGROUND) COLOR_BORDER else null, 0x33444444)
+        isClickable = true
+        isFocusable = true
+        contentDescription = description
+        setOnClickListener { onClick() }
+    }
+
+    private fun showCustomAccentDialog() {
+        showHexColorDialog("App accent color", AppearanceColors.toHex(selectedAccentColor())) { applyAccentColor(it) }
+    }
+
+    private fun showCustomWallpaperColorDialog() {
+        showHexColorDialog("Wallpaper background", AppearanceColors.toHex(AppearanceColors.wallpaperBackground(preferences))) { color ->
+            preferences.edit().remove(AppearanceColors.PRESET_KEY).putInt(AppearanceColors.PREFERENCE_KEY, color).putString("theme", if (AppearanceColors.isLight(color)) "white" else "black").putBoolean("force_refresh", true).apply()
+            showTab(TAB_WALLPAPER)
+        }
+    }
+
+    private fun showHexColorDialog(title: String, initial: String, onApply: (Int) -> Unit) {
+        val input = EditText(this).apply {
+            hint = "#RRGGBB"
+            setText(initial)
+            setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_TEXT
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+        }
+        AlertDialog.Builder(this).setTitle(title).setView(input)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Apply") { _, _ ->
+                val color = AppearanceColors.parseHex(input.text.toString())
+                if (color == null) Toast.makeText(this, "Use a color like #89D5B5", Toast.LENGTH_SHORT).show() else onApply(color)
+            }.show()
+    }
+
+    private fun applyAccentColor(color: Int) {
+        preferences.edit().putInt(PREF_ACCENT_COLOR, color).apply()
+        recreate()
     }
     private fun applyStandardWallpaperColor(standard: AppearanceColors.StandardColor) {
         preferences.edit().putString(AppearanceColors.PRESET_KEY, standard.key).remove(AppearanceColors.PREFERENCE_KEY)
@@ -1186,12 +1248,13 @@ class MainActivity : Activity() {
         language.addView(caption(if (preferences.getString("interface_language", "en") == "ml")
             "ചില ആപ്പ് വാചകങ്ങൾ ഇപ്പോഴും ഇംഗ്ലീഷിലായിരിക്കും; ഖുർആൻ വിവർത്തന ഭാഷ പ്രത്യേകം തിരഞ്ഞെടുക്കാം."
         else "Malayalam interface wording is partial; Qur’an translation remains separate."))
-        val appearance = addCard(personalize, "Appearance", "App light/dark appearance is separate from wallpaper and widget colors.", showSubtitleInline = true)
-        val toggle = android.widget.Switch(this).apply { text = "Dark theme"; textSize = 15f; setTextColor(COLOR_TEXT); isChecked = isDarkTheme; contentDescription = "Dark theme" }
+        val appearance = addCard(personalize, "Appearance", "Keep it quiet. Change mode or choose one accent.", showSubtitleInline = true)
+        val toggle = android.widget.Switch(this).apply { text = "Dark mode"; textSize = 15f; setTextColor(COLOR_TEXT); isChecked = isDarkTheme; contentDescription = "Dark mode" }
         toggle.setOnCheckedChangeListener { _, enabled ->
             if (enabled != isDarkTheme) { saveCurrentScrollPosition(); preferences.edit().putBoolean(PREF_DARK_THEME, enabled).apply(); recreate() }
         }
         appearance.addView(toggle, fullWidthParams())
+        appearance.addView(accentColorPicker(), fullWidthParams())
 
         val aboutData = addCard(page, "About and data", "Sources, backups, local storage, and app information.")
         moreRoute(aboutData, "Backup and restore", "Export or import your saved data and settings.", TAB_BACKUP)
@@ -3773,7 +3836,7 @@ class MainActivity : Activity() {
     }
 
     private val backupPreferenceKeys = setOf(
-        "translation_language", "theme", AppearanceColors.PRESET_KEY, AppearanceColors.PREFERENCE_KEY, "refresh_interval_minutes", "topic_filter", "selected_surahs", "favorites_only",
+        "translation_language", "theme", PREF_ACCENT_COLOR, AppearanceColors.PRESET_KEY, AppearanceColors.PREFERENCE_KEY, "refresh_interval_minutes", "topic_filter", "selected_surahs", "favorites_only",
         "show_arabic", "show_translation", "show_words", "show_context", "show_reference", "minimal_layout", "ayah_carousel",
         "show_wallpaper_clock", "wallpaper_text_scale", "wallpaper_high_contrast", "wallpaper_reduced_motion", TimeNumerals.PREFERENCE_KEY,
         "prayer_calculation_method", "prayer_hanafi_asr", "prayer_high_latitude_rule", "prayer_reminders_enabled", "prayer_reminder_sound",
@@ -3785,6 +3848,7 @@ class MainActivity : Activity() {
     private fun backupDefaultPreference(key: String): Any = when {
         key == "translation_language" -> "english"
         key == "theme" -> "black"
+        key == PREF_ACCENT_COLOR -> 0xFF89D5B5.toInt()
         key == AppearanceColors.PRESET_KEY -> ""
         key == AppearanceColors.PREFERENCE_KEY -> Color.BLACK
         key == "refresh_interval_minutes" -> 0
@@ -3979,6 +4043,11 @@ class MainActivity : Activity() {
                     key == "theme" -> {
                         val value = settings.getString(key)
                         editor.putString(key, if (value == "white") "white" else "black")
+                    }
+                    key == PREF_ACCENT_COLOR -> {
+                        val color = settings.getLong(key).toInt()
+                        require(AppearanceColors.isOpaque(color)) { "Invalid app accent color" }
+                        editor.putInt(key, color)
                     }
                     key == AppearanceColors.PRESET_KEY -> {
                         val value = settings.getString(key)
@@ -4474,6 +4543,7 @@ class MainActivity : Activity() {
         private const val KEY_PRAYER_HIGH_LATITUDE_RULE = "prayer_high_latitude_rule"
         private const val PREF_DARK_THEME = "app_dark_theme"
         private const val PREF_INTRO_SEEN = "intro_seen_v1"
+        private const val PREF_ACCENT_COLOR = "app_accent_color"
         private const val PREVIEW_LIMIT = 40
     }
 }
