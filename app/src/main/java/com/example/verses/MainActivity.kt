@@ -88,7 +88,7 @@ class MainActivity : Activity() {
     private lateinit var navigationItems: LinearLayout
     private var activeTab = TAB_HOME
     private var readingSessionStartedAt = 0L
-    private val isDarkTheme: Boolean get() = preferences.getBoolean(PREF_DARK_THEME, false)
+    private val isDarkTheme: Boolean get() = preferences.getBoolean(PREF_DARK_THEME, true)
     private val COLOR_BACKGROUND: Int get() = if (isDarkTheme) 0xFF101715.toInt() else 0xFFF4F6F1.toInt()
     private val COLOR_SURFACE: Int get() = if (isDarkTheme) 0xFF18211E.toInt() else Color.WHITE
     private val COLOR_SURFACE_ALT: Int get() = if (isDarkTheme) 0xFF202B27.toInt() else 0xFFF7FAF6.toInt()
@@ -137,7 +137,7 @@ class MainActivity : Activity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        if (preferences.getBoolean(PREF_DARK_THEME, false)) setTheme(R.style.AppTheme_Dark)
+        if (preferences.getBoolean(PREF_DARK_THEME, true)) setTheme(R.style.AppTheme_Dark)
         super.onCreate(savedInstanceState)
         window.statusBarColor = if (isDarkTheme) COLOR_BACKGROUND else COLOR_PRIMARY
         window.navigationBarColor = COLOR_SURFACE
