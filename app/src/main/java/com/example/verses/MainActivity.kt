@@ -41,6 +41,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
@@ -98,6 +99,8 @@ class MainActivity : Activity() {
     private val COLOR_BORDER: Int get() = if (isDarkTheme) 0xFF35433D.toInt() else 0xFFDCE4DC.toInt()
     private val COLOR_SELECTED: Int get() = if (isDarkTheme) 0xFF293A33.toInt() else 0xFFE3F0E9.toInt()
     private val COLOR_DISABLED: Int get() = if (isDarkTheme) 0xFF77857D.toInt() else COLOR_BORDER
+    private val COLOR_GAME_PURPLE: Int get() = if (isDarkTheme) 0xFFC7A6FF.toInt() else 0xFF6941C6.toInt()
+    private val COLOR_GAME_GOLD: Int get() = if (isDarkTheme) 0xFFFFD27D.toInt() else 0xFFB56B00.toInt()
     private val locationHandler = Handler(Looper.getMainLooper())
     private var pendingLocationListener: LocationListener? = null
     private var locationTimeout: Runnable? = null
@@ -369,7 +372,7 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setTextColor(if (selected) COLOR_GREEN else COLOR_SECONDARY)
-                background = rippleRounded(if (selected) COLOR_SURFACE_ALT else COLOR_SURFACE, 0, null)
+                background = rippleRounded(if (selected) COLOR_SURFACE_ALT else COLOR_SURFACE, 14, if (selected) COLOR_BORDER else null)
                 minHeight = navigationHeight()
                 isFocusable = true
                 isClickable = true
@@ -381,7 +384,12 @@ class MainActivity : Activity() {
         }
     }
     private fun buildHomePage(page: LinearLayout) {
-        addPageTitle(page, "Assalamu alaikum", "A quiet place to continue reading.")
+        addPageTitle(page, "Assalamu alaikum", "Your Qur’an journey · earn XP by showing up.")
+        page.addView(gameProgressCard())
+        val quest = addCard(page, "Daily quest", "A small, repeatable goal for today.")
+        val questProgress = dailyReadKeys().size.coerceAtMost(3)
+        quest.addView(gameQuestRow("Read 3 ayahs", "$questProgress / 3", questProgress >= 3, COLOR_GAME_PURPLE))
+        quest.addView(secondaryButton(if (questProgress >= 3) "Quest complete · keep exploring" else "Start today’s quest") { showTab(TAB_BROWSE) }, fullWidthParams())
         val continueKey = preferences.getString("continue_reading_key", null)
             ?: preferences.getString("last_read_ayah_key", null)
         val verse = continueKey?.let { key -> catalog.firstOrNull { it.key == key } }
@@ -408,7 +416,100 @@ class MainActivity : Activity() {
             val recentCard = addCard(page, "Recent Surahs", "Return to a recently opened passage.")
             recent.forEach { item -> recentCard.addView(textButton(item.surahName) { openReaderAt(item) }, fullWidthParams()) }
         }
+        val rewards = addCard(page, "Milestones", "Keep your streak alive and unlock the next badge.")
+        rewards.addView(gameBadgeRow())
     }
+
+    private fun totalReadAyahs(): Int = preferences.getStringSet("read_ayah_keys", emptySet())?.size ?: 0
+
+    private fun journeyXp(): Int = totalReadAyahs() * 10
+
+    private fun journeyLevel(): Int = journeyXp() / 100 + 1
+
+    private fun gameProgressCard(compact: Boolean = false): LinearLayout {
+        val xp = journeyXp()
+        val level = journeyLevel()
+        val intoLevel = xp % 100
+        val (streak, best) = readingStreaks()
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(if (isDarkTheme) 0xFF27213A.toInt() else 0xFFF0EBFF.toInt(), 18, COLOR_GAME_PURPLE)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            elevation = dp(1).toFloat()
+        }
+        val header = horizontalActions()
+        header.addView(TextView(this).apply {
+            text = "✦ LEVEL $level"
+            textSize = 15f
+            typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
+            setTextColor(COLOR_GAME_PURPLE)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(TextView(this).apply {
+            text = "${streak} day streak"
+            textSize = 13f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(COLOR_GAME_GOLD)
+            contentDescription = "Current reading streak: $streak days"
+        })
+        card.addView(header)
+        val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progress = intoLevel
+            progressTintList = android.content.res.ColorStateList.valueOf(COLOR_GAME_PURPLE)
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(if (isDarkTheme) 0xFF46395F.toInt() else 0xFFD8CCF5.toInt())
+            contentDescription = "$intoLevel of 100 XP toward level ${level + 1}"
+        }
+        card.addView(bar, LinearLayout.LayoutParams(-1, dp(10)).apply { topMargin = dp(8); bottomMargin = dp(4) })
+        card.addView(TextView(this).apply {
+            text = if (compact) "$intoLevel / 100 XP to Level ${level + 1} · Best streak $best days" else "$intoLevel / 100 XP to Level ${level + 1} · ${totalReadAyahs()} ayahs in your archive"
+            textSize = 12f
+            setTextColor(if (isDarkTheme) 0xFFE5DDF5.toInt() else 0xFF4D3A78.toInt())
+        })
+        return card
+    }
+
+    private fun gameQuestRow(title: String, value: String, complete: Boolean, color: Int): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(10), dp(8), dp(10), dp(8))
+        background = rounded(if (complete) COLOR_SELECTED else COLOR_SURFACE_ALT, 12, color)
+        addView(TextView(this@MainActivity).apply {
+            text = if (complete) "✓  $title" else "⚔  $title"
+            textSize = 14f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(if (complete) COLOR_GREEN else COLOR_TEXT)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        addView(TextView(this@MainActivity).apply {
+            text = value
+            textSize = 13f
+            typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
+            setTextColor(color)
+        })
+    }
+
+    private fun gameBadgeRow(expanded: Boolean = false): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        val (streak, best) = readingStreaks()
+        val badges = listOf(
+            "✦" to if (totalReadAyahs() >= 1) "First light" else "Locked",
+            "⚡" to if (streak >= 3) "3-day spark" else "3-day spark",
+            "♛" to if (best >= 7) "Week warrior" else "Week warrior"
+        )
+        badges.forEach { (icon, label) ->
+            val unlocked = when (label) { "First light" -> totalReadAyahs() >= 1; "3-day spark" -> streak >= 3; else -> best >= 7 }
+            addView(TextView(this@MainActivity).apply {
+                text = "$icon\n${if (unlocked) label else "???"}"
+                textSize = if (expanded) 12f else 10f
+                gravity = Gravity.CENTER
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setTextColor(if (unlocked) COLOR_GAME_GOLD else COLOR_DISABLED)
+                setPadding(dp(6), dp(6), dp(6), dp(6))
+                contentDescription = if (unlocked) "Unlocked badge: $label" else "Locked badge"
+            }, LinearLayout.LayoutParams(0, if (expanded) dp(68) else dp(58), 1f))
+        }
+    }
+
     private fun buildWidgetsPage(page: LinearLayout) {
         addPageTitle(page, "Widgets", "Add a verse or prayer widget.")
         val verseCard = addCard(page, "Verse widget", "Arabic, selected translation, and New ayah.")
@@ -640,6 +741,7 @@ class MainActivity : Activity() {
 
     private fun buildMorePage(page: LinearLayout) {
         addPageTitle(page, "More", "Duas, tools, settings, and app information.")
+        page.addView(gameProgressCard(compact = true))
         val language = addCard(page, "App language", "Qur’an translation language is selected separately.")
         language.addView(interfaceLanguageSpinner())
         language.addView(caption(if (preferences.getString("interface_language", "en") == "ml")
@@ -2118,14 +2220,15 @@ class MainActivity : Activity() {
     }
 
     private fun buildStatsPage(page: LinearLayout) {
-        addPageTitle(page, "Stats", "Private reading activity stored on this phone.")
+        addPageTitle(page, "Journey", "Private progress stored on this phone.")
+        page.addView(gameProgressCard())
         val today = todayKey()
         val dailyCount = dailyReadKeys().size
         val overallCount = preferences.getStringSet("read_ayah_keys", emptySet())?.size ?: 0
         val activeSeconds = preferences.getLong("reading_seconds_total", 0L) +
             if (readingSessionStartedAt > 0L) ((System.currentTimeMillis() - readingSessionStartedAt).coerceAtLeast(0L) / 1000L) else 0L
         val (currentStreak, bestStreak) = readingStreaks()
-        val card = addCard(page, "Reading", "Counts increase when you mark an ayah as read.")
+        val card = addCard(page, "Reading run", "Counts increase when you explicitly mark an ayah as read.")
         card.addView(statLine("Ayahs read today", dailyCount.toString()))
         card.addView(statLine("Distinct ayahs read", overallCount.toString()))
         card.addView(statLine("Reading time", formatReadingTime(activeSeconds)))
@@ -2133,6 +2236,10 @@ class MainActivity : Activity() {
         card.addView(statLine("Best streak", "$bestStreak days"))
         card.addView(caption("A day counts when you mark at least one ayah as read. Reading time measures time spent on the Qur’an reader."))
         card.addView(textButton("Open the Qur’an") { showTab(TAB_BROWSE) }, fullWidthParams())
+
+        val badges = addCard(page, "Badge cabinet", "Milestones are earned from your existing reading history.")
+        badges.addView(gameBadgeRow(expanded = true))
+        badges.addView(caption("No prayer, wallpaper, widget, or Library action changes your reading progress."))
 
         val prayerCard = addCard(page, "Prayer check-in", "Optional self-reported checkmark; not a prayer-time tracker.")
         val prayed = CheckBox(this).apply {
@@ -2416,7 +2523,8 @@ class MainActivity : Activity() {
             .putStringSet("reading_dates", dates).putString("last_read_ayah_key", verse.key)
             .putString("continue_reading_key", verse.key).putLong("recent_ayah_${verse.key}", System.currentTimeMillis()).apply()
         recordRecentSurah(verse)
-        Toast.makeText(this, "${verse.key} marked as read.", Toast.LENGTH_SHORT).show()
+        val (streak, _) = readingStreaks()
+        Toast.makeText(this, "${verse.key} marked as read · +10 XP · $streak day streak", Toast.LENGTH_SHORT).show()
     }
 
     private fun startReadingSessionIfNeeded() {
@@ -3427,9 +3535,9 @@ class MainActivity : Activity() {
 
     private fun addPageTitle(page: LinearLayout, title: String, subtitle: String) {
         page.addView(TextView(this).apply {
-            text = title
-            textSize = 26f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            text = "◆  $title"
+            textSize = 25f
+            typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
             setTextColor(COLOR_TEXT)
             setPadding(0, dp(8), 0, dp(3))
         })
@@ -3452,16 +3560,16 @@ class MainActivity : Activity() {
         showSubtitleInline: Boolean = false
     ): LinearLayout {
         if (parent.childCount > 0) {
-            parent.addView(View(this).apply { setBackgroundColor(COLOR_BORDER) },
-                LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(2) })
+            parent.addView(View(this).apply { setBackgroundColor(Color.TRANSPARENT) },
+                LinearLayout.LayoutParams(-1, dp(8)))
         }
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(8), 0, dp(8))
-            background = null
-            elevation = 0f
+            setPadding(dp(14), dp(10), dp(14), dp(12))
+            background = rounded(COLOR_SURFACE, 16, COLOR_BORDER)
+            elevation = dp(1).toFloat()
         }
-        parent.addView(card, LinearLayout.LayoutParams(-1, -2))
+        parent.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(2) })
 
         val showDetails = subtitle.isNotBlank() && subtitle.length > 42 && !showSubtitleInline
         val titleRow = LinearLayout(this).apply {
@@ -3687,12 +3795,12 @@ class MainActivity : Activity() {
         setTextColor(if (primary) Color.WHITE else COLOR_GREEN)
         background = rippleRounded(
             if (primary) COLOR_PRIMARY else COLOR_SURFACE,
-            0,
+            12,
             if (primary) null else COLOR_BORDER,
             if (primary) 0x55FFFFFF else 0x22123D35
         )
-        minHeight = dp(48)
-        minimumHeight = dp(48)
+        minHeight = dp(52)
+        minimumHeight = dp(52)
         setPadding(dp(14), 0, dp(14), 0)
         contentDescription = label
         setOnClickListener { onClick() }
@@ -3701,15 +3809,15 @@ class MainActivity : Activity() {
     private fun primaryButton(label: String, onClick: () -> Unit): Button = settingButton(label, true, onClick)
     private fun secondaryButton(label: String, onClick: () -> Unit): Button = settingButton(label, false, onClick)
     private fun textButton(label: String, onClick: () -> Unit): Button = Button(this).apply {
-        text = "›  $label"
+        text = "✦  $label"
         isAllCaps = false
         textSize = 14f
         gravity = Gravity.START or Gravity.CENTER_VERTICAL
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         setTextColor(COLOR_GREEN)
-        background = rippleRounded(Color.TRANSPARENT, 0, null)
-        minHeight = dp(48)
-        minimumHeight = dp(48)
+        background = rippleRounded(COLOR_SURFACE_ALT, 10, COLOR_BORDER)
+        minHeight = dp(50)
+        minimumHeight = dp(50)
         setPadding(0, 0, dp(8), 0)
         contentDescription = label
         setOnClickListener { onClick() }

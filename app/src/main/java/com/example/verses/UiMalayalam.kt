@@ -32,6 +32,15 @@ internal object UiMalayalam {
         "Topics" to "വിഷയങ്ങൾ",
         "Dictionary" to "നിഘണ്ടു",
         "Stats" to "സ്ഥിതിവിവരങ്ങൾ",
+        "Journey" to "യാത്ര",
+        "Daily quest" to "ദൈനംദിന ദൗത്യം",
+        "Milestones" to "നേട്ടങ്ങൾ",
+        "Badge cabinet" to "ബാഡ്ജ് ശേഖരം",
+        "Start today’s quest" to "ഇന്നത്തെ ദൗത്യം തുടങ്ങുക",
+        "Quest complete · keep exploring" to "ദൗത്യം പൂർത്തിയായി · തുടരുക",
+        "A small, repeatable goal for today." to "ഇന്നത്തേക്കുള്ള ചെറിയ ആവർത്തിക്കാവുന്ന ലക്ഷ്യം.",
+        "Mark ayahs as read to build your journey." to "ആയത്തുകൾ വായിച്ചതായി അടയാളപ്പെടുത്തി നിങ്ങളുടെ യാത്ര മുന്നോട്ട് കൊണ്ടുപോകുക.",
+        "Keep your streak alive and unlock the next badge." to "സ്ട്രീക്ക് നിലനിർത്തി അടുത്ത ബാഡ്ജ് നേടുക.",
 
         // Home and overview
         "Assalamu alaikum" to "അസ്സലാമു അലൈക്കും",
