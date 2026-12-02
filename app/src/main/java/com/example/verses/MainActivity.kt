@@ -1459,26 +1459,37 @@ class MainActivity : Activity() {
     }
 
     private fun buildCalendarPage(page: LinearLayout) {
-        addPageTitle(page, "Islamic calendar", "Browse every numbered day in the Hijri month and its Gregorian date.")
+        addPageTitle(page, "Islamic calendar", "A calm month view for planning around Hijri dates.")
         val monthNames = listOf("Muharram", "Safar", "Rabi al-Awwal", "Rabi al-Thani", "Jumada al-Awwal", "Jumada al-Thani", "Rajab", "Sha‘ban", "Ramadan", "Shawwal", "Dhu al-Qi‘dah", "Dhu al-Hijjah")
         val today = (android.icu.util.Calendar.getInstance(ULocale("en@calendar=islamic-umalqura")) as IslamicCalendar).apply { time = Date() }
         val todayMonth = today.get(IslamicCalendar.MONTH)
         val todayDay = today.get(IslamicCalendar.DATE)
         val todayYear = today.get(IslamicCalendar.YEAR)
+        val todayDate = DateFormat.getDateFormat(this).format(today.time)
+
         val todayCard = addCard(page, "Today", "Umm al-Qura-based estimate from Android’s bundled ICU calendar data.")
-        todayCard.addView(caption("$todayDay ${monthNames[todayMonth]} $todayYear AH · ${DateFormat.getDateFormat(this).format(Date())}"))
-        todayCard.addView(caption("${java.text.SimpleDateFormat("EEEE", Locale.US).format(today.time)} · Day ${today.get(IslamicCalendar.DAY_OF_YEAR)} of the Hijri year"))
+        todayCard.addView(TextView(this).apply {
+            text = "$todayDay ${monthNames[todayMonth]} $todayYear AH"
+            textSize = 21f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(COLOR_TEXT)
+            setPadding(0, dp(4), 0, dp(2))
+            contentDescription = "Today is $todayDay ${monthNames[todayMonth]} $todayYear AH"
+        })
+        todayCard.addView(caption("${java.text.SimpleDateFormat("EEEE", Locale.US).format(today.time)} · $todayDate"))
 
         var monthOffset = preferences.getInt("calendar_month_offset", 0)
-        val monthCard = addCard(page, "Hijri month", "Use Previous and Next to browse the full month. Each cell shows the Hijri day and Gregorian date.")
+        val monthCard = addCard(page, "Month", "Select a day to see its Gregorian date and any observance.")
         val monthTitle = TextView(this).apply {
-            textSize = 17f
+            textSize = 20f
             gravity = Gravity.CENTER
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(COLOR_TEXT)
+            setPadding(0, dp(4), 0, dp(8))
         }
         val monthGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val selectedDate = caption("")
+        selectedDate.setTextColor(COLOR_GREEN)
         monthCard.addView(selectedDate, fullWidthParams())
         val navigation = horizontalActions()
         lateinit var redrawMonth: () -> Unit
@@ -1488,33 +1499,31 @@ class MainActivity : Activity() {
                 redrawMonth()
             }
         }
-        val previous = secondaryButton("‹ Previous") { monthOffset -= 1; preferences.edit().putInt("calendar_month_offset", monthOffset).apply(); redrawMonth() }
+        val previous = textButton("‹") { monthOffset -= 1; preferences.edit().putInt("calendar_month_offset", monthOffset).apply(); redrawMonth() }
         val todayButton = secondaryButton("Today") { monthOffset = 0; preferences.edit().putInt("calendar_month_offset", 0).apply(); redrawMonth() }
-        val next = secondaryButton("Next ›") { monthOffset += 1; preferences.edit().putInt("calendar_month_offset", monthOffset).apply(); redrawMonth() }
-        navigation.addView(previous, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(4) })
-        navigation.addView(todayButton, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(4) })
-        navigation.addView(next, LinearLayout.LayoutParams(0, -2, 1f))
+        val next = textButton("›") { monthOffset += 1; preferences.edit().putInt("calendar_month_offset", monthOffset).apply(); redrawMonth() }
+        previous.contentDescription = "Previous Hijri month"
+        next.contentDescription = "Next Hijri month"
+        navigation.addView(previous, LinearLayout.LayoutParams(dp(52), dp(50)))
+        navigation.addView(todayButton, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(4); rightMargin = dp(4) })
+        navigation.addView(next, LinearLayout.LayoutParams(dp(52), dp(50)))
         monthCard.addView(navigation)
         monthCard.addView(monthTitle, fullWidthParams())
         monthCard.addView(monthGrid)
         redrawMonth()
 
-        val detailsCard = addCard(page, "Hijri calendar details", "The app uses Android’s Islamic Umm al-Qura calendar data offline.")
-        detailsCard.addView(statLine("Hijri year", "$todayYear AH"))
-        detailsCard.addView(statLine("Current month", monthNames[todayMonth]))
-        detailsCard.addView(statLine("Current day", todayDay.toString()))
-        detailsCard.addView(statLine("Days in current month", today.getActualMaximum(IslamicCalendar.DATE).toString()))
-        detailsCard.addView(statLine("Weekday", java.text.SimpleDateFormat("EEEE", Locale.US).format(today.time)))
-        detailsCard.addView(statLine("Gregorian date", DateFormat.getDateFormat(this).format(today.time)))
-        detailsCard.addView(fieldLabel("All twelve Hijri months"))
-        monthNames.forEachIndexed { index, name -> detailsCard.addView(caption("${index + 1}. $name")) }
+        val notesCard = addCard(page, "Calendar notes", "Use the dates as an informational planning aid, not as a moon-sighting ruling.")
+        notesCard.addView(statLine("Current Hijri year", "$todayYear AH"))
+        notesCard.addView(statLine("Current month", monthNames[todayMonth]))
+        notesCard.addView(statLine("Days in current month", today.getActualMaximum(IslamicCalendar.DATE).toString()))
+        notesCard.addView(caption("The calendar is calculated offline with Android’s Islamic Umm al-Qura data. Local observance decisions may differ."))
 
         val events = listOf(
-            Triple(0, 1, "1 Muharram · Islamic new year"),
-            Triple(2, 12, "12 Rabi al-Awwal · observed by some communities"),
-            Triple(8, 1, "1 Ramadan · Ramadan begins"),
-            Triple(9, 1, "1 Shawwal · Eid al-Fitr"),
-            Triple(11, 10, "10 Dhu al-Hijjah · Eid al-Adha")
+            Triple(0, 1, "Islamic new year"),
+            Triple(2, 12, "Rabi al-Awwal observance"),
+            Triple(8, 1, "Ramadan begins"),
+            Triple(9, 1, "Eid al-Fitr"),
+            Triple(11, 10, "Eid al-Adha")
         )
         val upcoming = mutableListOf<Pair<Date, String>>()
         val scan = (android.icu.util.Calendar.getInstance(ULocale("en@calendar=islamic-umalqura")) as IslamicCalendar).apply { time = Date() }
@@ -1527,9 +1536,31 @@ class MainActivity : Activity() {
             }
             scan.add(IslamicCalendar.DATE, 1)
         }
-        val eventCard = addCard(page, "Upcoming observances", "Estimates; local moon-sighting decisions may differ.", showSubtitleInline = true)
-        if (upcoming.isEmpty()) eventCard.addView(caption("No upcoming event dates found in this calendar range."))
-        else upcoming.take(8).forEach { (date, title) -> eventCard.addView(caption("$title\n${DateFormat.getDateFormat(this).format(date)}")) }
+        val eventCard = addCard(page, "Upcoming observances", "Estimated dates shown for planning; local moon-sighting decisions may differ.")
+        if (upcoming.isEmpty()) {
+            eventCard.addView(caption("No upcoming observance dates found in the next year."))
+        } else {
+            upcoming.take(5).forEach { (date, title) ->
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(8), 0, dp(8))
+                }
+                row.addView(TextView(this).apply {
+                    text = title
+                    textSize = 15f
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    setTextColor(COLOR_TEXT)
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                row.addView(TextView(this).apply {
+                    text = DateFormat.getDateFormat(this@MainActivity).format(date)
+                    textSize = 13f
+                    setTextColor(COLOR_SECONDARY)
+                    gravity = Gravity.END
+                })
+                eventCard.addView(row, fullWidthParams())
+            }
+        }
         eventCard.addView(caption("Observances and their significance vary by community. This list is informational, not a religious ruling."))
         page.addView(textButton("Prayer times and locations") { showTab(TAB_PRAYER) }, fullWidthParams())
     }
@@ -1551,25 +1582,34 @@ class MainActivity : Activity() {
         val year = month.get(IslamicCalendar.YEAR)
         val monthNumber = month.get(IslamicCalendar.MONTH)
         val monthLength = month.getActualMaximum(IslamicCalendar.DATE)
-        title.text = "${monthNames[monthNumber]} $year AH · $monthLength days"
+        title.text = "${monthNames[monthNumber]} $year AH"
         var selectedKey = preferences.getString("calendar_selected_hijri_date", null)
         if (selectedKey == null) {
             selectedKey = "$todayYear-${todayMonth + 1}-$todayDay"
             preferences.edit().putString("calendar_selected_hijri_date", selectedKey).apply()
         }
         val selectedParts = selectedKey.split('-').mapNotNull { it.toIntOrNull() }
-        selectedDate.text = if (selectedParts.size == 3) "Selected date: ${selectedParts[2]} ${monthNames.getOrElse(selectedParts[1] - 1) { "" }} ${selectedParts[0]} AH" else "Tap a Hijri date to select it."
+        val selectedCalendar = if (selectedParts.size == 3) {
+            (month.clone() as IslamicCalendar).apply {
+                set(IslamicCalendar.YEAR, selectedParts[0])
+                set(IslamicCalendar.MONTH, selectedParts[1] - 1)
+                set(IslamicCalendar.DATE, selectedParts[2])
+            }
+        } else null
+        selectedDate.text = if (selectedParts.size == 3 && selectedCalendar != null) {
+            "Selected · ${selectedParts[2]} ${monthNames.getOrElse(selectedParts[1] - 1) { "" }} ${selectedParts[0]} AH · ${DateFormat.getDateFormat(this).format(selectedCalendar.time)}"
+        } else "Select a day to see its Gregorian date."
         grid.removeAllViews()
-        val weekdays = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+        val weekdays = listOf("S", "M", "T", "W", "T", "F", "S")
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         weekdays.forEach { dayName ->
             header.addView(TextView(this@MainActivity).apply {
                 text = dayName
-                textSize = 11f
+                textSize = 12f
                 gravity = Gravity.CENTER
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setTextColor(COLOR_SECONDARY)
-            }, LinearLayout.LayoutParams(0, dp(32), 1f))
+            }, LinearLayout.LayoutParams(0, dp(28), 1f))
         }
         grid.addView(header)
         val firstWeekday = month.get(IslamicCalendar.DAY_OF_WEEK) - 1
@@ -1591,27 +1631,27 @@ class MainActivity : Activity() {
                     else -> null
                 }
                 val cell = TextView(this).apply {
-                    text = if (valid) "$day${if (observance != null) " •" else ""}\n${DateFormat.getDateFormat(this@MainActivity).format(dayCalendar!!.time)}" else "$day\n—"
-                    textSize = 11f
+                    text = if (valid) "$day${if (observance != null) " •" else ""}" else ""
+                    textSize = 14f
                     gravity = Gravity.CENTER
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                     setTextColor(if (isToday) Color.WHITE else if (valid) COLOR_TEXT else COLOR_DISABLED)
                     background = rounded(
-                        if (isToday) COLOR_PRIMARY else if (isSelected) COLOR_SELECTED else if (valid) COLOR_SURFACE_ALT else COLOR_BACKGROUND,
-                        0, if (isToday || isSelected) COLOR_PRIMARY else COLOR_BORDER
+                        if (isToday) COLOR_PRIMARY else if (isSelected) COLOR_SELECTED else Color.TRANSPARENT,
+                        12, if (isToday || isSelected) COLOR_PRIMARY else null
                     )
                     isClickable = valid
                     isFocusable = valid
-                    minHeight = dp(56)
+                    minHeight = dp(48)
                     contentDescription = if (valid) buildString {
                         append("$day ${monthNames[monthNumber]} $year AH, Gregorian ${DateFormat.getDateFormat(this@MainActivity).format(dayCalendar!!.time)}")
                         if (isToday) append(", today")
                         if (isSelected) append(", selected")
                         if (observance != null) append(", observance: $observance")
-                    } else "$day is outside this Hijri month"
-                    setPadding(dp(2), dp(4), dp(2), dp(4))
+                    } else "Outside this Hijri month"
                     if (valid) setOnClickListener { onDaySelected(year, monthNumber, day) }
                 }
-                row.addView(cell, LinearLayout.LayoutParams(0, dp(64), 1f).apply { leftMargin = dp(2); rightMargin = dp(2); topMargin = dp(2); bottomMargin = dp(2) })
+                row.addView(cell, LinearLayout.LayoutParams(0, dp(50), 1f).apply { leftMargin = dp(2); rightMargin = dp(2); topMargin = dp(2); bottomMargin = dp(2) })
             }
             grid.addView(row)
         }
