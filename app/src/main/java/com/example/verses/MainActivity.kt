@@ -416,7 +416,44 @@ class MainActivity : Activity() {
 
     private fun primaryDestinationFor(tab: String): String = if (isPrimaryDestination(tab)) tab else TAB_MORE
     private fun buildHomePage(page: LinearLayout) {
-        addPageTitle(page, "Assalamu alaikum", "Continue your Qur’an reading.")
+        addPageTitle(page, "Assalamu alaikum", "Find your next moment of reflection.")
+
+        val searchCard = addCard(page, "Search the app", "Search Qur’an ayahs, duas, topics, and the Arabic dictionary from one place.")
+        val searchInput = EditText(this).apply {
+            hint = "Search the whole app"
+            setSingleLine(true)
+            textSize = 16f
+            inputType = InputType.TYPE_CLASS_TEXT
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+            setTextColor(COLOR_TEXT)
+            setHintTextColor(COLOR_SECONDARY)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = rounded(COLOR_SURFACE_ALT, 10, COLOR_BORDER)
+            contentDescription = "Search Qur’an, duas, topics, and dictionary"
+        }
+        val searchResults = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val searchRow = horizontalActions()
+        searchRow.addView(searchInput, LinearLayout.LayoutParams(0, dp(54), 1f).apply { rightMargin = dp(6) })
+        searchRow.addView(primaryButton("Search") { renderHomeSearch(searchInput.text.toString(), searchResults) },
+            LinearLayout.LayoutParams(dp(96), dp(54)))
+        searchCard.addView(searchRow, fullWidthParams())
+        searchCard.addView(searchResults)
+        searchInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                renderHomeSearch(searchInput.text.toString(), searchResults)
+                true
+            } else false
+        }
+
+        val reflect = addCard(page, "Read and reflect", "Keep Duas, Topics, and Dictionary close at hand.")
+        addHomeCascadeRow(reflect, R.drawable.ic_home_dua, "Duas", "Occasion-based supplications", "Open Duas") { showTab(TAB_DUAS) }
+        addHomeCascadeRow(reflect, R.drawable.ic_home_topics, "Topics", "Suggested themes and related ayahs", "Open Topics") { showTab(TAB_TOPICS) }
+        addHomeCascadeRow(reflect, R.drawable.ic_home_dictionary, "Dictionary", "Arabic words, transliteration, and glosses", "Open Dictionary") { showTab(TAB_DICTIONARY) }
+
+        val prayerAndCalendar = addCard(page, "Prayer and calendar", "Plan today’s worship and explore the Hijri date.")
+        addHomeCascadeRow(prayerAndCalendar, R.drawable.ic_home_prayer, "Prayer times", "Schedule, Qibla, reminders, and location", "Open Prayer times") { showTab(TAB_PRAYER) }
+        addHomeCascadeRow(prayerAndCalendar, R.drawable.ic_home_calendar, "Hijri calendar", "Dates and informational observances", "Open Calendar") { showTab(TAB_CALENDAR) }
+
         val continueKey = preferences.getString("continue_reading_key", null)
             ?: preferences.getString("last_read_ayah_key", null)
         val verse = continueKey?.let { key -> catalog.firstOrNull { it.key == key } }
@@ -443,6 +480,93 @@ class MainActivity : Activity() {
             val recentCard = addCard(page, "Recent Surahs", "Return to a recently opened passage.")
             recent.forEach { item -> recentCard.addView(textButton(item.surahName) { openReaderAt(item) }, fullWidthParams()) }
         }
+    }
+
+    private fun renderHomeSearch(queryText: String, results: LinearLayout) {
+        results.removeAllViews()
+        val query = normalizeReaderSearch(queryText)
+        if (query.isBlank()) {
+            results.addView(caption("Type a word, ayah reference, topic, or occasion to search."))
+            return
+        }
+        val quranMatches = catalog.filter { verse ->
+            normalizeReaderSearch(listOf(verse.key, verse.reference, verse.surahName, verse.arabic,
+                verse.transliteration, verse.english, malayalamTranslations[verse.key].orEmpty()).joinToString(" ")).contains(query)
+        }.take(3)
+        val duaMatches = duas.filter { dua ->
+            normalizeReaderSearch(listOf(dua.category, dua.occasion, dua.arabic, dua.transliteration,
+                dua.meaning, dua.sourceReference, dua.notes).joinToString(" ")).contains(query)
+        }.take(3)
+        val topicMatches = VerseTopicFilters.categories.filter { category ->
+            normalizeReaderSearch("${category.label} ${category.tags.joinToString(" ")}").contains(query)
+        }.take(3)
+        val dictionaryMatches = catalog.asSequence().flatMap { verse -> verse.words.asSequence().map { word -> verse to word } }
+            .filter { (verse, word) -> normalizeReaderSearch("${word.arabic} ${word.transliteration} ${word.gloss} ${verse.reference}").contains(query) }
+            .take(3).toList()
+
+        fun addGroup(title: String, matches: List<String>, onClick: (Int) -> Unit) {
+            if (matches.isEmpty()) return
+            results.addView(fieldLabel(title))
+            matches.forEachIndexed { index, label ->
+                results.addView(textButton(label) { onClick(index) }, fullWidthParams())
+            }
+        }
+        addGroup("Qur’an", quranMatches.map { "${it.reference} · ${it.surahName}" }) { index -> openReaderAt(quranMatches[index]) }
+        addGroup("Duas", duaMatches.map { "${it.category} · ${it.occasion}" }) {
+            preferences.edit().putString("dua_search", queryText).apply(); showTab(TAB_DUAS)
+        }
+        addGroup("Topics", topicMatches.map { it.label }) {
+            preferences.edit().putString("topics_query", queryText).apply(); showTab(TAB_TOPICS)
+        }
+        addGroup("Dictionary", dictionaryMatches.map { (_, word) -> "${word.transliteration} · ${word.gloss}" }) {
+            preferences.edit().putString("dictionary_query", queryText).apply(); showTab(TAB_DICTIONARY)
+        }
+        if (results.childCount == 0) results.addView(caption("No results yet. Try a shorter search or an ayah reference like 2:255."))
+    }
+
+    private fun addHomeCascadeRow(
+        parent: LinearLayout,
+        icon: Int,
+        title: String,
+        description: String,
+        actionLabel: String,
+        onClick: () -> Unit
+    ) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(72)
+            setPadding(dp(4), dp(8), dp(4), dp(8))
+            background = rippleRounded(Color.TRANSPARENT, 10, null, if (isDarkTheme) 0x332A6B5A else 0x222A6B5A)
+            contentDescription = "$actionLabel. $description"
+            setOnClickListener { onClick() }
+        }
+        row.addView(ImageView(this).apply {
+            setImageResource(icon)
+            imageTintList = android.content.res.ColorStateList.valueOf(COLOR_GREEN)
+            contentDescription = null
+        }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { rightMargin = dp(12) })
+        val copy = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        copy.addView(TextView(this).apply {
+            text = title
+            textSize = 16f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(COLOR_TEXT)
+        })
+        copy.addView(TextView(this).apply {
+            text = description
+            textSize = 13f
+            setTextColor(COLOR_SECONDARY)
+            maxLines = 2
+        })
+        row.addView(copy, LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(TextView(this).apply {
+            text = "›"
+            textSize = 28f
+            setTextColor(COLOR_GREEN)
+            contentDescription = actionLabel
+        }, LinearLayout.LayoutParams(dp(32), dp(48)))
+        parent.addView(row, fullWidthParams())
     }
 
     private fun totalReadAyahs(): Int = preferences.getStringSet("read_ayah_keys", emptySet())?.size ?: 0
