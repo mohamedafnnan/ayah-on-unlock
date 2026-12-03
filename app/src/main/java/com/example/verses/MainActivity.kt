@@ -2514,22 +2514,76 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, dp(8))
         })
         card.addView(caption(translationDisplayLabel()))
-        card.addView(caption(if (verse.key in dailyReadKeys()) "Read today ✓" else "Not marked read today"))
-        card.addView(primaryButton("Verse actions") { showVerseActionSheet(verse, selectedTopic) }, fullWidthParams())
+        val alreadyReadToday = verse.key in dailyReadKeys()
+        val readStatus = caption(if (alreadyReadToday) "Read today ✓" else "Not marked read today")
+        card.addView(readStatus)
+
+        val actionRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            setPadding(0, dp(2), 0, 0)
+        }
+        val initiallySaved = verse.key in favoriteKeys()
+        lateinit var saveAction: android.widget.ImageButton
+        saveAction = ayahIconAction(
+            if (initiallySaved) R.drawable.ic_ayah_saved else R.drawable.ic_ayah_save,
+            if (initiallySaved) "Remove ${verse.reference} from Library" else "Save ${verse.reference} to Library"
+        ) {
+            val save = verse.key !in favoriteKeys()
+            setFavorite(verse, save)
+            saveAction.setImageResource(if (save) R.drawable.ic_ayah_saved else R.drawable.ic_ayah_save)
+            saveAction.contentDescription = if (save) "Remove ${verse.reference} from Library" else "Save ${verse.reference} to Library"
+            saveAction.imageTintList = android.content.res.ColorStateList.valueOf(if (save) COLOR_GREEN else COLOR_SECONDARY)
+            animateToggleFeedback(saveAction)
+            if (save) queueVerse(verse)
+            else Toast.makeText(this, "Removed from Library.", Toast.LENGTH_SHORT).show()
+        }
+        saveAction.imageTintList = android.content.res.ColorStateList.valueOf(if (initiallySaved) COLOR_GREEN else COLOR_SECONDARY)
+        actionRow.addView(saveAction, compactAyahActionLayout())
+
+        lateinit var readAction: android.widget.ImageButton
+        readAction = ayahIconAction(R.drawable.ic_ayah_read, if (alreadyReadToday) "Already marked read today" else "Mark ${verse.reference} as read") {
+            if (verse.key !in dailyReadKeys()) markAyahRead(verse)
+            else Toast.makeText(this, "Already marked read today.", Toast.LENGTH_SHORT).show()
+            readStatus.text = "Read today ✓"
+            readAction.contentDescription = "Already marked read today"
+            readAction.imageTintList = android.content.res.ColorStateList.valueOf(COLOR_GREEN)
+        }
+        if (alreadyReadToday) readAction.imageTintList = android.content.res.ColorStateList.valueOf(COLOR_GREEN)
+        actionRow.addView(readAction, compactAyahActionLayout())
+
+        val continueAction = ayahIconAction(R.drawable.ic_ayah_continue, "Set ${verse.reference} as Continue Reading position") {
+            recordRecentSurah(verse)
+            preferences.edit().putString("continue_reading_key", verse.key).apply()
+            Toast.makeText(this, "Continue Reading will resume at ${verse.reference}.", Toast.LENGTH_SHORT).show()
+        }
+        actionRow.addView(continueAction, compactAyahActionLayout())
+
+        val moreAction = ayahIconAction(R.drawable.ic_ayah_more, "More actions for ${verse.reference}") {
+            showVerseMoreActions(verse, selectedTopic)
+        }
+        actionRow.addView(moreAction, compactAyahActionLayout())
+        card.addView(actionRow, fullWidthParams())
     }
 
-    private fun showVerseActionSheet(verse: CatalogAyah, selectedTopic: String) {
-        val saveLabel = if (verse.key in favoriteKeys()) "Remove from Library" else "Save to Library"
-        val actions = arrayOf(saveLabel, "Mark as read", "Set as Continue Reading position", "More actions")
-        AlertDialog.Builder(this).setTitle(verse.reference).setItems(actions) { _, which ->
-            when (which) {
-                0 -> { val save = verse.key !in favoriteKeys(); setFavorite(verse, save); if (save) queueVerse(verse); Toast.makeText(this, if (save) "Saved to Library and queued for wallpaper." else "Removed from Library.", Toast.LENGTH_SHORT).show() }
-                1 -> markAyahRead(verse)
-                2 -> { recordRecentSurah(verse); preferences.edit().putString("continue_reading_key", verse.key).apply(); Toast.makeText(this, "Continue Reading will resume at ${verse.reference}.", Toast.LENGTH_SHORT).show() }
-                3 -> showVerseMoreActions(verse, selectedTopic)
-            }
-        }.show()
+    private fun compactAyahActionLayout(): LinearLayout.LayoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply {
+        leftMargin = dp(2)
     }
+
+    private fun ayahIconAction(icon: Int, description: String, onClick: () -> Unit): android.widget.ImageButton =
+        android.widget.ImageButton(this).apply {
+            setImageResource(icon)
+            imageTintList = android.content.res.ColorStateList.valueOf(COLOR_SECONDARY)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(dp(13), dp(13), dp(13), dp(13))
+            minimumWidth = dp(44)
+            minimumHeight = dp(44)
+            background = rippleRounded(Color.TRANSPARENT, 10, null, if (isDarkTheme) 0x332A6B5A else 0x222A6B5A)
+            isFocusable = true
+            contentDescription = description
+            setOnClickListener { onClick() }
+        }
+
     private fun showVerseMoreActions(verse: CatalogAyah, selectedTopic: String) {
         val actions = listOf("Copy Arabic", "Copy translation", "Copy Arabic, translation, and reference", "Share reference", "Preview share card", "Add to collection", "Report a possible text or source issue") + listOfNotNull(VerseTopicFilters.category(selectedTopic)?.let { "Flag topic label: ${it.label}" })
         AlertDialog.Builder(this).setTitle("More actions · ${verse.reference}").setItems(actions.toTypedArray()) { _, which ->
