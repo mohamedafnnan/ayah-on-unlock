@@ -401,13 +401,6 @@ class VerseWallpaperService : WallpaperService() {
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                     textAlign = Paint.Align.CENTER
                 }
-                val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = guideText
-                    textSize = max(15f * scale, 20f * scale)
-                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-                    textAlign = Paint.Align.CENTER
-                }
-
                 var arabicLayout = if (showArabic) {
                     buildAdaptiveCenteredLayout(
                         verse.arabic, safeWidth, arabicPaint, 2, 24f * scale, TextDirectionHeuristics.RTL
@@ -440,7 +433,6 @@ class VerseWallpaperService : WallpaperService() {
                 val referenceLayout = if (showReference) {
                     buildCenteredLayout(referenceText, safeWidth, referencePaint, TextDirectionHeuristics.LTR)
                 } else null
-                val guideHeight = guidePaint.fontMetrics.bottom - guidePaint.fontMetrics.top
                 val translationIndicatorHeight = if (translationPages.size > 1) {
                     pageIndicatorPaint.fontMetrics.bottom - pageIndicatorPaint.fontMetrics.top + 4f * scale
                 } else 0f
@@ -452,9 +444,6 @@ class VerseWallpaperService : WallpaperService() {
                         themeLabelHeight + themeTextGap + themeLayout!!.height
                 } else 0f
                 val gap = 18f * scale
-                val titleGap = 8f * scale
-                val contextHeadingGap = 8f * scale
-                val cardGap = 12f * scale
 
                 fun coreHeight(): Float = (arabicLayout?.height ?: 0).toFloat() +
                     (if (showArabic && showTranslation) gap else 0f) + (translationLayout?.height ?: 0).toFloat() +
@@ -511,8 +500,8 @@ class VerseWallpaperService : WallpaperService() {
                     arabicLayout?.let { addSection(it.height.toFloat()) }
                     translationLayout?.let { addSection(it.height.toFloat() + translationIndicatorHeight) }
                     if (includeReference) addSection(referenceLayout!!.height.toFloat())
-                    if (includeWords) addSection(titleGap + guideHeight + cardGap + wordLayout!!.height)
-                    if (includeContext) addSection(titleGap + guideHeight + contextHeadingGap + contextPanelHeight)
+                    if (includeWords) addSection(wordLayout!!.height)
+                    if (includeContext) addSection(contextPanelHeight)
                     return total
                 }
 
@@ -560,9 +549,6 @@ class VerseWallpaperService : WallpaperService() {
                 }
                 if (includeWords) {
                     beginSection()
-                    y += titleGap
-                    canvas.drawText("WORD BY WORD", center, y - guidePaint.fontMetrics.top, guidePaint)
-                    y += guideHeight + cardGap
                     val wordSave = canvas.save()
                     try {
                         canvas.translate(safeLeft, y)
@@ -574,9 +560,6 @@ class VerseWallpaperService : WallpaperService() {
                 }
                 if (includeContext) {
                     beginSection()
-                    y += titleGap
-                    canvas.drawText("CONTEXT", center, y - guidePaint.fontMetrics.top, guidePaint)
-                    y += guideHeight + contextHeadingGap
                     val panelTop = y
                     y += contextPadding
                     explanationLayout?.let {
