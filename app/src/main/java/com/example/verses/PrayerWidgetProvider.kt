@@ -29,6 +29,7 @@ class PrayerWidgetProvider : AppWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.widget_prayer_next)
             val light = prefs.getString("prayer_widget_style", "dark") == "light"
             val expanded = prefs.getString("prayer_widget_size", "compact") == "expanded"
+            val variant = prefs.getString("prayer_widget_variant", "countdown") ?: "countdown"
             views.setInt(R.id.prayer_widget_root, "setBackgroundResource",
                 if (light) R.drawable.widget_prayer_light_background else R.drawable.widget_verse_background)
             views.setTextColor(R.id.prayer_widget_heading, if (light) 0xFF5B685F.toInt() else 0xFFC8D9D0.toInt())
@@ -51,7 +52,7 @@ class PrayerWidgetProvider : AppWidgetProvider() {
                 val formatted = TimeNumerals.format(context, next.time)
                 views.setTextViewText(R.id.prayer_widget_name, "${prayerGlyph(next.name)}  ${next.name}")
                 views.setTextViewText(R.id.prayer_widget_time, formatted)
-                val showCountdown = prefs.getBoolean("prayer_widget_countdown", true)
+                val showCountdown = variant == "countdown" && prefs.getBoolean("prayer_widget_countdown", true)
                 views.setTextViewTextSize(R.id.prayer_widget_countdown, 0, if (expanded) 12f else 10f)
                 if (showCountdown) {
                     val remainingMinutes = ((next.time.time - System.currentTimeMillis()).coerceAtLeast(0L) + 59_999L) / 60_000L
@@ -59,10 +60,19 @@ class PrayerWidgetProvider : AppWidgetProvider() {
                     views.setTextViewText(R.id.prayer_widget_countdown, countdown)
                     views.setViewVisibility(R.id.prayer_widget_countdown, android.view.View.VISIBLE)
                     views.setContentDescription(R.id.prayer_widget_root, "Next prayer ${next.name} at $formatted, $countdown")
-                } else views.setViewVisibility(R.id.prayer_widget_countdown, android.view.View.GONE)
+                } else {
+                    val schedule = if (variant == "schedule") PrayerSchedule.events(context).orEmpty()
+                        .joinToString(" · ") { "${it.name} ${TimeNumerals.format(context, it.time)}" }
+                    views.setTextViewText(R.id.prayer_widget_countdown, if (variant == "schedule") schedule else "Time only")
+                    views.setViewVisibility(R.id.prayer_widget_countdown, android.view.View.VISIBLE)
+                }
                 if (!showCountdown) views.setContentDescription(R.id.prayer_widget_root, "Next prayer ${next.name} at $formatted")
             }
-            views.setTextViewText(R.id.prayer_widget_heading, "NEXT PRAYER")
+            views.setTextViewText(R.id.prayer_widget_heading, when (variant) {
+                "schedule" -> "PRAYER TIMES"
+                "time" -> "PRAYER TIME"
+                else -> "NEXT PRAYER"
+            })
             manager.updateAppWidget(widgetId, views)
         }
 
