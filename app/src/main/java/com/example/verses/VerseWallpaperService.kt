@@ -435,7 +435,7 @@ class VerseWallpaperService : WallpaperService() {
                 val themeLayout = if (showContext) {
                     buildCenteredLayout(themeText, explanationWidth, themePaint, TextDirectionHeuristics.LTR)
                 } else null
-                val wordLayout = if (showWords) fitWordCards(verse.words, safeWidth, safeHeight, scale, background) else null
+                val wordLayout = if (showWords) fitWordCards(verse.words, safeWidth, safeHeight, scale, primaryText, secondaryText) else null
                 val referenceText = "Surah ${verse.surah} · Ayah ${verse.ayah} · ${verse.surahMeaning}"
                 val referenceLayout = if (showReference) {
                     buildCenteredLayout(referenceText, safeWidth, referencePaint, TextDirectionHeuristics.LTR)
@@ -606,14 +606,14 @@ class VerseWallpaperService : WallpaperService() {
             }
         }
 
-        private fun fitWordCards(words: List<Word>, width: Float, height: Float, scale: Float, background: Int): WordCardLayout {
+        private fun fitWordCards(words: List<Word>, width: Float, height: Float, scale: Float, primaryText: Int, secondaryText: Int): WordCardLayout {
             var size = min(23f * scale, width / 20f)
             val minimumSize = 10f * scale
-            var layout = buildWordCards(words, width, size, scale, background)
+            var layout = buildWordCards(words, width, size, scale, primaryText, secondaryText)
             val maxHeight = height * 0.34f
             while (layout.height > maxHeight && size > minimumSize) {
                 size = max(minimumSize, size - 0.75f * scale)
-                layout = buildWordCards(words, width, size, scale, background)
+                layout = buildWordCards(words, width, size, scale, primaryText, secondaryText)
             }
             return layout
         }
@@ -635,21 +635,21 @@ class VerseWallpaperService : WallpaperService() {
             return pages.ifEmpty { listOf(text) }
         }
 
-        private fun buildWordCards(words: List<Word>, width: Float, size: Float, scale: Float, background: Int): WordCardLayout {
+        private fun buildWordCards(words: List<Word>, width: Float, size: Float, scale: Float, primaryText: Int, secondaryText: Int): WordCardLayout {
             val arabicPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(16, 55, 43)
+                color = primaryText
                 textSize = size * 1.22f
                 typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
                 textAlign = Paint.Align.CENTER
             }
             val englishPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(22, 62, 50)
+                color = secondaryText
                 textSize = size * 0.82f
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                 textAlign = Paint.Align.CENTER
             }
             val gap = 12f * scale
-            val cardHeight = max(64f * scale, size * 3.5f)
+            val cellHeight = max(64f * scale, size * 3.5f)
             val textWidth = max(1f, width - 32f * scale)
             val widestArabic = words.maxOfOrNull { arabicPaint.measureText(it.arabic) } ?: 0f
             val widestEnglish = words.maxOfOrNull { englishPaint.measureText(it.english) } ?: 0f
@@ -659,20 +659,20 @@ class VerseWallpaperService : WallpaperService() {
             var row = mutableListOf<WordCard>()
             var rowWidth = 0f
             words.forEach { word ->
-                val cardWidth = min(
+                val cellWidth = min(
                     width,
                     max(76f * scale, max(arabicPaint.measureText(word.arabic), englishPaint.measureText(word.english)) + 32f * scale)
                 )
-                if (row.isNotEmpty() && rowWidth + gap + cardWidth > width) {
+                if (row.isNotEmpty() && rowWidth + gap + cellWidth > width) {
                     rows.add(row)
                     row = mutableListOf()
                     rowWidth = 0f
                 }
-                row.add(WordCard(word, cardWidth))
-                rowWidth += if (row.size == 1) cardWidth else gap + cardWidth
+                row.add(WordCard(word, cellWidth))
+                rowWidth += if (row.size == 1) cellWidth else gap + cellWidth
             }
             if (row.isNotEmpty()) rows.add(row)
-            return WordCardLayout(rows, cardHeight, gap, width, arabicPaint, englishPaint, background)
+            return WordCardLayout(rows, cellHeight, gap, width, scale, arabicPaint, englishPaint, secondaryText)
         }
 
         private fun buildAdaptiveCenteredLayout(
@@ -714,27 +714,32 @@ class VerseWallpaperService : WallpaperService() {
 
     private class WordCardLayout(
         private val rows: List<List<WordCard>>,
-        private val cardHeight: Float,
+        private val cellHeight: Float,
         private val gap: Float,
         private val totalWidth: Float,
+        private val scale: Float,
         private val arabicPaint: Paint,
         private val englishPaint: Paint,
-        private val wallpaperBackground: Int
+        private val dividerColor: Int
     ) {
-        val height: Float
-            get() = rows.size * cardHeight + max(0, rows.size - 1).toFloat() * gap
+            val height: Float
+            get() = rows.size * cellHeight + max(0, rows.size - 1).toFloat() * gap
 
         fun draw(canvas: Canvas) {
             rows.forEachIndexed { rowIndex, row ->
                 val rowWidth = row.sumOf { it.width.toDouble() }.toFloat() + gap * max(0, row.size - 1)
                 var x = (totalWidth - rowWidth) / 2f
-                val top = rowIndex * (cardHeight + gap)
+                val top = rowIndex * (cellHeight + gap)
                 row.forEach { card ->
-                    val rect = android.graphics.RectF(x, top, x + card.width, top + cardHeight)
-                    val background = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AppearanceColors.wordCardFill(wallpaperBackground) }
-                    canvas.drawRoundRect(rect, 14f, 14f, background)
-                    canvas.drawText(card.word.arabic, rect.centerX(), top + cardHeight * 0.43f - (arabicPaint.ascent() + arabicPaint.descent()) / 2f, arabicPaint)
-                    canvas.drawText(card.word.english, rect.centerX(), top + cardHeight * 0.76f - (englishPaint.ascent() + englishPaint.descent()) / 2f, englishPaint)
+                    val centerX = x + card.width / 2f
+                    canvas.drawText(card.word.arabic, centerX, top + cellHeight * 0.38f - (arabicPaint.ascent() + arabicPaint.descent()) / 2f, arabicPaint)
+                    canvas.drawText(card.word.english, centerX, top + cellHeight * 0.70f - (englishPaint.ascent() + englishPaint.descent()) / 2f, englishPaint)
+                    val divider = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = Color.argb(72, Color.red(dividerColor), Color.green(dividerColor), Color.blue(dividerColor))
+                        strokeWidth = max(1f, scale)
+                    }
+                    val dividerInset = min(14f * scale, card.width * 0.12f)
+                    canvas.drawLine(x + dividerInset, top + cellHeight - 2f * scale, x + card.width - dividerInset, top + cellHeight - 2f * scale, divider)
                     x += card.width + gap
                 }
             }
