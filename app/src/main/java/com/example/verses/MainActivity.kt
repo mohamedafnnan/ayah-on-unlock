@@ -576,14 +576,28 @@ class MainActivity : Activity() {
             gravity = Gravity.END
         })
         prayerSurface.addView(prayerTop)
-        val prayerLine = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = 100
-            progress = if (next != null && current != null) 42 else 0
-            progressTintList = android.content.res.ColorStateList.valueOf(COLOR_ACCENT)
-            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(if (isDarkTheme) 0xFF243C38.toInt() else 0xFFDCE8E1.toInt())
-            contentDescription = "Prayer schedule progress"
+        val prayerLine = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(10), 0, dp(4))
+            contentDescription = "Prayer time progress infographic"
         }
-        prayerSurface.addView(prayerLine, LinearLayout.LayoutParams(-1, dp(8)).apply { topMargin = dp(12); bottomMargin = dp(8) })
+        listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha").forEach { name ->
+            val event = events.firstOrNull { it.name == name }
+            val following = events.firstOrNull { it.time.after(event?.time ?: Date(0)) }
+            val percent = prayerProgressPercent(event?.time, following?.time, now)
+            val segment = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
+            segment.addView(ProgressBar(this@MainActivity, null, android.R.attr.progressBarStyleHorizontal).apply {
+                max = 100
+                progress = percent
+                progressTintList = android.content.res.ColorStateList.valueOf(if (percent > 0) COLOR_ACCENT else COLOR_BORDER)
+                progressBackgroundTintList = android.content.res.ColorStateList.valueOf(if (isDarkTheme) 0xFF243C38.toInt() else 0xFFDCE8E1.toInt())
+                contentDescription = "$name progress $percent percent"
+            }, LinearLayout.LayoutParams(-1, dp(8)).apply { leftMargin = dp(3); rightMargin = dp(3) })
+            segment.addView(TextView(this@MainActivity).apply { text = name; textSize = 10f; gravity = Gravity.CENTER; setTextColor(if (name == next?.name) COLOR_ACCENT else COLOR_SECONDARY) })
+            prayerLine.addView(segment, LinearLayout.LayoutParams(0, dp(28), 1f))
+        }
+        prayerSurface.addView(prayerLine, fullWidthParams())
         prayerSurface.addView(TextView(this).apply {
             text = when {
                 next != null -> prayerCountdown(next.time)
@@ -660,7 +674,15 @@ class MainActivity : Activity() {
             })
             column.addView(TextView(this@MainActivity).apply { text = name; textSize = 12f; setTextColor(COLOR_SECONDARY); gravity = Gravity.CENTER })
             column.addView(TextView(this@MainActivity).apply { text = time?.let { TimeNumerals.format(this@MainActivity, it) } ?: "—"; textSize = 14f; typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); setTextColor(COLOR_TEXT); gravity = Gravity.CENTER })
-            quickRow.addView(column, LinearLayout.LayoutParams(0, dp(80), 1f))
+            column.addView(ProgressBar(this@MainActivity, null, android.R.attr.progressBarStyleHorizontal).apply {
+                max = 100
+                val following = events.filter { it.time.after(time ?: Date(0)) }.minByOrNull { it.time.time }
+                progress = prayerProgressPercent(time, following?.time, now)
+                progressTintList = android.content.res.ColorStateList.valueOf(if (progress > 0) COLOR_ACCENT else COLOR_BORDER)
+                progressBackgroundTintList = android.content.res.ColorStateList.valueOf(if (isDarkTheme) 0xFF243C38.toInt() else 0xFFDCE8E1.toInt())
+                contentDescription = "$name completed progress $progress percent"
+            }, LinearLayout.LayoutParams(-1, dp(6)).apply { leftMargin = dp(5); rightMargin = dp(5); topMargin = dp(3) })
+            quickRow.addView(column, LinearLayout.LayoutParams(0, dp(92), 1f))
         }
         quick.addView(quickRow)
         page.addView(quick, fullWidthParams())
@@ -894,23 +916,40 @@ class MainActivity : Activity() {
     }
 
     private fun buildWidgetsPage(page: LinearLayout) {
-        addPageTitle(page, "Widgets", "Add a verse or prayer widget.")
-        val verseCard = addCard(page, "Verse widget", "Arabic, selected translation, and New ayah.")
-        verseCard.addView(widgetPreview("QURAN AYAH", "وَقُلْ رَبِّ زِدْنِي عِلْمًا", "And say: My Lord, increase me in knowledge.", "20:114", false))
-        verseCard.addView(fieldLabel("Preview style"))
-        addPreferenceSpinner(verseCard, listOf("dark" to "Dark", "light" to "Light"), "verse_widget_style", "dark")
-        verseCard.addView(primaryButton("Add verse widget") { requestAddWidget() }, fullWidthParams())
+        addPageTitle(page, "Widgets", "More ways to keep an ayah, prayer, or goal in view.")
+        val options = listOf(
+            "Prayer time strip · 4 × 2" to "Fajr · Dhuhr · Asr · Maghrib · Isha",
+            "Prayer countdown · 5 × 2" to "Next prayer, countdown, and progress",
+            "Full prayer day · 4 × 4" to "All prayer times with the current one highlighted",
+            "Hijri calendar · 2 × 2" to "Today’s Hijri date and weekday",
+            "Daily goals · 4 × 2" to "Read an ayah, keep a streak, and see progress",
+            "Daily dua · 4 × 2" to "One compact supplication with an open action",
+            "Qur’an ayah · 4 × 2" to "Arabic, translation, and New ayah"
+        )
+        val gallery = addCard(page, "Widget gallery", "Choose a style, size, and information density")
+        addPreferenceSpinner(gallery, options.mapIndexed { index, item -> index.toString() to item.first }, "widget_variant", "0")
+        addPreferenceSpinner(gallery, listOf("dark" to "Dark", "light" to "Light"), "widget_style", "dark")
+        addPreferenceSpinner(gallery, listOf("compact" to "Compact", "comfortable" to "Comfortable", "large" to "Large"), "widget_density", "compact")
+        addPreferenceSpinner(gallery, listOf("accent" to "Accent color", "neutral" to "Neutral", "sunrise" to "Sunrise"), "widget_color_mode", "accent")
+        options.take(5).forEachIndexed { index, (title, detail) ->
+            val preview = widgetPreview(title.uppercase(Locale.US), detail, if (index == 0) "5 prayer markers" else if (index == 1) "Approximate countdown" else "Tap to open Ayah on Unlock", "Preview", index == 0 || index == 1)
+            gallery.addView(preview, fullWidthParams())
+        }
+        gallery.addView(caption("Android’s widget picker controls the final size. The available layouts adapt when resized."))
 
-        val prayerCard = addCard(page, "Next-prayer widget", "Next calculated prayer at a glance.")
+        val verseCard = addCard(page, "Qur’an ayah", "Arabic, selected translation, and a fresh ayah.")
+        verseCard.addView(widgetPreview("QURAN AYAH", "وَقُلْ رَبِّ زِدْنِي عِلْمًا", "And say: My Lord, increase me in knowledge.", "20:114", false))
+        addPreferenceSpinner(verseCard, listOf("dark" to "Dark", "light" to "Light"), "verse_widget_style", "dark")
+        verseCard.addView(primaryButton("Add Qur’an widget") { requestAddWidget() }, fullWidthParams())
+
+        val prayerCard = addCard(page, "Prayer widgets", "Countdown and schedule information at a glance.")
         val next = PrayerSchedule.next(this)
         prayerCard.addView(widgetPreview("NEXT PRAYER", next?.let { "${prayerGlyph(it.name)}  ${it.name}" } ?: "Set a location", next?.let { "${TimeNumerals.format(this, it.time)} · ${prayerCountdown(it.time)}" } ?: "Prayer times need a location", "Approximate countdown", true))
-        prayerCard.addView(fieldLabel("Preview style"))
         addPreferenceSpinner(prayerCard, listOf("dark" to "Dark", "light" to "Light"), "prayer_widget_style", "dark")
-        prayerCard.addView(fieldLabel("Preview size"))
         addPreferenceSpinner(prayerCard, listOf("compact" to "Compact", "expanded" to "Expanded"), "prayer_widget_size", "compact")
-        prayerCard.addView(primaryButton("Add next-prayer widget") { requestAddPrayerWidget() }, fullWidthParams())
-
-        page.addView(caption("To add one: long-press your home screen → Widgets → Ayah on Unlock."), fullWidthParams())
+        addPreferenceSpinner(prayerCard, listOf("countdown" to "Countdown", "time" to "Time only", "schedule" to "Full schedule"), "prayer_widget_variant", "countdown")
+        prayerCard.addView(primaryButton("Add prayer widget") { requestAddPrayerWidget() }, fullWidthParams())
+        page.addView(caption("Long-press the home screen → Widgets → Ayah on Unlock. Add multiple variants and resize them independently."), fullWidthParams())
     }
 
     private fun widgetPreview(heading: String, title: String, detail: String, footer: String, prayer: Boolean): LinearLayout {
@@ -1749,7 +1788,7 @@ class MainActivity : Activity() {
     }
 
     private fun buildCalendarPage(page: LinearLayout) {
-        addPageTitle(page, "Islamic calendar", "A calm month view for planning around Hijri dates.")
+        addPageTitle(page, "Islamic calendar", "")
         val monthNames = listOf("Muharram", "Safar", "Rabi al-Awwal", "Rabi al-Thani", "Jumada al-Awwal", "Jumada al-Thani", "Rajab", "Sha‘ban", "Ramadan", "Shawwal", "Dhu al-Qi‘dah", "Dhu al-Hijjah")
         val today = (android.icu.util.Calendar.getInstance(ULocale("en@calendar=islamic-umalqura")) as IslamicCalendar).apply { time = Date() }
         val todayMonth = today.get(IslamicCalendar.MONTH)
@@ -1773,7 +1812,7 @@ class MainActivity : Activity() {
         page.addView(todayCard, fullWidthParams())
 
         var monthOffset = preferences.getInt("calendar_month_offset", 0)
-        val monthCard = addCard(page, "Month", "Select a day to see its Gregorian date and any observance.")
+        val monthCard = addCard(page, "", "")
         val monthTitle = TextView(this).apply {
             textSize = 20f
             gravity = Gravity.CENTER
@@ -1806,7 +1845,7 @@ class MainActivity : Activity() {
         monthCard.addView(monthGrid)
         redrawMonth()
 
-        page.addView(caption("${todayYear} AH · ${monthNames[todayMonth]} · ${today.getActualMaximum(IslamicCalendar.DATE)} days. Local observance may differ."), fullWidthParams())
+        page.addView(caption("Local observance may differ"), fullWidthParams())
 
         val events = listOf(
             Triple(0, 1, "Islamic new year"),
@@ -1888,7 +1927,7 @@ class MainActivity : Activity() {
         } else null
         selectedDate.text = if (selectedParts.size == 3 && selectedCalendar != null) {
             "Selected · ${selectedParts[2]} ${monthNames.getOrElse(selectedParts[1] - 1) { "" }} ${selectedParts[0]} AH · ${DateFormat.getDateFormat(this).format(selectedCalendar.time)}"
-        } else "Select a day to see its Gregorian date."
+        } else ""
         grid.removeAllViews()
         val weekdays = listOf("S", "M", "T", "W", "T", "F", "S")
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -2070,6 +2109,13 @@ class MainActivity : Activity() {
     private fun prayerCountdown(target: Date): String {
         val minutes = ((target.time - System.currentTimeMillis()).coerceAtLeast(0L) + 59_999L) / 60_000L
         return if (minutes < 60) "About $minutes min" else "About ${minutes / 60}h ${minutes % 60}m"
+    }
+
+    private fun prayerProgressPercent(start: Date?, end: Date?, now: Date): Int {
+        if (start == null) return 0
+        if (now.time < start.time) return 0
+        if (end == null || end.time <= start.time || now.time >= end.time) return 100
+        return (((now.time - start.time).toDouble() / (end.time - start.time).toDouble()) * 100.0).toInt().coerceIn(0, 100)
     }
 
     private fun addPrayerTimeRow(parent: LinearLayout, name: String, formattedTime: String, offsetMinutes: Int = 0, isNext: Boolean = false, isCurrent: Boolean = false) {
@@ -2731,11 +2777,10 @@ class MainActivity : Activity() {
     }
 
     private fun buildDictionaryPage(page: LinearLayout) {
-        addPageTitle(page, "Dictionary", "Search word transliterations and English glosses.")
-        val searchCard = addCard(page, "Search words", "Arabic words and English glosses")
-        var clearDictionaryResults: (() -> Unit)? = null
+        addPageTitle(page, "Dictionary", "Arabic words and English glosses")
+        val searchCard = addCard(page, "Find a word", "Search only when you submit")
         val input = EditText(this).apply {
-            hint = "Arabic, transliteration, or English gloss"
+            hint = "Arabic, transliteration, or English"
             setSingleLine(true)
             textSize = 15f
             inputType = InputType.TYPE_CLASS_TEXT
@@ -2744,67 +2789,87 @@ class MainActivity : Activity() {
             setHintTextColor(COLOR_SECONDARY)
             setText(preferences.getString("dictionary_query", "").orEmpty())
         }
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val searchRow = horizontalActions()
         searchRow.addView(input, LinearLayout.LayoutParams(0, dp(52), 1f).apply { rightMargin = dp(6) })
         searchRow.addView(secondaryButton("Clear") {
             input.text.clear()
-            preferences.edit().putString("dictionary_query", "").apply()
-            clearDictionaryResults?.invoke()
+            preferences.edit().remove("dictionary_query").apply()
+            panel.removeAllViews()
+            panel.addView(caption("Enter a word, transliteration, or English gloss."))
         }, LinearLayout.LayoutParams(dp(88), dp(52)))
         searchCard.addView(searchRow, fullWidthParams())
-        searchCard.addView(caption("Search scope: Arabic word, transliteration, English gloss, or ayah reference."))
-        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        searchCard.addView(panel)
-        val loadButton = primaryButton("Search") { }
-        searchCard.addView(loadButton, fullWidthParams())
-        val entries = catalog.flatMap { verse -> verse.words.map { word -> verse to word } }
-        var visibleLimit = 40
-        fun render(resetLimit: Boolean = true) {
-            if (resetLimit) visibleLimit = 40
-            preferences.edit().putString("dictionary_query", input.text.toString()).apply()
-            val query = normalizeReaderSearch(input.text.toString())
-            panel.removeAllViews()
-            if (query.isBlank()) {
-                panel.addView(caption("Enter a word, transliteration, or English gloss to search."))
-                return
-            }
-            val matches = entries.filter { (verse, word) ->
-                normalizeReaderSearch("${word.arabic} ${word.transliteration} ${word.gloss} ${verse.reference}").contains(query)
-            }
+        searchCard.addView(primaryButton("Search") { renderDictionaryResults(input, panel) }, fullWidthParams())
+        searchCard.addView(panel, fullWidthParams())
+        input.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) { renderDictionaryResults(input, panel); true } else false
+        }
+        panel.addView(caption("Enter a word, transliteration, or English gloss."))
+        if (input.text.isNotBlank()) renderDictionaryResults(input, panel)
+    }
+
+    private fun renderDictionaryResults(input: EditText, panel: LinearLayout, visibleLimit: Int = 30) {
+        val queryText = input.text.toString()
+        preferences.edit().putString("dictionary_query", queryText).apply()
+        panel.removeAllViews()
+        val query = normalizeReaderSearch(queryText)
+        if (query.isBlank()) {
+            panel.addView(caption("Enter a word, transliteration, or English gloss."))
+            return
+        }
+        runCatching {
+            val matches = catalog.asSequence()
+                .flatMap { verse -> verse.words.asSequence().map { word -> verse to word } }
+                .filter { (verse, word) ->
+                    normalizeReaderSearch("${word.arabic} ${word.transliteration} ${word.gloss} ${verse.reference}").contains(query)
+                }
+                .take(visibleLimit + 1)
+                .toList()
             if (matches.isEmpty()) {
                 panel.addView(caption("No matching word entries. Try a shorter search."))
                 return
             }
+            val hasMore = matches.size > visibleLimit
             val shown = matches.take(visibleLimit)
-            panel.addView(caption("Showing ${shown.size} of ${matches.size} matches."))
+            panel.addView(caption("Showing ${shown.size}${if (hasMore) "+" else ""} matches."))
             shown.forEach { (verse, word) ->
-                val entry = addCard(panel, highlightText(word.gloss.ifBlank { "Word" }, input.text.toString()).toString(), verse.reference)
-                entry.addView(TextView(this).apply {
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    minimumHeight = dp(62)
+                    setPadding(dp(8), dp(5), dp(4), dp(5))
+                    background = rippleRounded(Color.TRANSPARENT, 8, null)
+                }
+                row.addView(TextView(this).apply {
                     text = word.arabic
-                    textSize = 25f
+                    textSize = 23f
                     textDirection = View.TEXT_DIRECTION_RTL
                     gravity = Gravity.CENTER
                     setTextColor(COLOR_TEXT)
-                    setPadding(0, dp(4), 0, dp(4))
-                })
-                if (word.transliteration.isNotBlank()) entry.addView(TextView(this).apply {
-                    text = highlightText(word.transliteration, input.text.toString())
-                    textSize = 12f; setTextColor(COLOR_SECONDARY); setPadding(0, dp(4), 0, dp(4))
-                })
-                entry.addView(textButton("Read ${verse.key}") { openReaderAt(verse) }, fullWidthParams())
+                }, LinearLayout.LayoutParams(dp(74), dp(52)))
+                row.addView(LinearLayout(this@MainActivity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(TextView(this@MainActivity).apply {
+                        text = highlightText(word.gloss.ifBlank { "Word" }, queryText)
+                        textSize = 14f
+                        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                        setTextColor(COLOR_TEXT)
+                    })
+                    addView(TextView(this@MainActivity).apply {
+                        text = "${word.transliteration.ifBlank { "Arabic word" }} · ${verse.key}"
+                        textSize = 12f
+                        setTextColor(COLOR_SECONDARY)
+                    })
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                row.setOnClickListener { openReaderAt(verse) }
+                row.contentDescription = "${word.gloss.ifBlank { "Word" }}, ${verse.key}; open ayah"
+                panel.addView(row, fullWidthParams())
             }
-            if (matches.size > visibleLimit) panel.addView(textButton("Load the next 40 words") {
-                visibleLimit += 40
-                render(resetLimit = false)
-            }, fullWidthParams())
+            if (hasMore) panel.addView(caption("More matches are available; refine the search to keep results fast."))
+        }.onFailure {
+            panel.removeAllViews()
+            panel.addView(caption("Dictionary search could not be completed. Try a shorter search."))
         }
-        clearDictionaryResults = { render() }
-        loadButton.setOnClickListener { render() }
-        input.setOnEditorActionListener { _, actionId, _ ->
-            if (actionId == EditorInfo.IME_ACTION_SEARCH) { render(); true } else false
-        }
-        searchCard.addView(caption("Word transliteration and gloss data are credited in the source notes."))
-        if (input.text.isNotBlank()) render()
     }
 
     private fun buildStatsPage(page: LinearLayout) {
