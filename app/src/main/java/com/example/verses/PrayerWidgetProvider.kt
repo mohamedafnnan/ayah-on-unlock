@@ -61,8 +61,10 @@ class PrayerWidgetProvider : AppWidgetProvider() {
                     views.setViewVisibility(R.id.prayer_widget_countdown, android.view.View.VISIBLE)
                     views.setContentDescription(R.id.prayer_widget_root, "Next prayer ${next.name} at $formatted, $countdown")
                 } else {
-                    val schedule = if (variant == "schedule") PrayerSchedule.events(context).orEmpty()
-                        .joinToString(" · ") { "${it.name} ${TimeNumerals.format(context, it.time)}" }
+                    val schedule = if (variant == "schedule") {
+                        PrayerSchedule.events(context).orEmpty()
+                            .joinToString(" · ") { "${it.name} ${TimeNumerals.format(context, it.time)}" }
+                    } else ""
                     views.setTextViewText(R.id.prayer_widget_countdown, if (variant == "schedule") schedule else "Time only")
                     views.setViewVisibility(R.id.prayer_widget_countdown, android.view.View.VISIBLE)
                 }
