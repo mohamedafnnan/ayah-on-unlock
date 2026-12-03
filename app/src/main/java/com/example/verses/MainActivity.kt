@@ -2931,7 +2931,7 @@ class MainActivity : Activity() {
     }
 
     private fun buildDuasPage(page: LinearLayout) {
-        addPageTitle(page, "Duas & Zikr", "A larger, calmer library for everyday remembrance.")
+        addPageTitle(page, "Duas & Zikr", "Choose an occasion, then open the dua you need.")
         val total = duas.size
         val categoryNames = duas.map { it.category }.distinct().sorted()
         val searchCard = addCard(page, "Find a dua", "$total sourced supplications across ${categoryNames.size} occasions")
@@ -2960,6 +2960,14 @@ class MainActivity : Activity() {
         val chipsScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
         val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         chipsScroll.addView(chips, ViewGroup.LayoutParams(-2, -2))
+        val occasionScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            setPadding(0, dp(4), 0, dp(6))
+        }
+        val occasionButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        occasionScroll.addView(occasionButtons, ViewGroup.LayoutParams(-2, -2))
+        searchCard.addView(fieldLabel("Start with an occasion"))
+        searchCard.addView(occasionScroll, fullWidthParams())
         searchCard.addView(fieldLabel("Browse by occasion"))
         searchCard.addView(chipsScroll, fullWidthParams())
         searchCard.addView(results)
@@ -2999,6 +3007,7 @@ class MainActivity : Activity() {
         fun render() {
             results.removeAllViews()
             chips.removeAllViews()
+            occasionButtons.removeAllViews()
             val queryText = search.text.toString()
             val matches = duaSearchMatches(queryText)
             preferences.edit().putString("dua_search", queryText)
@@ -3017,6 +3026,15 @@ class MainActivity : Activity() {
             }
             addChip("All", null)
             categoryNames.forEach { addChip(it, it) }
+
+            categoryNames.forEach { category ->
+                val categoryDuas = duas.filter { it.category == category }
+                occasionButtons.addView(duaOccasionButton(category, categoryDuas.size, selectedCategory == category) {
+                    selectedCategory = if (selectedCategory == category) null else category
+                    expandedDuaId = null
+                    render()
+                }, LinearLayout.LayoutParams(dp(142), dp(86)).apply { rightMargin = dp(8) })
+            }
 
             if (matches.isEmpty()) {
                 results.addView(caption("No duas match. Try a shorter occasion or meaning."))
@@ -3122,6 +3140,42 @@ class MainActivity : Activity() {
             if (actionId == EditorInfo.IME_ACTION_SEARCH) { pendingSearch?.let { searchHandler.removeCallbacks(it) }; render(); true } else false
         }
         render()
+    }
+
+    private fun duaOccasionButton(category: String, count: Int, selected: Boolean, onClick: () -> Unit): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(10), dp(8), dp(8), dp(8))
+        background = rippleRounded(
+            if (selected) COLOR_SELECTED else if (isDarkTheme) 0xFF142521.toInt() else COLOR_SURFACE_ALT,
+            14,
+            if (selected) COLOR_GREEN else null,
+            if (isDarkTheme) 0x443C8C70 else 0x223C8C70
+        )
+        isClickable = true
+        isFocusable = true
+        contentDescription = "${if (selected) "Selected " else "Open "}$category, $count duas"
+        setOnClickListener { onClick() }
+        addView(ImageView(this@MainActivity).apply {
+            setImageResource(R.drawable.ic_home_dua)
+            imageTintList = android.content.res.ColorStateList.valueOf(COLOR_GREEN)
+            contentDescription = null
+        }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { rightMargin = dp(8) })
+        addView(LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(TextView(this@MainActivity).apply {
+                text = category
+                textSize = 13f
+                maxLines = 2
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setTextColor(COLOR_TEXT)
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = "$count ${if (count == 1) "dua" else "duas"}"
+                textSize = 11f
+                setTextColor(COLOR_SECONDARY)
+            })
+        }, LinearLayout.LayoutParams(0, -2, 1f))
     }
 
     private fun buildAboutPage(page: LinearLayout) {
@@ -4243,15 +4297,15 @@ class MainActivity : Activity() {
         showSubtitleInline: Boolean = false
     ): LinearLayout {
         if (parent.childCount > 0) {
-            parent.addView(View(this).apply { setBackgroundColor(Color.TRANSPARENT) },
-                LinearLayout.LayoutParams(-1, dp(9)))
+            parent.addView(View(this).apply { setBackgroundColor(COLOR_BORDER) },
+                LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(10); bottomMargin = dp(6) })
         }
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            background = rounded(COLOR_SURFACE, 10, null)
+            setPadding(0, dp(4), 0, dp(6))
+            background = ColorDrawable(Color.TRANSPARENT)
         }
-        parent.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(2) })
+        parent.addView(card, LinearLayout.LayoutParams(-1, -2))
 
         val titleRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -4259,7 +4313,7 @@ class MainActivity : Activity() {
         }
         titleRow.addView(TextView(this).apply {
             text = title
-            textSize = 17f
+            textSize = 16f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(COLOR_TEXT)
             setLineSpacing(0f, 1.1f)
@@ -4271,7 +4325,7 @@ class MainActivity : Activity() {
                 textSize = if (showSubtitleInline) 13f else 12f
                 setTextColor(COLOR_SECONDARY)
                 setLineSpacing(0f, 1.15f)
-                setPadding(0, dp(4), 0, dp(8))
+                setPadding(0, dp(3), 0, dp(6))
             })
         }
         return card
