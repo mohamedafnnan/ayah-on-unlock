@@ -45,7 +45,8 @@ object AppearanceColors {
 
     fun secondaryText(background: Int): Int = if (isLight(background)) Color.rgb(48, 58, 52) else Color.rgb(239, 246, 242)
 
-    fun accent(background: Int): Int = if (isLight(background)) Color.rgb(18, 61, 53) else Color.rgb(255, 211, 116)
+    /** Bright turquoise accent sampled from the supplied wallpaper palette. */
+    fun accent(background: Int): Int = if (isLight(background)) Color.rgb(18, 61, 53) else Color.rgb(59, 215, 197)
 
     fun contextPanel(background: Int): Int {
         val target = if (isLight(background)) Color.WHITE else Color.BLACK

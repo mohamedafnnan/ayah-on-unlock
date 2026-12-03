@@ -578,17 +578,6 @@ class VerseWallpaperService : WallpaperService() {
                     canvas.drawText("CONTEXT", center, y - guidePaint.fontMetrics.top, guidePaint)
                     y += guideHeight + contextHeadingGap
                     val panelTop = y
-                    val panelRect = android.graphics.RectF(safeLeft, panelTop, safeRight, panelTop + contextPanelHeight)
-                    val panelFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = AppearanceColors.contextPanel(background)
-                    }
-                    val panelOutline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = guideText
-                        style = Paint.Style.STROKE
-                        strokeWidth = max(1f, scale)
-                    }
-                    canvas.drawRoundRect(panelRect, 14f * scale, 14f * scale, panelFill)
-                    canvas.drawRoundRect(panelRect, 14f * scale, 14f * scale, panelOutline)
                     y += contextPadding
                     explanationLayout?.let {
                         canvas.drawText("AYAH EXPLANATION", safeLeft + contextPadding, y - themeLabelPaint.fontMetrics.top, themeLabelPaint)
