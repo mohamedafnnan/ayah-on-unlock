@@ -984,6 +984,13 @@ class MainActivity : Activity() {
         val contrast = AppearanceColors.primaryText(color)
 
         val workspace = homeSurface().apply { setPadding(dp(14), dp(14), dp(14), dp(14)) }
+        var expandedWallpaperPanel: View? = null
+        fun toggleWallpaperPanel(panel: View) {
+            val shouldOpen = panel.visibility != View.VISIBLE
+            expandedWallpaperPanel?.visibility = View.GONE
+            expandedWallpaperPanel = if (shouldOpen) panel else null
+            panel.visibility = if (shouldOpen) View.VISIBLE else View.GONE
+        }
         val stateRow = horizontalActions()
         stateRow.addView(TextView(this).apply {
             text = if (wallpaperActive) "●  Wallpaper active" else "○  Ready to preview"
@@ -1064,7 +1071,7 @@ class MainActivity : Activity() {
         filterPanel.addView(fieldLabel("Surahs")); filterPanel.addView(surahButton, fullWidthParams())
         filterPanel.addView(summary); filterPanel.addView(examples)
         val filterRow = wallpaperControlRow("⌕", "Content filter", "Topics and Surahs") {
-            filterPanel.visibility = if (filterPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            toggleWallpaperPanel(filterPanel)
         }
         workspace.addView(filterRow, fullWidthParams())
         workspace.addView(filterPanel, fullWidthParams())
@@ -1088,14 +1095,14 @@ class MainActivity : Activity() {
         contentPanel.addView(settingToggle("Surah and ayah reference", "show_reference", true))
         contentPanel.addView(settingToggle("Minimal layout", "minimal_layout", false))
         contentPanel.addView(settingToggle("Auto-page long translations", "ayah_carousel", true))
-        workspace.addView(wallpaperControlRow("◈", "Content", "Arabic, translation, context, and reference") { contentPanel.visibility = if (contentPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE })
+        workspace.addView(wallpaperControlRow("◈", "Content", "Arabic, translation, context, and reference") { toggleWallpaperPanel(contentPanel) })
         workspace.addView(contentPanel, fullWidthParams())
 
         val appearancePanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; setPadding(dp(12), dp(4), dp(12), dp(8)); background = rounded(COLOR_SURFACE_ALT, 10, null) }
         addWallpaperColorControls(appearancePanel)
         appearancePanel.addView(fieldLabel("General app and Latin-text font"))
         addPreferenceSpinner(appearancePanel, listOf("sans" to "Sans-serif", "serif" to "Serif", "monospace" to "Monospace"), "general_font_family", "sans")
-        workspace.addView(wallpaperControlRow("✦", "Appearance", "Color, contrast, and font") { appearancePanel.visibility = if (appearancePanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE })
+        workspace.addView(wallpaperControlRow("✦", "Appearance", "Color, contrast, and font") { toggleWallpaperPanel(appearancePanel) })
         workspace.addView(appearancePanel, fullWidthParams())
 
         val advancedPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; setPadding(dp(12), dp(4), dp(12), dp(8)); background = rounded(COLOR_SURFACE_ALT, 10, null) }
@@ -1104,7 +1111,7 @@ class MainActivity : Activity() {
         val accessibilityCard = addCard(advancedPanel, "Accessibility", "Text scale and motion.")
         accessibilityCard.addView(wallpaperTextScaleSpinner()); accessibilityCard.addView(settingToggle("Stronger text contrast", "wallpaper_high_contrast", false)); accessibilityCard.addView(settingToggle("Reduced motion", "wallpaper_reduced_motion", false))
         accessibilityCard.addView(secondaryButton("Preview readability") { openWallpaperPreview() }, fullWidthParams())
-        workspace.addView(wallpaperControlRow("⋯", "Advanced", "Clock and accessibility") { advancedPanel.visibility = if (advancedPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE })
+        workspace.addView(wallpaperControlRow("⋯", "Advanced", "Clock and accessibility") { toggleWallpaperPanel(advancedPanel) })
         workspace.addView(advancedPanel, fullWidthParams())
         page.addView(workspace, fullWidthParams())
     }
@@ -1627,7 +1634,7 @@ class MainActivity : Activity() {
                     })
                 }
                 val nextName = PrayerSchedule.next(this)?.name
-                val currentName = PrayerSchedule.events(this).orEmpty().filter { !it.time.after(Date()) }.maxByOrNull { it.time.time }?.name
+                val currentName = PrayerSchedule.currentName(this)
                 entries.forEach { (name, time) ->
                     val offset = if (name == "Sunrise") 0 else preferences.getInt(PrayerSchedule.offsetKey(name), 0)
                     addPrayerTimeRow(scheduleCard, name, TimeNumerals.format(this, time), offset, name == nextName, name == currentName)
@@ -2146,53 +2153,43 @@ class MainActivity : Activity() {
         return (((now.time - start.time).toDouble() / (end.time - start.time).toDouble()) * 100.0).toInt().coerceIn(0, 100)
     }
 
-    private fun prayerAlarmToggle(name: String): android.widget.ImageButton {
-        val key = name.lowercase(Locale.ROOT)
+    private fun prayerToneCycleIcon(name: String): android.widget.ImageButton {
+        val key = "prayer_tone_${name.lowercase(Locale.ROOT)}"
         val icon = android.widget.ImageButton(this).apply {
             scaleType = ImageView.ScaleType.CENTER_INSIDE
-            setPadding(dp(11), dp(11), dp(11), dp(11))
-            minimumWidth = dp(44)
-            minimumHeight = dp(44)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            minimumWidth = dp(36)
+            minimumHeight = dp(36)
             background = rippleRounded(Color.TRANSPARENT, 8, null, if (isDarkTheme) 0x332A6B5A else 0x222A6B5A)
             isFocusable = true
         }
         fun updateIcon() {
-            val included = preferences.getBoolean("prayer_reminder_$key", true)
-            icon.setImageResource(if (included) R.drawable.ic_prayer_alarm_on else R.drawable.ic_prayer_alarm_off)
-            icon.imageTintList = android.content.res.ColorStateList.valueOf(if (included) COLOR_GREEN else COLOR_SECONDARY)
-            icon.contentDescription = if (included) {
-                "$name alarm included. Tap to turn it off; hold for reminder settings."
-            } else {
-                "$name alarm off. Tap to include it; hold for reminder settings."
+            val state = preferences.getString(key, "DEFAULT") ?: "DEFAULT"
+            val (drawable, tint, label) = when (state) {
+                "SILENT" -> Triple(R.drawable.ic_speaker_off, COLOR_SECONDARY, "silent")
+                "VIBRATE" -> Triple(R.drawable.ic_prayer_vibrate, COLOR_ACCENT, "vibrate")
+                else -> Triple(R.drawable.ic_speaker_on, COLOR_GREEN, "sound")
             }
+            icon.setImageResource(drawable)
+            icon.imageTintList = android.content.res.ColorStateList.valueOf(tint)
+            icon.contentDescription = "$name reminder: $label. Tap to cycle sound, vibrate, and silent; hold for options."
         }
         icon.setOnClickListener {
-            val included = preferences.getBoolean("prayer_reminder_$key", true)
-            preferences.edit().putBoolean("prayer_reminder_$key", !included).apply()
+            val current = preferences.getString(key, "DEFAULT") ?: "DEFAULT"
+            val next = when (current) {
+                "DEFAULT", "" -> "VIBRATE"
+                "VIBRATE" -> "SILENT"
+                else -> "DEFAULT"
+            }
+            preferences.edit().putString(key, next).apply()
             updateIcon()
             animateToggleFeedback(icon)
             PrayerReminderScheduler.schedule(this)
+            Toast.makeText(this, "$name reminder set to ${next.lowercase(Locale.ROOT)}.", Toast.LENGTH_SHORT).show()
         }
         icon.setOnLongClickListener { showPrayerReminderAdvanced(name); true }
         updateIcon()
         return icon
-    }
-
-    private fun prayerTonePreviewIcon(name: String): android.widget.ImageButton {
-        val silent = preferences.getString("prayer_tone_${name.lowercase(Locale.ROOT)}", "DEFAULT") == "SILENT"
-        return android.widget.ImageButton(this).apply {
-            setImageResource(if (silent) R.drawable.ic_speaker_off else R.drawable.ic_speaker_on)
-            imageTintList = android.content.res.ColorStateList.valueOf(if (silent) COLOR_SECONDARY else COLOR_GREEN)
-            scaleType = ImageView.ScaleType.CENTER_INSIDE
-            setPadding(dp(11), dp(11), dp(11), dp(11))
-            minimumWidth = dp(44)
-            minimumHeight = dp(44)
-            background = rippleRounded(Color.TRANSPARENT, 8, null, if (isDarkTheme) 0x332A6B5A else 0x222A6B5A)
-            isFocusable = true
-            contentDescription = if (silent) "$name reminder tone is silent. Hold for settings." else "Preview $name reminder tone. Hold for settings."
-            setOnClickListener { previewPrayerTone(name) }
-            setOnLongClickListener { showPrayerReminderAdvanced(name); true }
-        }
     }
 
     private fun addPrayerTimeRow(parent: LinearLayout, name: String, formattedTime: String, offsetMinutes: Int = 0, isNext: Boolean = false, isCurrent: Boolean = false) {
@@ -2201,9 +2198,10 @@ class MainActivity : Activity() {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(52)
-            setPadding(dp(10), dp(8), dp(10), dp(8))
-            background = rounded(if (isCurrent) COLOR_PRIMARY else COLOR_SURFACE, 0, if (isNext) COLOR_PRIMARY else null)
+            minimumHeight = dp(46)
+            setPadding(dp(8), dp(4), dp(6), dp(4))
+            background = rounded(if (isCurrent) COLOR_PRIMARY else if (isNext) COLOR_SELECTED else COLOR_SURFACE, 12,
+                if (isCurrent) COLOR_PRIMARY else if (isNext) COLOR_GREEN else null)
             contentDescription = if (name == "Sunrise") "Sunrise at $formattedTime" else when {
                 isCurrent -> "$name prayer, current, at $formattedTime"
                 isNext -> "$name prayer, next, at $formattedTime"
@@ -2217,14 +2215,13 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(0, -2, 1f))
         row.addView(TextView(this).apply {
             text = formattedTime
-            textSize = 16f
+            textSize = 15f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(if (isCurrent) Color.WHITE else COLOR_GREEN)
             gravity = Gravity.END
         })
         if (name != "Sunrise") {
-            row.addView(prayerAlarmToggle(name), LinearLayout.LayoutParams(dp(44), dp(44)).apply { leftMargin = dp(4) })
-            row.addView(prayerTonePreviewIcon(name), LinearLayout.LayoutParams(dp(44), dp(44)).apply { leftMargin = dp(2) })
+            row.addView(prayerToneCycleIcon(name), LinearLayout.LayoutParams(dp(36), dp(36)).apply { leftMargin = dp(4) })
         }
         parent.addView(row, LinearLayout.LayoutParams(-1, -2))
     }
@@ -2277,7 +2274,7 @@ class MainActivity : Activity() {
         val topicSpinner = spinner(topicOptions.map { it.second }, topicOptions.indexOfFirst { it.first == selectedTopic }.coerceAtLeast(0))
         topicSpinner.contentDescription = "Topic filter"
 
-        val matchesCard = addCard(page, "Surahs", "Choose a Surah to open its ayahs; the full reader stays on demand.")
+        val matchesCard = addCard(page, "Qur’an reader", "")
         val resultPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         matchesCard.addView(resultPanel)
 
@@ -2342,6 +2339,7 @@ class MainActivity : Activity() {
         browsePanel.addView(topicSpinner)
 
         fun renderResults(resetLimit: Boolean = true) {
+            searchCard.visibility = if (selectedUnitType == "surah" && selectedUnitNumber != null) View.GONE else View.VISIBLE
             if (resetLimit) visibleLimit = 20
             if (resetLimit) focusIndex = 0
             refreshBrowseDisclosure()
@@ -2369,7 +2367,25 @@ class MainActivity : Activity() {
             }
             resultPanel.removeAllViews()
             if (selectedUnitType == "surah" && selectedUnitNumber != null) {
-                resultPanel.addView(textButton("‹ All Surahs") { showSurahDirectory?.invoke() }, fullWidthParams())
+                val surah = catalog.firstOrNull { it.chapterNumber == selectedUnitNumber }
+                val surahHeader = horizontalActions().apply { gravity = Gravity.CENTER_VERTICAL }
+                surahHeader.addView(TextView(this@MainActivity).apply {
+                    text = surah?.let { "${it.chapterNumber}. ${it.surahName}" } ?: "Surah $selectedUnitNumber"
+                    textSize = 18f
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    setTextColor(COLOR_TEXT)
+                    contentDescription = "Reading ${surah?.surahName ?: "Surah $selectedUnitNumber"}"
+                }, LinearLayout.LayoutParams(0, dp(48), 1f))
+                val back = textButton("Back ›") {
+                    selectedUnitType = "all"
+                    selectedUnitNumber = null
+                    preferences.edit().putString("reader_unit_type", "all").putInt("reader_unit_number", -1).apply()
+                    updateUnitChoices()
+                    showSurahDirectory?.invoke()
+                }
+                back.contentDescription = "Back to Surah menu"
+                surahHeader.addView(back, LinearLayout.LayoutParams(-2, dp(48)))
+                resultPanel.addView(surahHeader, fullWidthParams())
             }
             if (matching.isEmpty()) {
                 resultPanel.addView(caption("No ayahs match. Try another search or division."))
@@ -2412,6 +2428,7 @@ class MainActivity : Activity() {
             applyUiLocalization(resultPanel)
         }
         fun renderSurahDirectory() {
+            searchCard.visibility = View.VISIBLE
             resultPanel.removeAllViews()
             refreshBrowseDisclosure()
             val surahs = catalog.groupBy { it.chapterNumber }.toSortedMap().values.map { verses -> verses.first() }
@@ -2583,10 +2600,6 @@ class MainActivity : Activity() {
             setLineSpacing(0f, preferences.getInt("reader_line_spacing_percent", 120).coerceIn(100, 180) / 100f)
             setPadding(0, 0, 0, dp(8))
         })
-        val alreadyReadToday = verse.key in dailyReadKeys()
-        val readStatus = caption(if (alreadyReadToday) "Read today ✓" else "Not marked read today")
-        card.addView(readStatus)
-
         val actionRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
@@ -2611,14 +2624,25 @@ class MainActivity : Activity() {
         actionRow.addView(saveAction, compactAyahActionLayout())
 
         lateinit var readAction: android.widget.ImageButton
-        readAction = ayahIconAction(R.drawable.ic_ayah_read, if (alreadyReadToday) "Already marked read today" else "Mark ${verse.reference} as read") {
-            if (verse.key !in dailyReadKeys()) markAyahRead(verse)
-            else Toast.makeText(this, "Already marked read today.", Toast.LENGTH_SHORT).show()
-            readStatus.text = "Read today ✓"
-            readAction.contentDescription = "Already marked read today"
-            readAction.imageTintList = android.content.res.ColorStateList.valueOf(COLOR_GREEN)
+        fun refreshReadAction() {
+            val marked = verse.key in dailyReadKeys()
+            readAction.setImageResource(if (marked) R.drawable.ic_ayah_read_marked else R.drawable.ic_ayah_read)
+            readAction.imageTintList = if (marked) null else android.content.res.ColorStateList.valueOf(COLOR_SECONDARY)
+            readAction.background = rippleRounded(if (marked) COLOR_SELECTED else Color.TRANSPARENT, 10, null,
+                if (isDarkTheme) 0x5546B98D else 0x3346B98D)
+            readAction.contentDescription = if (marked) "Unmark ${verse.reference} as read today" else "Mark ${verse.reference} as read today"
         }
-        if (alreadyReadToday) readAction.imageTintList = android.content.res.ColorStateList.valueOf(COLOR_GREEN)
+        readAction = ayahIconAction(R.drawable.ic_ayah_read, "Mark ${verse.reference} as read today") {
+            if (verse.key in dailyReadKeys()) {
+                unmarkAyahReadToday(verse)
+                Toast.makeText(this, "${verse.reference} unmarked for today.", Toast.LENGTH_SHORT).show()
+            } else {
+                markAyahRead(verse)
+            }
+            refreshReadAction()
+            animateToggleFeedback(readAction)
+        }
+        refreshReadAction()
         actionRow.addView(readAction, compactAyahActionLayout())
 
         val continueAction = ayahIconAction(R.drawable.ic_ayah_continue, "Set ${verse.reference} as Continue Reading position") {
@@ -3144,9 +3168,13 @@ class MainActivity : Activity() {
                     selectedCategory = if (selectedCategory == category) null else category
                     expandedDuaId = null
                     render()
-                }, LinearLayout.LayoutParams(dp(142), dp(86)).apply { rightMargin = dp(8) })
+                }, LinearLayout.LayoutParams(dp(52), dp(52)).apply { rightMargin = dp(8) })
             }
 
+            selectedCategory?.let { category ->
+                val count = duas.count { it.category == category }
+                results.addView(homeSectionLabel("$category · $count ${if (count == 1) "dua" else "duas"}"), fullWidthParams())
+            }
             if (matches.isEmpty()) {
                 results.addView(caption("No duas match. Try a shorter occasion or meaning."))
                 return
@@ -3255,7 +3283,7 @@ class MainActivity : Activity() {
     private fun duaOccasionButton(category: String, count: Int, selected: Boolean, onClick: () -> Unit): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(10), dp(8), dp(8), dp(8))
+        setPadding(dp(2), dp(2), dp(2), dp(2))
         background = rippleRounded(
             if (selected) COLOR_SELECTED else if (isDarkTheme) 0xFF142521.toInt() else COLOR_SURFACE_ALT,
             14,
@@ -3266,26 +3294,15 @@ class MainActivity : Activity() {
         isFocusable = true
         contentDescription = "${if (selected) "Selected " else "Open "}$category, $count duas"
         setOnClickListener { onClick() }
-        addView(ImageView(this@MainActivity).apply {
-            setImageResource(R.drawable.ic_home_dua)
-            imageTintList = android.content.res.ColorStateList.valueOf(COLOR_GREEN)
-            contentDescription = null
-        }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { rightMargin = dp(8) })
-        addView(LinearLayout(this@MainActivity).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(TextView(this@MainActivity).apply {
-                text = category
-                textSize = 13f
-                maxLines = 2
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                setTextColor(COLOR_TEXT)
-            })
-            addView(TextView(this@MainActivity).apply {
-                text = "$count ${if (count == 1) "dua" else "duas"}"
-                textSize = 11f
-                setTextColor(COLOR_SECONDARY)
-            })
-        }, LinearLayout.LayoutParams(0, -2, 1f))
+        addView(TextView(this@MainActivity).apply {
+            text = category.firstOrNull()?.uppercaseChar()?.toString() ?: "•"
+            textSize = 19f
+            typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
+            gravity = Gravity.CENTER
+            setTextColor(COLOR_GREEN)
+            background = rounded(if (selected) COLOR_SELECTED else COLOR_SURFACE, 50, if (selected) COLOR_GREEN else COLOR_BORDER)
+            contentDescription = "${if (selected) "Selected" else "Open"} $category; $count ${if (count == 1) "dua" else "duas"}"
+        }, LinearLayout.LayoutParams(dp(40), dp(40)))
     }
 
     private fun buildAboutPage(page: LinearLayout) {
@@ -3364,6 +3381,19 @@ class MainActivity : Activity() {
         recordRecentSurah(verse)
         val (streak, _) = readingStreaks()
         Toast.makeText(this, "${verse.key} marked as read · +10 XP · $streak day streak", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun unmarkAyahReadToday(verse: CatalogAyah) {
+        val today = todayKey()
+        val daily = dailyReadKeys().toMutableSet().apply { remove(verse.key) }
+        val dates = preferences.getStringSet("reading_dates", emptySet())?.toMutableSet() ?: mutableSetOf()
+        val editor = preferences.edit()
+        if (daily.isEmpty()) {
+            editor.remove("read_ayahs_$today")
+            dates.remove(today)
+        } else editor.putStringSet("read_ayahs_$today", daily)
+        editor.putStringSet("reading_dates", dates).apply()
+        // Lifetime read history and XP are intentionally retained; only today's check-off is reversible.
     }
 
     private fun startReadingSessionIfNeeded() {
@@ -3805,10 +3835,21 @@ class MainActivity : Activity() {
 
     private var activeTonePreview: android.media.Ringtone? = null
 
+    @Suppress("DEPRECATION")
     private fun previewPrayerTone(name: String) {
         val saved = preferences.getString("prayer_tone_${name.lowercase()}", "DEFAULT") ?: "DEFAULT"
         if (saved == "SILENT") {
             Toast.makeText(this, "This prayer reminder is set to silent.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (saved == "VIBRATE") {
+            val vibrator = if (Build.VERSION.SDK_INT >= 31) getSystemService(android.os.VibratorManager::class.java)?.defaultVibrator
+                else getSystemService(VIBRATOR_SERVICE) as? android.os.Vibrator
+            if (vibrator != null) {
+                if (Build.VERSION.SDK_INT >= 26) vibrator.vibrate(android.os.VibrationEffect.createOneShot(320L, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+                else vibrator.vibrate(320L)
+                Toast.makeText(this, "Previewing $name reminder vibration.", Toast.LENGTH_SHORT).show()
+            } else Toast.makeText(this, "Vibration is unavailable on this device.", Toast.LENGTH_SHORT).show()
             return
         }
         val uri = if (saved == "DEFAULT" || saved.isBlank()) android.provider.Settings.System.DEFAULT_NOTIFICATION_URI
@@ -3824,8 +3865,17 @@ class MainActivity : Activity() {
             return
         }
         activeTonePreview = ringtone
-        ringtone.audioAttributes = android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION).build()
-        runCatching { ringtone.play() }.onFailure {
+        ringtone.audioAttributes = android.media.AudioAttributes.Builder()
+            .setUsage(android.media.AudioAttributes.USAGE_ALARM)
+            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        runCatching {
+            if (Build.VERSION.SDK_INT < 28) {
+                @Suppress("DEPRECATION") ringtone.streamType = android.media.AudioManager.STREAM_ALARM
+            }
+            ringtone.play()
+            if (!ringtone.isPlaying) error("The selected tone did not start")
+        }.onFailure {
             activeTonePreview = null
             Toast.makeText(this, "The selected tone could not be played.", Toast.LENGTH_LONG).show()
             return
@@ -4571,7 +4621,7 @@ class MainActivity : Activity() {
     private fun choosePrayerTone(name: String) {
         pendingTonePrayer = name
         val saved = preferences.getString("prayer_tone_${name.lowercase()}", "DEFAULT")
-        val existing = if (saved.isNullOrBlank() || saved == "DEFAULT" || saved == "SILENT") android.provider.Settings.System.DEFAULT_NOTIFICATION_URI else Uri.parse(saved)
+        val existing = if (saved.isNullOrBlank() || saved == "DEFAULT" || saved == "SILENT" || saved == "VIBRATE") android.provider.Settings.System.DEFAULT_NOTIFICATION_URI else Uri.parse(saved)
         val picker = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
             putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_NOTIFICATION)
             putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "$name prayer reminder tone")
