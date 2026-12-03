@@ -125,8 +125,8 @@ class VerseWallpaperService : WallpaperService() {
         private fun loadVerses() {
             if (verses.isEmpty()) {
                 val text = assets.open("verses.json").bufferedReader().use { it.readText() }
-                val explanations = runCatching {
-                    assets.open("ayah_explanations.json").bufferedReader().use { JSONObject(it.readText()) }
+                val tafsirIndex = runCatching {
+                    JSONObject(assets.open("ayah_tafsir_mukhtasar_en.json").bufferedReader().use { it.readText() })
                 }.getOrElse { JSONObject() }
                 val topicIndex = runCatching {
                     JSONObject(assets.open("ayah_topics.json").bufferedReader().use { it.readText() })
@@ -159,7 +159,7 @@ class VerseWallpaperService : WallpaperService() {
                         surahMeaning = item.optString("surahMeaning"),
                         ayah = ayahNumber,
                         context = item.optString("context"),
-                        explanation = explanations.optString("${item.optString("surah")}|$ayahNumber", ""),
+                        tafsir = tafsirIndex.optString("$chapterNumber:$ayahNumber", ""),
                         words = words,
                         topics = topics
                     )
@@ -382,13 +382,6 @@ class VerseWallpaperService : WallpaperService() {
                     textAlign = Paint.Align.LEFT
                     isSubpixelText = true
                 }
-                val themePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = secondaryText
-                    textSize = 19f * scale
-                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
-                    textAlign = Paint.Align.LEFT
-                    isSubpixelText = true
-                }
                 val themeLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = guideText
                     textSize = 13f * scale
@@ -416,17 +409,11 @@ class VerseWallpaperService : WallpaperService() {
                         TextDirectionHeuristics.LTR
                     )
                 } else null
-                val explanation = verse.explanation.trim()
+                val explanation = verse.tafsir.trim()
                 val contextPadding = 14f * scale
                 val explanationWidth = max(1f, safeWidth - contextPadding * 2f)
                 val explanationLayout = if (showContext && explanation.isNotBlank()) {
                     buildCenteredLayout(explanation, explanationWidth, explanationPaint, TextDirectionHeuristics.LTR)
-                } else null
-                val themeText = verse.context.trim()
-                    .replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
-                    .let { if (it.endsWith(".")) it else "$it." }
-                val themeLayout = if (showContext) {
-                    buildCenteredLayout(themeText, explanationWidth, themePaint, TextDirectionHeuristics.LTR)
                 } else null
                 val wordLayout = if (showWords) fitWordCards(verse.words, safeWidth, safeHeight, scale, primaryText, secondaryText) else null
                 val referenceText = "Surah ${verse.surah} · Ayah ${verse.ayah} · ${verse.surahMeaning}"
@@ -439,9 +426,8 @@ class VerseWallpaperService : WallpaperService() {
                 val themeLabelHeight = themeLabelPaint.fontMetrics.bottom - themeLabelPaint.fontMetrics.top
                 val contextPanelGap = 10f * scale
                 val themeTextGap = 5f * scale
-                val contextPanelHeight = if (showContext) {
-                    contextPadding * 2f + (explanationLayout?.let { themeLabelHeight + themeTextGap + it.height + contextPanelGap } ?: 0f) +
-                        themeLabelHeight + themeTextGap + themeLayout!!.height
+                val contextPanelHeight = if (showContext && explanationLayout != null) {
+                    contextPadding * 2f + themeLabelHeight + themeTextGap + explanationLayout.height
                 } else 0f
                 val gap = 18f * scale
 
@@ -563,14 +549,10 @@ class VerseWallpaperService : WallpaperService() {
                     val panelTop = y
                     y += contextPadding
                     explanationLayout?.let {
-                        canvas.drawText("AYAH EXPLANATION", safeLeft + contextPadding, y - themeLabelPaint.fontMetrics.top, themeLabelPaint)
+                        canvas.drawText("AYAH TAFSIR", safeLeft + contextPadding, y - themeLabelPaint.fontMetrics.top, themeLabelPaint)
                         y += themeLabelHeight + themeTextGap
                         drawLayoutAt(it, safeLeft + contextPadding)
-                        y += it.height + contextPanelGap
                     }
-                    canvas.drawText("SURAH-WIDE THEME", safeLeft + contextPadding, y - themeLabelPaint.fontMetrics.top, themeLabelPaint)
-                    y += themeLabelHeight + themeTextGap
-                    drawLayoutAt(themeLayout!!, safeLeft + contextPadding)
                     y = panelTop + contextPanelHeight
                 }
             } finally {
@@ -726,7 +708,7 @@ class VerseWallpaperService : WallpaperService() {
         val surahMeaning: String,
         val ayah: Int,
         val context: String,
-        val explanation: String,
+        val tafsir: String,
         val words: List<Word>,
         val topics: Set<String>
     ) {
