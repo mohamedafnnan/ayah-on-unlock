@@ -426,12 +426,16 @@ class MainActivity : Activity() {
         val tabs = listOf(
             TAB_HOME to "Home",
             TAB_BROWSE to "Qur’an",
+            TAB_DUAS to "Duas",
+            TAB_PRAYER to "Prayer",
             TAB_SAVED to "Library",
             TAB_MORE to "More"
         )
         val icons = mapOf(
             TAB_HOME to R.drawable.ic_nav_home,
             TAB_BROWSE to R.drawable.ic_nav_quran,
+            TAB_DUAS to R.drawable.ic_home_dua,
+            TAB_PRAYER to R.drawable.ic_home_prayer,
             TAB_SAVED to R.drawable.ic_nav_library,
             TAB_MORE to R.drawable.ic_nav_more
         )
@@ -468,7 +472,7 @@ class MainActivity : Activity() {
     }
 
     private fun isPrimaryDestination(tab: String): Boolean = when (tab) {
-        TAB_HOME, TAB_BROWSE, TAB_SAVED, TAB_MORE -> true
+        TAB_HOME, TAB_BROWSE, TAB_DUAS, TAB_PRAYER, TAB_SAVED, TAB_MORE -> true
         else -> false
     }
 
@@ -1196,14 +1200,9 @@ class MainActivity : Activity() {
         page.addView(compactRouteRow("Reading progress", "Daily goals, streaks, and badges", TAB_STATS), fullWidthParams())
 
         page.addView(compactSectionLabel("Read"), fullWidthParams())
-        page.addView(compactRouteRow("Duas", "Supplications by occasion", TAB_DUAS), fullWidthParams())
         page.addView(compactRouteRow("Topics", "Browse related ayahs", TAB_TOPICS), fullWidthParams())
         page.addView(compactRouteRow("Dictionary", "Arabic words and glosses", TAB_DICTIONARY), fullWidthParams())
         page.addView(compactRouteRow("Calendar", "Hijri dates and observances", TAB_CALENDAR), fullWidthParams())
-
-        page.addView(compactSectionLabel("Prayer"), fullWidthParams())
-        page.addView(compactRouteRow("Prayer times", "Schedule, Qibla, reminders, and locations", TAB_PRAYER), fullWidthParams())
-        page.addView(compactRouteRow("Qibla", "Direction from your saved location", TAB_QIBLA), fullWidthParams())
 
         page.addView(compactSectionLabel("Personalize"), fullWidthParams())
         page.addView(compactRouteRow("Wallpaper", "Preview and configure", TAB_WALLPAPER), fullWidthParams())
@@ -2871,173 +2870,196 @@ class MainActivity : Activity() {
     }
 
     private fun buildDuasPage(page: LinearLayout) {
-        addPageTitle(page, "Duas", "Choose an occasion to browse supplications.")
-        val searchCard = addCard(page, "Search duas", "Occasion, wording, or meaning")
+        addPageTitle(page, "Duas & Zikr", "A larger, calmer library for everyday remembrance.")
+        val total = duas.size
+        val categoryNames = duas.map { it.category }.distinct().sorted()
+        val searchCard = addCard(page, "Find a dua", "$total sourced supplications across ${categoryNames.size} occasions")
         val search = EditText(this).apply {
-            hint = "Search occasions or words"
+            hint = "Search by occasion, Arabic, meaning, or source"
             setSingleLine(true)
             textSize = 15f
             inputType = InputType.TYPE_CLASS_TEXT
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
             setTextColor(COLOR_TEXT)
             setHintTextColor(COLOR_SECONDARY)
-            contentDescription = "Search Dua occasions and wording"
+            contentDescription = "Search Dua occasions, Arabic, transliteration, meaning, and sources"
             setText(preferences.getString("dua_search", "").orEmpty())
         }
         val searchRow = horizontalActions()
         searchRow.addView(search, LinearLayout.LayoutParams(0, dp(52), 1f).apply { rightMargin = dp(6) })
-        searchRow.addView(secondaryButton("Clear") { search.text.clear(); preferences.edit().putString("dua_search", "").apply() },
-            LinearLayout.LayoutParams(dp(88), dp(52)))
+        searchRow.addView(secondaryButton("Clear") {
+            search.text.clear()
+            preferences.edit().remove("dua_search").apply()
+        }, LinearLayout.LayoutParams(dp(88), dp(52)))
         searchCard.addView(searchRow, fullWidthParams())
-        searchCard.addView(caption("Search scope: occasion, category, Arabic, transliteration, meaning, source, and notes."))
-        val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        searchCard.addView(results)
+
         var selectedCategory: String? = preferences.getString("dua_selected_category", null)
         var expandedDuaId: String? = preferences.getString("dua_expanded_id", null)
+        val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val chipsScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+        val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        chipsScroll.addView(chips, ViewGroup.LayoutParams(-2, -2))
+        searchCard.addView(fieldLabel("Browse by occasion"))
+        searchCard.addView(chipsScroll, fullWidthParams())
+        searchCard.addView(results)
+
+        fun duaSearchMatches(query: String): List<DuaEntry> {
+            val normalized = normalizeReaderSearch(query)
+            return duas.filter { dua ->
+                (selectedCategory == null || dua.category == selectedCategory) &&
+                    (normalized.isBlank() || normalizeReaderSearch(listOf(
+                        dua.category, dua.occasion, dua.arabic, dua.transliteration,
+                        dua.meaning, dua.sourceReference, dua.status, dua.notes
+                    ).joinToString(" ")).contains(normalized))
+            }
+        }
+
+        fun shareDua(dua: DuaEntry) {
+            val text = buildString {
+                append(dua.occasion).append("\n\n")
+                append(dua.arabic).append("\n\n")
+                if (dua.transliteration.isNotBlank()) append(dua.transliteration).append("\n\n")
+                append(dua.meaning).append("\n\nSource: ").append(dua.sourceReference)
+            }
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, text)
+            }
+            runCatching { startActivity(Intent.createChooser(intent, "Share dua")) }
+        }
+
+        fun copyDua(dua: DuaEntry) {
+            val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            val text = "${dua.arabic}\n\n${dua.meaning}\n\n${dua.sourceReference}"
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText(dua.occasion, text))
+            Toast.makeText(this, "Dua copied", Toast.LENGTH_SHORT).show()
+        }
 
         fun render() {
             results.removeAllViews()
-            preferences.edit().putString("dua_search", search.text.toString())
+            chips.removeAllViews()
+            val queryText = search.text.toString()
+            val matches = duaSearchMatches(queryText)
+            preferences.edit().putString("dua_search", queryText)
                 .putString("dua_selected_category", selectedCategory)
                 .putString("dua_expanded_id", expandedDuaId).apply()
-            val query = normalizeReaderSearch(search.text.toString())
-            val matches = duas.filter { dua ->
-                query.isBlank() || normalizeReaderSearch(listOf(
-                    dua.category, dua.occasion, dua.arabic, dua.transliteration,
-                    dua.meaning, dua.sourceReference, dua.notes
-                ).joinToString(" ")).contains(query)
-            }
-            if (matches.isEmpty()) {
-                selectedCategory = null
-                expandedDuaId = null
-                preferences.edit().remove("dua_selected_category").remove("dua_expanded_id").apply()
-                results.addView(caption("No duas match. Try another occasion or word."))
-                return
-            }
 
-            val grouped = matches.groupBy { it.category }.toSortedMap()
-            if (selectedCategory?.let { it !in grouped.keys } == true) {
-                selectedCategory = null
-                expandedDuaId = null
-                preferences.edit().remove("dua_selected_category").remove("dua_expanded_id").apply()
-            }
-            results.addView(caption("${matches.size} duas · ${grouped.size} occasions"))
-
-            val categories = grouped.entries.toList()
-            val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            categories.forEach { (category, categoryDuas) ->
-                val selected = category == selectedCategory
-                val row = secondaryButton("${if (selected) "✓ " else ""}$category · ${categoryDuas.size} duas") {
+            fun addChip(label: String, category: String?) {
+                val selected = selectedCategory == category
+                val chip = secondaryButton(if (selected) "✓ $label" else label) {
                     selectedCategory = if (selectedCategory == category) null else category
                     expandedDuaId = null
-                    preferences.edit().putString("dua_selected_category", selectedCategory).remove("dua_expanded_id").apply()
                     render()
                 }
-                row.contentDescription = "${if (selected) "Selected" else "Open"} $category, ${categoryDuas.size} duas"
-                row.setTextColor(if (selected) COLOR_GREEN else COLOR_TEXT)
-                list.addView(row, fullWidthParams())
+                chip.setTextColor(if (selected) COLOR_GREEN else COLOR_TEXT)
+                chips.addView(chip, LinearLayout.LayoutParams(-2, dp(46)).apply { rightMargin = dp(6) })
             }
-            results.addView(list)
-            if (selectedCategory == null) results.addView(caption("Choose a category to open its compact dua list."))
-            val activeCategory = selectedCategory
-            if (activeCategory == null) {
-                results.addView(caption("Choose a category row to open its list. Dua text stays hidden until you choose an entry."))
+            addChip("All", null)
+            categoryNames.forEach { addChip(it, it) }
+
+            if (matches.isEmpty()) {
+                results.addView(caption("No duas match. Try a shorter occasion or meaning."))
                 return
             }
-
-            val categoryDuas = grouped[activeCategory].orEmpty()
-            val listHeader = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, dp(4), 0, 0)
-            }
-            listHeader.addView(TextView(this).apply {
-                text = "$activeCategory · ${categoryDuas.size}"
-                textSize = 16f
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                setTextColor(COLOR_TEXT)
-            }, LinearLayout.LayoutParams(0, -2, 1f))
-            listHeader.addView(textButton("All occasions") {
-                selectedCategory = null
-                expandedDuaId = null
-                preferences.edit().remove("dua_selected_category").remove("dua_expanded_id").apply()
-                render()
-            })
-            results.addView(listHeader, fullWidthParams())
-
-            categoryDuas.forEach { dua ->
-                val expanded = expandedDuaId == dua.id
-                val entry = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                val row = TextView(this).apply {
-                    text = "${if (expanded) "▾" else "›"}  " + highlightText(dua.occasion, search.text.toString())
-                    textSize = 14f
-                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                    setTextColor(COLOR_TEXT)
-                    gravity = Gravity.CENTER_VERTICAL
-                    minHeight = dp(48)
-                    setPadding(dp(4), dp(4), dp(4), dp(4))
-                    isClickable = true
-                    isFocusable = true
-                    contentDescription = "${if (expanded) "Collapse" else "Expand"} ${dua.occasion}"
-                    background = rippleRounded(Color.TRANSPARENT, 0, null)
-                    setOnClickListener {
+            results.addView(caption("${matches.size} duas · tap any row to read the Arabic, meaning, and source."))
+            val grouped = matches.groupBy { it.category }.toSortedMap()
+            grouped.forEach { (category, categoryDuas) ->
+                results.addView(homeSectionLabel(category), fullWidthParams())
+                categoryDuas.forEach { dua ->
+                    val expanded = expandedDuaId == dua.id
+                    val entry = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        background = rippleRounded(if (expanded) COLOR_SURFACE_ALT else Color.TRANSPARENT, 10, null)
+                        setPadding(dp(8), dp(2), dp(4), dp(2))
+                    }
+                    val row = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        minimumHeight = dp(56)
+                    }
+                    row.addView(TextView(this).apply {
+                        text = if (expanded) "▾" else "›"
+                        textSize = 22f
+                        setTextColor(COLOR_GREEN)
+                        gravity = Gravity.CENTER
+                    }, LinearLayout.LayoutParams(dp(32), dp(52)))
+                    row.addView(LinearLayout(this@MainActivity).apply {
+                        orientation = LinearLayout.VERTICAL
+                        addView(TextView(this@MainActivity).apply {
+                            text = highlightText(dua.occasion, queryText)
+                            textSize = 15f
+                            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                            setTextColor(COLOR_TEXT)
+                        })
+                        addView(TextView(this@MainActivity).apply {
+                            text = highlightText(dua.meaning, queryText).toString().take(110)
+                            textSize = 12f
+                            setTextColor(COLOR_SECONDARY)
+                            maxLines = 2
+                        })
+                    }, LinearLayout.LayoutParams(0, -2, 1f))
+                    row.setOnClickListener {
                         expandedDuaId = if (expandedDuaId == dua.id) null else dua.id
-                        preferences.edit().putString("dua_expanded_id", expandedDuaId).apply()
                         render()
                     }
-                }
-                entry.addView(row, fullWidthParams())
-                if (expanded) {
-                    val detail = LinearLayout(this).apply {
-                        orientation = LinearLayout.VERTICAL
-                        setPadding(dp(10), dp(4), dp(10), dp(6))
+                    row.contentDescription = "${if (expanded) "Collapse" else "Expand"} ${dua.occasion}"
+                    entry.addView(row, fullWidthParams())
+                    if (expanded) {
+                        entry.addView(TextView(this).apply {
+                            text = dua.arabic
+                            textSize = 25f
+                            textDirection = View.TEXT_DIRECTION_RTL
+                            gravity = Gravity.CENTER
+                            setTextColor(COLOR_TEXT)
+                            setLineSpacing(0f, 1.2f)
+                            setPadding(dp(8), dp(10), dp(8), dp(10))
+                        }, fullWidthParams())
+                        if (dua.transliteration.isNotBlank()) entry.addView(TextView(this).apply {
+                            text = dua.transliteration
+                            textSize = 13f
+                            setTextColor(COLOR_SECONDARY)
+                            setPadding(dp(8), dp(2), dp(8), dp(6))
+                        }, fullWidthParams())
+                        entry.addView(TextView(this).apply {
+                            text = dua.meaning
+                            textSize = 15f
+                            setTextColor(COLOR_TEXT)
+                            setLineSpacing(0f, 1.15f)
+                            setPadding(dp(8), dp(4), dp(8), dp(4))
+                        }, fullWidthParams())
+                        entry.addView(caption("${dua.sourceReference}${if (dua.status.isNotBlank()) " · ${dua.status}" else ""}"), fullWidthParams())
+                        if (dua.notes.isNotBlank()) entry.addView(textButton("Context note") {
+                            AlertDialog.Builder(this@MainActivity).setTitle(dua.occasion)
+                                .setMessage(dua.notes).setPositiveButton("Done", null).show()
+                        }, fullWidthParams())
+                        val actions = horizontalActions()
+                        actions.addView(textButton("Copy") { copyDua(dua) }, LinearLayout.LayoutParams(0, -2, 1f))
+                        actions.addView(textButton("Share") { shareDua(dua) }, LinearLayout.LayoutParams(0, -2, 1f))
+                        actions.addView(textButton("Source") {
+                            runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(dua.sourceUrl))) }
+                                .onFailure { Toast.makeText(this@MainActivity, "Unable to open the source link.", Toast.LENGTH_SHORT).show() }
+                        }, LinearLayout.LayoutParams(0, -2, 1f))
+                        entry.addView(actions, fullWidthParams())
                     }
-                    detail.addView(TextView(this).apply {
-                        text = dua.arabic
-                        textSize = 23f
-                        textDirection = View.TEXT_DIRECTION_RTL
-                        gravity = Gravity.CENTER
-                        setTextColor(COLOR_TEXT)
-                        setLineSpacing(0f, 1.15f)
-                        setPadding(0, dp(4), 0, dp(4))
-                    })
-                    if (dua.transliteration.isNotBlank()) detail.addView(TextView(this).apply {
-                        text = highlightText(dua.transliteration, search.text.toString())
-                        textSize = 12f; setTextColor(COLOR_SECONDARY); setPadding(0, dp(4), 0, dp(4))
-                    })
-                    detail.addView(TextView(this).apply {
-                        text = highlightText(dua.meaning, search.text.toString())
-                        textSize = 14f
-                        setTextColor(COLOR_TEXT)
-                        setLineSpacing(0f, 1.1f)
-                    })
-                    detail.addView(caption("${dua.sourceReference} · ${dua.status}"))
-                    if (dua.notes.isNotBlank()) detail.addView(textButton("Context note") {
-                        AlertDialog.Builder(this@MainActivity).setTitle(dua.occasion)
-                            .setMessage(dua.notes)
-                            .setPositiveButton("Done", null)
-                            .show()
-                    }, fullWidthParams())
-                    detail.addView(textButton("Open cited source") {
-                        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(dua.sourceUrl))) }
-                            .onFailure { Toast.makeText(this@MainActivity, "Unable to open the source link.", Toast.LENGTH_SHORT).show() }
-                    }, fullWidthParams())
-                    entry.addView(detail)
-                }
-                results.addView(entry, fullWidthParams())
-                if (dua != categoryDuas.last()) {
-                    results.addView(View(this).apply { setBackgroundColor(COLOR_BORDER) }, LinearLayout.LayoutParams(-1, dp(1)))
+                    results.addView(entry, fullWidthParams())
                 }
             }
         }
 
+        val searchHandler = Handler(Looper.getMainLooper())
+        var pendingSearch: Runnable? = null
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
                 preferences.edit().putString("dua_search", s?.toString().orEmpty()).apply()
-                render()
+                pendingSearch?.let { searchHandler.removeCallbacks(it) }
+                pendingSearch = Runnable { render() }.also { searchHandler.postDelayed(it, 220L) }
             }
             override fun afterTextChanged(s: Editable?) = Unit
         })
+        search.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) { pendingSearch?.let { searchHandler.removeCallbacks(it) }; render(); true } else false
+        }
         render()
     }
 
