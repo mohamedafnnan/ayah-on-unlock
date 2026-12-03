@@ -916,40 +916,42 @@ class MainActivity : Activity() {
     }
 
     private fun buildWidgetsPage(page: LinearLayout) {
-        addPageTitle(page, "Widgets", "More ways to keep an ayah, prayer, or goal in view.")
-        val options = listOf(
-            "Prayer time strip · 4 × 2" to "Fajr · Dhuhr · Asr · Maghrib · Isha",
-            "Prayer countdown · 5 × 2" to "Next prayer, countdown, and progress",
-            "Full prayer day · 4 × 4" to "All prayer times with the current one highlighted",
-            "Hijri calendar · 2 × 2" to "Today’s Hijri date and weekday",
-            "Daily goals · 4 × 2" to "Read an ayah, keep a streak, and see progress",
-            "Daily dua · 4 × 2" to "One compact supplication with an open action",
-            "Qur’an ayah · 4 × 2" to "Arabic, translation, and New ayah"
-        )
-        val gallery = addCard(page, "Widget gallery", "Choose a style, size, and information density")
-        addPreferenceSpinner(gallery, options.mapIndexed { index, item -> index.toString() to item.first }, "widget_variant", "0")
-        addPreferenceSpinner(gallery, listOf("dark" to "Dark", "light" to "Light"), "widget_style", "dark")
-        addPreferenceSpinner(gallery, listOf("compact" to "Compact", "comfortable" to "Comfortable", "large" to "Large"), "widget_density", "compact")
-        addPreferenceSpinner(gallery, listOf("accent" to "Accent color", "neutral" to "Neutral", "sunrise" to "Sunrise"), "widget_color_mode", "accent")
-        options.take(5).forEachIndexed { index, (title, detail) ->
-            val preview = widgetPreview(title.uppercase(Locale.US), detail, if (index == 0) "5 prayer markers" else if (index == 1) "Approximate countdown" else "Tap to open Ayah on Unlock", "Preview", index == 0 || index == 1)
-            gallery.addView(preview, fullWidthParams())
-        }
-        gallery.addView(caption("Android’s widget picker controls the final size. The available layouts adapt when resized."))
-
-        val verseCard = addCard(page, "Qur’an ayah", "Arabic, selected translation, and a fresh ayah.")
+        addPageTitle(page, "Widgets", "Add a Qur’an ayah or prayer widget.")
+        val verseCard = addCard(page, "Qur’an ayah", "Arabic, translation, and a new-ayah action.")
         verseCard.addView(widgetPreview("QURAN AYAH", "وَقُلْ رَبِّ زِدْنِي عِلْمًا", "And say: My Lord, increase me in knowledge.", "20:114", false))
-        addPreferenceSpinner(verseCard, listOf("dark" to "Dark", "light" to "Light"), "verse_widget_style", "dark")
+        val verseSettings = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        addPreferenceSpinner(verseSettings, listOf("dark" to "Dark", "light" to "Light"), "verse_widget_style", "dark")
+        lateinit var verseSettingsToggle: Button
+        verseSettingsToggle = secondaryButton("Widget settings") {
+            verseSettings.visibility = if (verseSettings.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            verseSettingsToggle.text = if (verseSettings.visibility == View.VISIBLE) "Hide settings" else "Widget settings"
+        }
+        verseCard.addView(verseSettingsToggle, fullWidthParams())
+        verseCard.addView(verseSettings, fullWidthParams())
         verseCard.addView(primaryButton("Add Qur’an widget") { requestAddWidget() }, fullWidthParams())
 
-        val prayerCard = addCard(page, "Prayer widgets", "Countdown and schedule information at a glance.")
+        val prayerCard = addCard(page, "Prayer widgets", "Countdown or daily schedule.")
         val next = PrayerSchedule.next(this)
         prayerCard.addView(widgetPreview("NEXT PRAYER", next?.let { "${prayerGlyph(it.name)}  ${it.name}" } ?: "Set a location", next?.let { "${TimeNumerals.format(this, it.time)} · ${prayerCountdown(it.time)}" } ?: "Prayer times need a location", "Approximate countdown", true))
-        addPreferenceSpinner(prayerCard, listOf("dark" to "Dark", "light" to "Light"), "prayer_widget_style", "dark")
-        addPreferenceSpinner(prayerCard, listOf("compact" to "Compact", "expanded" to "Expanded"), "prayer_widget_size", "compact")
-        addPreferenceSpinner(prayerCard, listOf("countdown" to "Countdown", "time" to "Time only", "schedule" to "Full schedule"), "prayer_widget_variant", "countdown")
+        val prayerSettings = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        addPreferenceSpinner(prayerSettings, listOf("dark" to "Dark", "light" to "Light"), "prayer_widget_style", "dark")
+        addPreferenceSpinner(prayerSettings, listOf("compact" to "Compact", "expanded" to "Expanded"), "prayer_widget_size", "compact")
+        addPreferenceSpinner(prayerSettings, listOf("countdown" to "Countdown", "time" to "Time only", "schedule" to "Full schedule"), "prayer_widget_variant", "countdown")
+        lateinit var prayerSettingsToggle: Button
+        prayerSettingsToggle = secondaryButton("Widget settings") {
+            prayerSettings.visibility = if (prayerSettings.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            prayerSettingsToggle.text = if (prayerSettings.visibility == View.VISIBLE) "Hide settings" else "Widget settings"
+        }
+        prayerCard.addView(prayerSettingsToggle, fullWidthParams())
+        prayerCard.addView(prayerSettings, fullWidthParams())
         prayerCard.addView(primaryButton("Add prayer widget") { requestAddPrayerWidget() }, fullWidthParams())
-        page.addView(caption("Long-press the home screen → Widgets → Ayah on Unlock. Add multiple variants and resize them independently."), fullWidthParams())
+        page.addView(caption("Long-press the home screen → Widgets → Ayah on Unlock. Android controls final size; add more than one layout if you like."), fullWidthParams())
     }
 
     private fun widgetPreview(heading: String, title: String, detail: String, footer: String, prayer: Boolean): LinearLayout {
@@ -1577,6 +1579,14 @@ class MainActivity : Activity() {
                 Toast.makeText(this, "Jummah time saved on this device.", Toast.LENGTH_SHORT).show()
             }
         }, fullWidthParams())
+
+        advancedSettings.addView(reminderCard, fullWidthParams())
+        collapseSettingsDetails(settingsCard, 2)
+        collapseSettingsDetails(offsetsCard, 2)
+        collapseSettingsDetails(reminderCard, 5)
+        collapseSettingsDetails(volumeCard, 2)
+        collapseSettingsDetails(dndCard, 2)
+        collapseSettingsDetails(jummahCard, 2)
 
         val scheduleCard = homeSurface().apply { setPadding(dp(14), dp(10), dp(14), dp(12)) }
         scheduleCard.addView(prayerSectionHeading("◷", "Today", "Your prayer schedule"), fullWidthParams())
@@ -3392,22 +3402,26 @@ class MainActivity : Activity() {
 
         val overview = addCard(page, "Your ayahs", "On this phone")
         overview.addView(caption("${saved.size} bookmarks · ${pinned.size} pins · ${collections.size} collections"))
-        if (openCollection != null) overview.addView(textButton("All bookmarks and pins") {
+        if (openCollection != null) overview.addView(textButton("All saved ayahs") {
             preferences.edit().remove("library_open_collection").putString("library_filter", "all").apply()
             showTab(TAB_SAVED)
         }, fullWidthParams())
         addFavoritesOnlyControl(overview)
 
-        val collectionCard = addCard(page, "Collections", "${collections.size} folders")
-        val collectionDivider = page.getChildAt(page.childCount - 2)
-        collectionCard.visibility = View.GONE
-        overview.addView(secondaryButton("Collections · ${collections.size}") {
-            val expanded = collectionCard.visibility != View.VISIBLE
-            collectionCard.visibility = if (expanded) View.VISIBLE else View.GONE
-            collectionDivider.visibility = if (expanded) View.VISIBLE else View.GONE
-        }, fullWidthParams())
-        collectionCard.addView(primaryButton("New collection") { showCreateCollectionDialog() }, fullWidthParams())
-        if (collections.isEmpty()) collectionCard.addView(caption("Create a folder for related ayahs."))
+        val collectionPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setPadding(0, dp(4), 0, 0)
+        }
+        lateinit var collectionToggle: Button
+        collectionToggle = secondaryButton("Collections · ${collections.size}") {
+            collectionPanel.visibility = if (collectionPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            collectionToggle.text = if (collectionPanel.visibility == View.VISIBLE) "Hide collections" else "Collections · ${collections.size}"
+        }
+        overview.addView(collectionToggle, fullWidthParams())
+        overview.addView(collectionPanel, fullWidthParams())
+        collectionPanel.addView(primaryButton("New collection") { showCreateCollectionDialog() }, fullWidthParams())
+        if (collections.isEmpty()) collectionPanel.addView(caption("Create a folder for related ayahs."))
         collections.keys.sorted().forEach { name ->
             val count = collections[name].orEmpty().size
             val row = horizontalActions()
@@ -3441,7 +3455,7 @@ class MainActivity : Activity() {
                         }
                     }.show()
             }, LinearLayout.LayoutParams(dp(80), -2))
-            collectionCard.addView(row)
+            collectionPanel.addView(row)
         }
 
         val tagNames = catalog.filter { it.key in libraryKeys }.flatMap { favoriteTags(it) }.distinct().sorted()
@@ -4323,6 +4337,26 @@ class MainActivity : Activity() {
             })
         }
         return card
+    }
+
+    private fun collapseSettingsDetails(card: LinearLayout, visibleChildCount: Int) {
+        if (card.childCount <= visibleChildCount) return
+        val details = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        while (card.childCount > visibleChildCount) {
+            val child = card.getChildAt(visibleChildCount)
+            card.removeViewAt(visibleChildCount)
+            details.addView(child)
+        }
+        lateinit var toggle: Button
+        toggle = secondaryButton("Show options") {
+            details.visibility = if (details.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            toggle.text = if (details.visibility == View.VISIBLE) "Hide options" else "Show options"
+        }
+        card.addView(toggle, fullWidthParams())
+        card.addView(details, fullWidthParams())
     }
 
     private fun caption(value: String): TextView = TextView(this).apply {
