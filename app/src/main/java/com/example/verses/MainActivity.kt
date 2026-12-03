@@ -117,6 +117,8 @@ class MainActivity : Activity() {
     private var qiblaBearing = 0.0
     private var qiblaDeclination = 0.0
     private var qiblaSensorAccuracy = SensorManager.SENSOR_STATUS_UNRELIABLE
+    private var prayerCityLabelView: TextView? = null
+    private var prayerCityLookupFor: String? = null
     private var pendingTonePrayer: String? = null
     private var wallpaperPreviewLaunchPending = false
     private val qiblaSensorListener = object : SensorEventListener {
@@ -305,6 +307,10 @@ class MainActivity : Activity() {
         saveCurrentScrollPosition()
         if (activeTab == TAB_BROWSE && tab != TAB_BROWSE) recordReadingSession()
         if (activeTab != TAB_BROWSE && tab == TAB_BROWSE) startReadingSessionIfNeeded()
+        if (activeTab == TAB_QIBLA || activeTab == TAB_PRAYER) sensorManager.unregisterListener(qiblaSensorListener)
+        qiblaCompassView = null
+        qiblaStatusView = null
+        prayerCityLabelView = null
         activeTab = tab
         renderBottomNavigation()
         pageHost.removeAllViews()
@@ -644,7 +650,7 @@ class MainActivity : Activity() {
         val tiles = listOf(
             Triple("Qur’an", R.drawable.ic_nav_quran) { showTab(TAB_BROWSE) },
             Triple("Dua & Zikr", R.drawable.ic_home_dua) { showTab(TAB_DUAS) },
-            Triple("Qibla", R.drawable.ic_home_prayer) { showTab(TAB_QIBLA) },
+            Triple("Qibla", R.drawable.ic_home_prayer) { showTab(TAB_PRAYER) },
             Triple("Calendar", R.drawable.ic_home_calendar) { showTab(TAB_CALENDAR) },
             Triple("Topics", R.drawable.ic_home_topics) { showTab(TAB_TOPICS) },
             Triple("Dictionary", R.drawable.ic_home_dictionary) { showTab(TAB_DICTIONARY) }
@@ -1289,24 +1295,49 @@ class MainActivity : Activity() {
     }
     private fun buildPrayerPage(page: LinearLayout) {
         addPageTitle(page, "Prayer times", "")
+        val locationCoordinates = prayerCoordinates()
 
-        val advancedSettings = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            visibility = View.GONE
-        }
-        val locationCard = homeSurface().apply { setPadding(dp(14), dp(10), dp(14), dp(12)) }
-        locationCard.addView(prayerSectionHeading("⌖", "Location", ""), fullWidthParams())
-        if (prayerCoordinates() != null) locationCard.addView(caption(currentLocationDescription()))
         val locationDetails = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
+            setPadding(0, 0, 0, dp(6))
         }
-        lateinit var locationToggle: Button
-        locationToggle = secondaryButton("Change location") {
-            locationDetails.visibility = if (locationDetails.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-            locationToggle.text = if (locationDetails.visibility == View.VISIBLE) "Done" else "Change location"
+        val locationLabel = TextView(this).apply {
+            text = if (locationCoordinates == null) "Set location" else PrayerLocationProfiles.activeName(this@MainActivity) ?: "Locating city…"
+            textSize = 11f
+            setTextColor(COLOR_SECONDARY)
+            gravity = Gravity.CENTER_VERTICAL
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            contentDescription = "Prayer location"
         }
-        locationCard.addView(locationToggle, fullWidthParams())
+        prayerCityLabelView = locationLabel
+        lateinit var locationToggle: TextView
+        locationToggle = TextView(this).apply {
+            text = if (locationCoordinates == null) "Set" else "Change"
+            textSize = 11f
+            setTextColor(COLOR_GREEN)
+            gravity = Gravity.CENTER
+            minWidth = dp(48)
+            minHeight = dp(32)
+            background = rippleRounded(Color.TRANSPARENT, 8, null)
+            isFocusable = true
+            contentDescription = if (locationCoordinates == null) "Set prayer location" else "Change prayer location"
+            setOnClickListener {
+                locationDetails.visibility = if (locationDetails.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+                locationToggle.text = if (locationDetails.visibility == View.VISIBLE) "Done" else if (locationCoordinates == null) "Set" else "Change"
+                locationToggle.contentDescription = if (locationDetails.visibility == View.VISIBLE) "Finish changing prayer location" else if (locationCoordinates == null) "Set prayer location" else "Change prayer location"
+            }
+        }
+        val locationHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(2), 0, dp(2))
+            addView(locationLabel, LinearLayout.LayoutParams(0, dp(30), 1f))
+            addView(locationToggle, LinearLayout.LayoutParams(dp(56), dp(32)))
+        }
+        page.addView(locationHeader, fullWidthParams())
+
         val locationActions = horizontalActions()
         locationActions.addView(secondaryButton("Current location") { requestCurrentLocation() }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { rightMargin = dp(5) })
         locationActions.addView(secondaryButton("Enter coordinates") { showPrayerCoordinatesDialog() }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { leftMargin = dp(5) })
@@ -1321,20 +1352,40 @@ class MainActivity : Activity() {
                 override fun onNothingSelected(parent: AdapterView<*>?) = Unit
                 override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
                     if (first) { first = false; return }
-                    val selected = savedProfiles[position]
-                    PrayerLocationProfiles.switchTo(this@MainActivity, selected)
+                    PrayerLocationProfiles.switchTo(this@MainActivity, savedProfiles[position])
                     showTab(TAB_PRAYER)
                 }
             }
             locationDetails.addView(profileSpinner)
         }
         locationDetails.addView(secondaryButton("Save location") { showSavePrayerLocationDialog() }, fullWidthParams())
-        locationCard.addView(locationDetails)
-        page.addView(locationCard, fullWidthParams())
+        page.addView(locationDetails, fullWidthParams())
+        if (locationCoordinates != null) resolvePrayerCityName(locationCoordinates)
+
+        val qiblaCard = homeSurface().apply { setPadding(dp(12), dp(8), dp(12), dp(8)) }
+        if (locationCoordinates == null) {
+            qiblaCard.addView(prayerSectionHeading("⌁", "Qibla", ""), fullWidthParams())
+            qiblaCard.addView(caption("Set a location to show the compass."))
+        } else {
+            qiblaBearing = QiblaDirection.bearingDegrees(locationCoordinates.first, locationCoordinates.second)
+            qiblaDeclination = android.hardware.GeomagneticField(locationCoordinates.first.toFloat(), locationCoordinates.second.toFloat(), 0f, System.currentTimeMillis()).declination.toDouble()
+            qiblaCard.addView(prayerSectionHeading("⌁", "Qibla", String.format(Locale.US, "%.1f°", qiblaBearing)), fullWidthParams())
+            qiblaCompassView = QiblaCompassView(this).apply { contentDescription = "Compass arrow indicating Qibla direction" }
+            qiblaCard.addView(qiblaCompassView, LinearLayout.LayoutParams(-1, dp(190)))
+            qiblaStatusView = caption("Checking compass…")
+            qiblaCard.addView(qiblaStatusView)
+        }
+        page.addView(qiblaCard, fullWidthParams())
+        if (locationCoordinates != null) registerQiblaSensor()
+
         val prayerNavigation = horizontalActions()
-        prayerNavigation.addView(textButton("⌁  Qibla") { showTab(TAB_QIBLA) }, LinearLayout.LayoutParams(0, -2, 1f))
         prayerNavigation.addView(textButton("▣  Calendar") { showTab(TAB_CALENDAR) }, LinearLayout.LayoutParams(0, -2, 1f))
         page.addView(prayerNavigation)
+
+        val advancedSettings = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
 
         val settingsCard = addCard(advancedSettings, "Prayer calculation", "Choose your local convention.")
         val methodOptions = listOf(
@@ -1478,9 +1529,6 @@ class MainActivity : Activity() {
         reminderCard.addView(caption("Android notification permission and settings apply; reminders are best-effort."))
         reminderCard.addView(nextReminderStatus)
         reminderCard.addView(settingToggle("Play sound for prayer reminders", "prayer_reminder_sound", true))
-        listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha").forEach { name ->
-            reminderCard.addView(prayerReminderControl(name))
-        }
         val volumeCard = addCard(advancedSettings, "Alarm volume", "Optional temporary device change.", showSubtitleInline = true)
         volumeCard.addView(settingToggle("Temporarily override alarm volume", "prayer_alarm_volume_override", false))
         volumeCard.addView(fieldLabel("Volume target: ${preferences.getInt("prayer_alarm_volume_percent", 50)}%"))
@@ -1543,7 +1591,7 @@ class MainActivity : Activity() {
 
         val scheduleCard = homeSurface().apply { setPadding(dp(14), dp(10), dp(14), dp(12)) }
         scheduleCard.addView(prayerSectionHeading("◷", "Today", "Your prayer schedule"), fullWidthParams())
-        val coordinates = prayerCoordinates()
+        val coordinates = locationCoordinates
         if (coordinates == null) {
             scheduleCard.addView(caption("Set a location above to calculate prayer times."))
         } else {
@@ -1588,14 +1636,8 @@ class MainActivity : Activity() {
                 scheduleCard.addView(caption("Unable to calculate this schedule: ${error.message ?: "check the location and method"}"))
             }
         }
-        val scheduleIndex = page.indexOfChild(scheduleCard)
-        val scheduleDivider = if (scheduleIndex > 0) page.getChildAt(scheduleIndex - 1) else null
-        page.removeView(scheduleCard)
-        if (scheduleDivider != null) page.removeView(scheduleDivider)
-        val scheduleInsert = (page.indexOfChild(locationCard) + 1).coerceAtMost(page.childCount)
-        if (scheduleDivider != null) page.addView(scheduleDivider, scheduleInsert)
-        val scheduleCardInsert = scheduleInsert + (if (scheduleDivider != null) 1 else 0)
-        page.addView(scheduleCard, scheduleCardInsert)
+        val scheduleInsert = (page.indexOfChild(qiblaCard) + 1).coerceAtMost(page.childCount)
+        page.addView(scheduleCard, scheduleInsert)
         page.addView(caption("Calculated times can vary by method and local practice."))
         lateinit var moreSettingsButton: Button
         moreSettingsButton = secondaryButton("Prayer settings") {
@@ -1656,7 +1698,7 @@ class MainActivity : Activity() {
     }
 
     private fun registerQiblaSensor() {
-        if (activeTab != TAB_QIBLA) return
+        if (activeTab != TAB_QIBLA && activeTab != TAB_PRAYER) return
         val sensor = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
         if (sensor == null) {
             qiblaStatusView?.text = "This device does not expose a rotation-vector compass sensor."
@@ -1962,6 +2004,48 @@ class MainActivity : Activity() {
         return if (profileName == null) coordinateDetail else "$profileName · $coordinateDetail"
     }
 
+    private fun prayerCitySignature(coordinates: Pair<Double, Double>): String =
+        String.format(Locale.US, "%.3f,%.3f", coordinates.first, coordinates.second)
+
+    @Suppress("DEPRECATION")
+    private fun resolvePrayerCityName(coordinates: Pair<Double, Double>) {
+        val signature = prayerCitySignature(coordinates)
+        val cachedCity = preferences.getString("prayer_city_name", null)
+            ?.takeIf { preferences.getString("prayer_city_signature", null) == signature && it.isNotBlank() }
+        if (cachedCity != null) {
+            prayerCityLabelView?.text = cachedCity
+            prayerCityLabelView?.contentDescription = "Prayer location: $cachedCity"
+            return
+        }
+        val profileName = PrayerLocationProfiles.activeName(this)?.takeIf { it.isNotBlank() }
+        prayerCityLabelView?.text = profileName ?: "Locating city…"
+        if (prayerCityLookupFor == signature) return
+        prayerCityLookupFor = signature
+        Thread({
+            val city = runCatching {
+                if (!android.location.Geocoder.isPresent()) null
+                else {
+                    android.location.Geocoder(this@MainActivity, Locale.getDefault())
+                        .getFromLocation(coordinates.first, coordinates.second, 1)
+                        ?.firstOrNull()
+                        ?.let { address -> address.locality ?: address.subAdminArea ?: address.subLocality ?: address.adminArea }
+                }
+            }.getOrNull()?.trim()?.takeIf { it.isNotBlank() }
+            runOnUiThread {
+                if (prayerCityLookupFor == signature) prayerCityLookupFor = null
+                val latestCoordinates = prayerCoordinates()
+                if (activeTab == TAB_PRAYER && latestCoordinates != null && prayerCitySignature(latestCoordinates) == signature) {
+                    if (city != null) {
+                        preferences.edit().putString("prayer_city_signature", signature).putString("prayer_city_name", city).apply()
+                    }
+                    val visibleName = city ?: profileName ?: "Location"
+                    prayerCityLabelView?.text = visibleName
+                    prayerCityLabelView?.contentDescription = "Prayer location: $visibleName"
+                }
+            }
+        }, "prayer-city-lookup").start()
+    }
+
     private fun requestCurrentLocation() {
         val fineGranted = checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         val coarseGranted = checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -2062,6 +2146,55 @@ class MainActivity : Activity() {
         return (((now.time - start.time).toDouble() / (end.time - start.time).toDouble()) * 100.0).toInt().coerceIn(0, 100)
     }
 
+    private fun prayerAlarmToggle(name: String): android.widget.ImageButton {
+        val key = name.lowercase(Locale.ROOT)
+        val icon = android.widget.ImageButton(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(dp(11), dp(11), dp(11), dp(11))
+            minimumWidth = dp(44)
+            minimumHeight = dp(44)
+            background = rippleRounded(Color.TRANSPARENT, 8, null, if (isDarkTheme) 0x332A6B5A else 0x222A6B5A)
+            isFocusable = true
+        }
+        fun updateIcon() {
+            val included = preferences.getBoolean("prayer_reminder_$key", true)
+            icon.setImageResource(if (included) R.drawable.ic_prayer_alarm_on else R.drawable.ic_prayer_alarm_off)
+            icon.imageTintList = android.content.res.ColorStateList.valueOf(if (included) COLOR_GREEN else COLOR_SECONDARY)
+            icon.contentDescription = if (included) {
+                "$name alarm included. Tap to turn it off; hold for reminder settings."
+            } else {
+                "$name alarm off. Tap to include it; hold for reminder settings."
+            }
+        }
+        icon.setOnClickListener {
+            val included = preferences.getBoolean("prayer_reminder_$key", true)
+            preferences.edit().putBoolean("prayer_reminder_$key", !included).apply()
+            updateIcon()
+            animateToggleFeedback(icon)
+            PrayerReminderScheduler.schedule(this)
+        }
+        icon.setOnLongClickListener { showPrayerReminderAdvanced(name); true }
+        updateIcon()
+        return icon
+    }
+
+    private fun prayerTonePreviewIcon(name: String): android.widget.ImageButton {
+        val silent = preferences.getString("prayer_tone_${name.lowercase(Locale.ROOT)}", "DEFAULT") == "SILENT"
+        return android.widget.ImageButton(this).apply {
+            setImageResource(if (silent) R.drawable.ic_speaker_off else R.drawable.ic_speaker_on)
+            imageTintList = android.content.res.ColorStateList.valueOf(if (silent) COLOR_SECONDARY else COLOR_GREEN)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(dp(11), dp(11), dp(11), dp(11))
+            minimumWidth = dp(44)
+            minimumHeight = dp(44)
+            background = rippleRounded(Color.TRANSPARENT, 8, null, if (isDarkTheme) 0x332A6B5A else 0x222A6B5A)
+            isFocusable = true
+            contentDescription = if (silent) "$name reminder tone is silent. Hold for settings." else "Preview $name reminder tone. Hold for settings."
+            setOnClickListener { previewPrayerTone(name) }
+            setOnLongClickListener { showPrayerReminderAdvanced(name); true }
+        }
+    }
+
     private fun addPrayerTimeRow(parent: LinearLayout, name: String, formattedTime: String, offsetMinutes: Int = 0, isNext: Boolean = false, isCurrent: Boolean = false) {
         parent.addView(View(this).apply { setBackgroundColor(COLOR_BORDER) },
             LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(2) })
@@ -2071,7 +2204,7 @@ class MainActivity : Activity() {
             minimumHeight = dp(52)
             setPadding(dp(10), dp(8), dp(10), dp(8))
             background = rounded(if (isCurrent) COLOR_PRIMARY else COLOR_SURFACE, 0, if (isNext) COLOR_PRIMARY else null)
-            contentDescription = when {
+            contentDescription = if (name == "Sunrise") "Sunrise at $formattedTime" else when {
                 isCurrent -> "$name prayer, current, at $formattedTime"
                 isNext -> "$name prayer, next, at $formattedTime"
                 else -> "$name prayer at $formattedTime"
@@ -2089,6 +2222,10 @@ class MainActivity : Activity() {
             setTextColor(if (isCurrent) Color.WHITE else COLOR_GREEN)
             gravity = Gravity.END
         })
+        if (name != "Sunrise") {
+            row.addView(prayerAlarmToggle(name), LinearLayout.LayoutParams(dp(44), dp(44)).apply { leftMargin = dp(4) })
+            row.addView(prayerTonePreviewIcon(name), LinearLayout.LayoutParams(dp(44), dp(44)).apply { leftMargin = dp(2) })
+        }
         parent.addView(row, LinearLayout.LayoutParams(-1, -2))
     }
 
@@ -3647,59 +3784,6 @@ class MainActivity : Activity() {
         }
         parent.addView(toggle)
         parent.addView(caption("Only saved ayahs that match your current filters are eligible."))
-    }
-
-    private fun prayerReminderControl(name: String): LinearLayout {
-        val key = name.lowercase()
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(56)
-            setPadding(0, dp(2), 0, dp(2))
-        }
-        val label = TextView(this).apply {
-            text = "${prayerGlyph(name)}  $name"
-            textSize = 15f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setTextColor(COLOR_TEXT)
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        row.addView(label, LinearLayout.LayoutParams(0, -1, 1f))
-        val icon = android.widget.ImageButton(this).apply {
-            setImageResource(R.drawable.ic_speaker_on)
-            imageTintList = android.content.res.ColorStateList.valueOf(COLOR_GREEN)
-            scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            minimumWidth = dp(48)
-            minimumHeight = dp(48)
-            background = rippleRounded(COLOR_SURFACE_ALT, 0, COLOR_BORDER)
-        }
-        fun updateIcon() {
-            val included = preferences.getBoolean("prayer_reminder_$key", true)
-            icon.setImageResource(if (included) R.drawable.ic_speaker_on else R.drawable.ic_speaker_off)
-            icon.imageTintList = android.content.res.ColorStateList.valueOf(if (included) COLOR_GREEN else COLOR_SECONDARY)
-            icon.contentDescription = if (included) {
-                "$name reminder on. Tap to skip this prayer. Hold for settings."
-            } else {
-                "$name reminder off. Tap to include this prayer. Hold for settings."
-            }
-        }
-        icon.setOnClickListener {
-            val included = preferences.getBoolean("prayer_reminder_$key", true)
-            preferences.edit().putBoolean("prayer_reminder_$key", !included).apply()
-            updateIcon()
-            animateToggleFeedback(icon)
-            PrayerReminderScheduler.schedule(this)
-            showTab(TAB_PRAYER)
-        }
-        icon.setOnLongClickListener { showPrayerReminderAdvanced(name); true }
-        updateIcon()
-        row.addView(icon)
-        row.addView(secondaryButton("Preview") { previewPrayerTone(name) }.apply {
-            minWidth = dp(76)
-            contentDescription = "Preview $name prayer reminder tone"
-        })
-        return row
     }
 
     private fun nextPrayerReminderStatus(): String {
