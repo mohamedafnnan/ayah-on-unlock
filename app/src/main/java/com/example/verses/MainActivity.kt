@@ -429,7 +429,7 @@ class MainActivity : Activity() {
             TAB_DUAS to "Duas",
             TAB_PRAYER to "Prayer",
             TAB_SAVED to "Library",
-            TAB_MORE to "More"
+            TAB_MORE to "Personalize"
         )
         val icons = mapOf(
             TAB_HOME to R.drawable.ic_nav_home,
@@ -1080,7 +1080,6 @@ class MainActivity : Activity() {
         contentPanel.addView(settingToggle("Surah and ayah reference", "show_reference", true))
         contentPanel.addView(settingToggle("Minimal layout", "minimal_layout", false))
         contentPanel.addView(settingToggle("Auto-page long translations", "ayah_carousel", true))
-        contentPanel.addView(fieldLabel("Translation language")); contentPanel.addView(translationLanguageSpinner())
         workspace.addView(wallpaperControlRow("◈", "Content", "Arabic, translation, context, and reference") { contentPanel.visibility = if (contentPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE })
         workspace.addView(contentPanel, fullWidthParams())
 
@@ -1201,25 +1200,26 @@ class MainActivity : Activity() {
         showTab(TAB_WALLPAPER)
     }
     private fun buildMorePage(page: LinearLayout) {
-        addPageTitle(page, "More", "Tools and settings")
-        page.addView(compactSectionLabel("Journey"), fullWidthParams())
-        page.addView(compactRouteRow("Reading progress", "Daily goals, streaks, and badges", TAB_STATS), fullWidthParams())
+        addPageTitle(page, "Personalize", "Display, language, and app tools")
+        page.addView(compactRouteRow("Wallpaper & appearance", "Verse display, color, and style", TAB_WALLPAPER), fullWidthParams())
+        page.addView(compactRouteRow("Widgets", "Home-screen verse and prayer", TAB_WIDGETS), fullWidthParams())
+        page.addView(compactRouteRow("Language", "Interface and Qur’an translation", TAB_ABOUT) { showTab(TAB_MORE) }, fullWidthParams())
+        val language = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        language.addView(fieldLabel("Interface language"))
+        language.addView(interfaceLanguageSpinner(), fullWidthParams())
+        language.addView(fieldLabel("Qur’an translation"))
+        language.addView(translationLanguageSpinner { showTab(TAB_MORE) }, fullWidthParams())
+        page.addView(language, fullWidthParams())
+        page.findViewWithTag<View>("more_language_row")?.setOnClickListener { language.visibility = if (language.visibility == View.VISIBLE) View.GONE else View.VISIBLE }
 
-        page.addView(compactSectionLabel("Read"), fullWidthParams())
+        page.addView(compactSectionLabel("More tools"), fullWidthParams())
+        page.addView(compactRouteRow("Reading progress", "Goals, streaks, and badges", TAB_STATS), fullWidthParams())
         page.addView(compactRouteRow("Topics", "Browse related ayahs", TAB_TOPICS), fullWidthParams())
         page.addView(compactRouteRow("Dictionary", "Arabic words and glosses", TAB_DICTIONARY), fullWidthParams())
         page.addView(compactRouteRow("Calendar", "Hijri dates and observances", TAB_CALENDAR), fullWidthParams())
 
-        page.addView(compactSectionLabel("Personalize"), fullWidthParams())
-        page.addView(compactRouteRow("Wallpaper", "Preview and configure", TAB_WALLPAPER), fullWidthParams())
-        page.addView(compactRouteRow("Widgets", "Verse and next-prayer widgets", TAB_WIDGETS), fullWidthParams())
-        page.addView(compactRouteRow("Language", "App language and Qur’an translation", TAB_ABOUT) { showTab(TAB_MORE) }, fullWidthParams())
-        val language = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
-        language.addView(interfaceLanguageSpinner(), fullWidthParams())
-        page.addView(language, fullWidthParams())
-        page.findViewWithTag<View>("more_language_row")?.setOnClickListener { language.visibility = if (language.visibility == View.VISIBLE) View.GONE else View.VISIBLE }
         page.addView(compactSectionLabel("About"), fullWidthParams())
-        page.addView(compactRouteRow("Backup and restore", "Export or import saved data", TAB_BACKUP), fullWidthParams())
+        page.addView(compactRouteRow("Backup", "Export or import saved data", TAB_BACKUP), fullWidthParams())
         page.addView(compactRouteRow("About Ayah on Unlock", "Sources and credits", TAB_ABOUT), fullWidthParams())
     }
 
@@ -1381,7 +1381,7 @@ class MainActivity : Activity() {
         prayerNavigation.addView(textButton("▣  Calendar") { showTab(TAB_CALENDAR) }, LinearLayout.LayoutParams(0, -2, 1f))
         page.addView(prayerNavigation)
 
-        val settingsCard = addCard(advancedSettings, "Calculation settings", "Choose the convention used by your local mosque or community.")
+        val settingsCard = addCard(advancedSettings, "Prayer calculation", "Choose your local convention.")
         val methodOptions = listOf(
             "MUSLIM_WORLD_LEAGUE" to "Muslim World League",
             "EGYPTIAN" to "Egyptian General Authority of Survey",
@@ -1442,7 +1442,7 @@ class MainActivity : Activity() {
         }
         settingsCard.addView(latitudeSpinner)
 
-        val offsetsCard = addCard(advancedSettings, "Manual prayer-time adjustments", "Slide each prayer from −30 to +30 min. Sunrise isn’t adjusted.", showSubtitleInline = true)
+        val offsetsCard = addCard(advancedSettings, "Time adjustments", "Adjust each prayer by up to ±30 min; sunrise stays fixed.", showSubtitleInline = true)
         val offsetSliders = linkedMapOf<String, SeekBar>()
         listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha").forEach { name ->
             val savedOffset = preferences.getInt(PrayerSchedule.offsetKey(name), 0).coerceIn(-30, 30)
@@ -1492,7 +1492,7 @@ class MainActivity : Activity() {
         }, fullWidthParams())
 
         val reminderCard = homeSurface().apply { setPadding(dp(14), dp(10), dp(14), dp(12)) }
-        reminderCard.addView(prayerSectionHeading("◖", "Reminders", "Quiet, configurable notifications"), fullWidthParams())
+        reminderCard.addView(prayerSectionHeading("◖", "Reminders", "Optional prayer notifications"), fullWidthParams())
         reminderCard.addView(caption("Tap a speaker to toggle; hold a prayer for its sound and lead-time settings."))
         val reminderEnabled = preferences.getBoolean("prayer_reminders_enabled", false)
         val reminderToggle = CheckBox(this).apply {
@@ -1526,7 +1526,7 @@ class MainActivity : Activity() {
         listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha").forEach { name ->
             reminderCard.addView(prayerReminderControl(name))
         }
-        val volumeCard = addCard(advancedSettings, "Alarm volume", "Optional temporary change to shared device alarm volume.", showSubtitleInline = true)
+        val volumeCard = addCard(advancedSettings, "Alarm volume", "Optional temporary device change.", showSubtitleInline = true)
         volumeCard.addView(settingToggle("Temporarily override alarm volume", "prayer_alarm_volume_override", false))
         volumeCard.addView(fieldLabel("Volume target: ${preferences.getInt("prayer_alarm_volume_percent", 50)}%"))
         val volumeLabel = volumeCard.getChildAt(volumeCard.childCount - 1) as TextView
@@ -1538,7 +1538,7 @@ class MainActivity : Activity() {
         })
         volumeCard.addView(volumeSlider)
 
-        val dndCard = addCard(advancedSettings, "Optional DND after prayer", "Android may delay schedules; policy access is required.", showSubtitleInline = true)
+        val dndCard = addCard(advancedSettings, "Do Not Disturb", "Optional schedule after prayer.", showSubtitleInline = true)
         listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha").forEach { name ->
             dndCard.addView(settingToggle("Start DND after $name", "prayer_dnd_${name.lowercase()}", false).apply {
                 setOnCheckedChangeListener { _, _ -> preferences.edit().putBoolean("prayer_dnd_${name.lowercase()}", isChecked).apply(); PrayerDndScheduler.schedule(this@MainActivity) }
@@ -1551,7 +1551,7 @@ class MainActivity : Activity() {
         }, fullWidthParams())
         dndCard.addView(caption("If DND is already active, the app will not take it over. It attempts to restore the prior filter; Android settings and manual changes remain in control."))
 
-        val jummahCard = addCard(advancedSettings, "Jummah timing", "Set a local Friday time for optional DND.")
+        val jummahCard = addCard(advancedSettings, "Jummah", "Friday time for optional DND.")
         jummahCard.addView(settingToggle("Schedule DND around Jummah", "jummah_dnd_enabled", false).apply {
             setOnCheckedChangeListener { _, checked -> preferences.edit().putBoolean("jummah_dnd_enabled", checked).apply(); PrayerDndScheduler.schedule(this@MainActivity) }
         })
@@ -1635,12 +1635,11 @@ class MainActivity : Activity() {
         page.addView(scheduleCard, scheduleCardInsert)
         page.addView(caption("Calculated times can vary by method and local practice."))
         lateinit var moreSettingsButton: Button
-        moreSettingsButton = secondaryButton("More settings") {
+        moreSettingsButton = secondaryButton("Prayer settings") {
             advancedSettings.visibility = if (advancedSettings.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-            moreSettingsButton.text = if (advancedSettings.visibility == View.VISIBLE) "Hide extra settings" else "More settings"
+            moreSettingsButton.text = if (advancedSettings.visibility == View.VISIBLE) "Hide settings" else "Prayer settings"
         }
         page.addView(moreSettingsButton, fullWidthParams())
-        page.addView(caption("Calculation · adjustments · DND · Jummah · volume"))
         page.addView(advancedSettings)
     }
 
@@ -2957,9 +2956,6 @@ class MainActivity : Activity() {
         var selectedCategory: String? = preferences.getString("dua_selected_category", null)
         var expandedDuaId: String? = preferences.getString("dua_expanded_id", null)
         val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val chipsScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
-        val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        chipsScroll.addView(chips, ViewGroup.LayoutParams(-2, -2))
         val occasionScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             setPadding(0, dp(4), 0, dp(6))
@@ -2968,8 +2964,6 @@ class MainActivity : Activity() {
         occasionScroll.addView(occasionButtons, ViewGroup.LayoutParams(-2, -2))
         searchCard.addView(fieldLabel("Start with an occasion"))
         searchCard.addView(occasionScroll, fullWidthParams())
-        searchCard.addView(fieldLabel("Browse by occasion"))
-        searchCard.addView(chipsScroll, fullWidthParams())
         searchCard.addView(results)
 
         fun duaSearchMatches(query: String): List<DuaEntry> {
@@ -3006,26 +3000,12 @@ class MainActivity : Activity() {
 
         fun render() {
             results.removeAllViews()
-            chips.removeAllViews()
             occasionButtons.removeAllViews()
             val queryText = search.text.toString()
             val matches = duaSearchMatches(queryText)
             preferences.edit().putString("dua_search", queryText)
                 .putString("dua_selected_category", selectedCategory)
                 .putString("dua_expanded_id", expandedDuaId).apply()
-
-            fun addChip(label: String, category: String?) {
-                val selected = selectedCategory == category
-                val chip = secondaryButton(if (selected) "✓ $label" else label) {
-                    selectedCategory = if (selectedCategory == category) null else category
-                    expandedDuaId = null
-                    render()
-                }
-                chip.setTextColor(if (selected) COLOR_GREEN else COLOR_TEXT)
-                chips.addView(chip, LinearLayout.LayoutParams(-2, dp(46)).apply { rightMargin = dp(6) })
-            }
-            addChip("All", null)
-            categoryNames.forEach { addChip(it, it) }
 
             categoryNames.forEach { category ->
                 val categoryDuas = duas.filter { it.category == category }
@@ -3408,9 +3388,9 @@ class MainActivity : Activity() {
         val libraryKeys = saved + pinned + collectionKeys
         if (preferences.getString("library_filter", "all") in setOf("bookmarks", "pins")) preferences.edit().putString("library_filter", "all").putBoolean("library_saved_migration_v2", true).apply()
         val openCollection = preferences.getString("library_open_collection", null)
-        addPageTitle(page, "Library", "Saved ayahs, notes, tags, and collections.")
+        addPageTitle(page, "Library", "Saved ayahs and collections")
 
-        val overview = addCard(page, "Your ayahs", "Saved on this phone")
+        val overview = addCard(page, "Your ayahs", "On this phone")
         overview.addView(caption("${saved.size} bookmarks · ${pinned.size} pins · ${collections.size} collections"))
         if (openCollection != null) overview.addView(textButton("All bookmarks and pins") {
             preferences.edit().remove("library_open_collection").putString("library_filter", "all").apply()
@@ -3418,9 +3398,16 @@ class MainActivity : Activity() {
         }, fullWidthParams())
         addFavoritesOnlyControl(overview)
 
-        val collectionCard = addCard(page, "Collections", "Group ayahs into personal folders.")
+        val collectionCard = addCard(page, "Collections", "${collections.size} folders")
+        val collectionDivider = page.getChildAt(page.childCount - 2)
+        collectionCard.visibility = View.GONE
+        overview.addView(secondaryButton("Collections · ${collections.size}") {
+            val expanded = collectionCard.visibility != View.VISIBLE
+            collectionCard.visibility = if (expanded) View.VISIBLE else View.GONE
+            collectionDivider.visibility = if (expanded) View.VISIBLE else View.GONE
+        }, fullWidthParams())
         collectionCard.addView(primaryButton("New collection") { showCreateCollectionDialog() }, fullWidthParams())
-        if (collections.isEmpty()) collectionCard.addView(caption("Create a collection, then add ayahs from this library."))
+        if (collections.isEmpty()) collectionCard.addView(caption("Create a folder for related ayahs."))
         collections.keys.sorted().forEach { name ->
             val count = collections[name].orEmpty().size
             val row = horizontalActions()
@@ -3460,14 +3447,12 @@ class MainActivity : Activity() {
         val tagNames = catalog.filter { it.key in libraryKeys }.flatMap { favoriteTags(it) }.distinct().sorted()
         val filterOptions = buildList {
             add("all" to "All saved ayahs")
-
             add("recent" to "Recently opened")
             add("annotated" to "With notes or tags")
             collections.keys.sorted().forEach { add("collection:$it" to "Collection · $it") }
             tagNames.forEach { add("tag:$it" to "Tag · $it") }
         }
         val savedFilter = preferences.getString("library_filter", "all") ?: "all"
-        val filterCard = addCard(page, "Filter Library", "Filter saved ayahs by status, recent activity, collection, or personal tag.")
         val filterSpinner = spinner(filterOptions.map { it.second }, filterOptions.indexOfFirst { it.first == savedFilter }.coerceAtLeast(0))
         filterSpinner.contentDescription = if (preferences.getString("interface_language", "en") == "ml") "ശേഖരം ഫിൽട്ടർ ചെയ്യുക" else "Filter Library items"
         filterSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
@@ -3483,10 +3468,9 @@ class MainActivity : Activity() {
                 showTab(TAB_SAVED)
             }
         }
-        filterCard.addView(filterSpinner)
 
         if (saved.isNotEmpty()) {
-            overview.addView(secondaryButton("Remove all saved ayah membership") {
+            overview.addView(secondaryButton("Clear Library") {
                 AlertDialog.Builder(this)
                     .setTitle("Remove all saved ayahs?")
                     .setMessage("This removes bookmark, pin, and collection membership. Notes and tags remain preserved on this phone.")
@@ -3515,6 +3499,8 @@ class MainActivity : Activity() {
         }.sortedByDescending { preferences.getLong("recent_ayah_${it.key}", 0L) }
         val listTitle = if (openCollection == null) "Saved ayahs" else openCollection
         val listCard = addCard(page, listTitle, "${verses.size} ayahs")
+        listCard.addView(fieldLabel("Show"))
+        listCard.addView(filterSpinner)
         if (verses.isEmpty()) {
             listCard.addView(caption(if (openCollection == null) "No saved ayahs yet. Save an ayah from the Qur’an reader." else "This collection is empty."))
             listCard.addView(textButton("Open the Qur’an") { showTab(TAB_BROWSE) }, fullWidthParams())
@@ -3552,7 +3538,14 @@ class MainActivity : Activity() {
                 val tags = favoriteTags(verse)
                 if (note.isNotBlank()) card.addView(caption("Note: $note"))
                 if (tags.isNotEmpty()) card.addView(caption("Tags: ${tags.joinToString(", ")}"))
-                card.addView(secondaryButton(if (note.isBlank() && tags.isEmpty()) "Add note and tags" else "Edit note and tags") {
+                val actionsPanel = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    visibility = View.GONE
+                }
+                card.addView(secondaryButton("More actions") {
+                    actionsPanel.visibility = if (actionsPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+                }, fullWidthParams())
+                actionsPanel.addView(secondaryButton(if (note.isBlank() && tags.isEmpty()) "Add note or tags" else "Edit note or tags") {
                     editFavoriteNote(verse)
                 }, fullWidthParams())
                 val actions = horizontalActions()
@@ -3566,9 +3559,9 @@ class MainActivity : Activity() {
                         saveLibraryCollections(oldCollections); showTab(TAB_SAVED)
                     }
                 }, LinearLayout.LayoutParams(0, -2, 1f))
-                card.addView(actions)
-                card.addView(textButton("Add to collection") { showCollectionPicker(verse) }, fullWidthParams())
-                if (openCollection != null) card.addView(textButton("Remove from this collection") {
+                actions.addView(textButton("Add to collection") { showCollectionPicker(verse) }, LinearLayout.LayoutParams(0, -2, 1f))
+                actionsPanel.addView(actions)
+                if (openCollection != null) actionsPanel.addView(textButton("Remove from this collection") {
                     updateCollectionMembership(openCollection, verse.key, false)
                     showTab(TAB_SAVED)
                     showUndoBanner("Removed from $openCollection") {
@@ -3576,6 +3569,7 @@ class MainActivity : Activity() {
                         showTab(TAB_SAVED)
                     }
                 }, fullWidthParams())
+                card.addView(actionsPanel)
                 searchableCards.add(card to normalizeReaderSearch(listOf(
                     verse.reference, displayTranslation(verse), note, tags.joinToString(" ")
                 ).joinToString(" ")))
