@@ -1288,18 +1288,15 @@ class MainActivity : Activity() {
         privacy.addView(caption("The app does not require an account. Reading history, prayer check-ins, and saved coordinates remain on this device and are not included in the backup file."))
     }
     private fun buildPrayerPage(page: LinearLayout) {
-        addPageTitle(page, "Prayer times", "Today’s schedule and reminders.")
-        var revealLocationEditor: (() -> Unit)? = null
-        buildPrayerHero(page) { revealLocationEditor?.invoke() }
+        addPageTitle(page, "Prayer times", "")
 
         val advancedSettings = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
         }
         val locationCard = homeSurface().apply { setPadding(dp(14), dp(10), dp(14), dp(12)) }
-        locationCard.addView(prayerSectionHeading("⌖", "Location", "Saved on this device"), fullWidthParams())
-        locationCard.addView(caption(currentLocationDescription()))
-        locationCard.addView(caption("Use your device location or enter coordinates. Nothing leaves this device."))
+        locationCard.addView(prayerSectionHeading("⌖", "Location", ""), fullWidthParams())
+        if (prayerCoordinates() != null) locationCard.addView(caption(currentLocationDescription()))
         val locationDetails = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
@@ -1307,33 +1304,16 @@ class MainActivity : Activity() {
         lateinit var locationToggle: Button
         locationToggle = secondaryButton("Change location") {
             locationDetails.visibility = if (locationDetails.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-            locationToggle.text = if (locationDetails.visibility == View.VISIBLE) "Hide location settings" else "Change location"
+            locationToggle.text = if (locationDetails.visibility == View.VISIBLE) "Done" else "Change location"
         }
         locationCard.addView(locationToggle, fullWidthParams())
-        locationDetails.addView(primaryButton("Use current location") { requestCurrentLocation() }, fullWidthParams())
-        val latitudeInput = coordinateInput("Latitude · e.g. 6.9271", preferences.getString(KEY_PRAYER_LATITUDE, "") ?: "")
-        val longitudeInput = coordinateInput("Longitude · e.g. 79.8612", preferences.getString(KEY_PRAYER_LONGITUDE, "") ?: "")
-        locationDetails.addView(fieldLabel("Or enter coordinates manually"))
-        locationDetails.addView(latitudeInput, fullWidthParams())
-        locationDetails.addView(longitudeInput, fullWidthParams())
-        locationDetails.addView(secondaryButton("Save coordinates") {
-            val latitude = latitudeInput.text.toString().trim().toDoubleOrNull()
-            val longitude = longitudeInput.text.toString().trim().toDoubleOrNull()
-            val latitudeValid = latitude != null && latitude in -90.0..90.0
-            val longitudeValid = longitude != null && longitude in -180.0..180.0
-            latitudeInput.error = if (latitudeValid) null else "Use a latitude from -90 to 90"
-            longitudeInput.error = if (longitudeValid) null else "Use a longitude from -180 to 180"
-            if (!latitudeValid || !longitudeValid) {
-                Toast.makeText(this, "Enter a valid latitude (-90 to 90) and longitude (-180 to 180).", Toast.LENGTH_LONG).show()
-            } else {
-                savePrayerLocation(latitude!!, longitude!!, "manual coordinates")
-            }
-        }, fullWidthParams())
-
-        locationDetails.addView(fieldLabel("Saved locations"))
+        val locationActions = horizontalActions()
+        locationActions.addView(secondaryButton("Current location") { requestCurrentLocation() }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { rightMargin = dp(5) })
+        locationActions.addView(secondaryButton("Enter coordinates") { showPrayerCoordinatesDialog() }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { leftMargin = dp(5) })
+        locationDetails.addView(locationActions, fullWidthParams())
         val savedProfiles = PrayerLocationProfiles.all(this)
-        if (savedProfiles.isEmpty()) locationDetails.addView(caption("Name and save this location to add additional prayer-time locations."))
-        else {
+        if (savedProfiles.isNotEmpty()) {
+            locationDetails.addView(fieldLabel("Saved locations"))
             val selectedProfile = PrayerLocationProfiles.activeName(this)
             val profileSpinner = spinner(savedProfiles.map { it.name }, savedProfiles.indexOfFirst { it.name == selectedProfile }.coerceAtLeast(0))
             profileSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
@@ -1342,42 +1322,15 @@ class MainActivity : Activity() {
                 override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
                     if (first) { first = false; return }
                     val selected = savedProfiles[position]
-                    AlertDialog.Builder(this@MainActivity).setTitle("Switch prayer-time location?")
-                        .setMessage("Use ${selected.name} for prayer times and Qibla? Coordinates (${String.format(Locale.US, "%.4f, %.4f", selected.latitude, selected.longitude)}) stay on this device.")
-                        .setNegativeButton("Keep current") { _, _ -> showTab(TAB_PRAYER) }
-                        .setPositiveButton("Switch location") { _, _ ->
-                            PrayerLocationProfiles.switchTo(this@MainActivity, selected)
-                            showTab(TAB_PRAYER)
-                        }
-                        .setOnCancelListener {
-                            val activeIndex = savedProfiles.indexOfFirst { it.name == PrayerLocationProfiles.activeName(this@MainActivity) }
-                            profileSpinner.setSelection(activeIndex.coerceAtLeast(0))
-                        }
-                        .show()
+                    PrayerLocationProfiles.switchTo(this@MainActivity, selected)
+                    showTab(TAB_PRAYER)
                 }
             }
             locationDetails.addView(profileSpinner)
         }
-        val profileName = EditText(this).apply {
-            hint = "Name this location (e.g. Home or Makkah)"
-            setSingleLine(true); textSize = 15f; setTextColor(COLOR_TEXT)
-            setPadding(dp(14), dp(8), dp(14), dp(8)); background = rounded(COLOR_SURFACE, 0, COLOR_BORDER)
-        }
-        locationDetails.addView(profileName, fullWidthParams())
-        locationDetails.addView(secondaryButton("Save current location as a profile") {
-            if (PrayerLocationProfiles.saveCurrent(this, profileName.text.toString())) showTab(TAB_PRAYER)
-            else Toast.makeText(this, "Set valid coordinates and enter a profile name first. Up to 20 locations are supported.", Toast.LENGTH_LONG).show()
-        }, fullWidthParams())
+        locationDetails.addView(secondaryButton("Save location") { showSavePrayerLocationDialog() }, fullWidthParams())
         locationCard.addView(locationDetails)
-        revealLocationEditor = {
-            locationDetails.visibility = View.VISIBLE
-            locationToggle.text = "Hide location settings"
-            locationCard.post {
-                var ancestor: View? = locationCard.parent as? View
-                while (ancestor != null && ancestor !is ScrollView) ancestor = ancestor.parent as? View
-                (ancestor as? ScrollView)?.smoothScrollTo(0, locationCard.top)
-            }
-        }
+        page.addView(locationCard, fullWidthParams())
         val prayerNavigation = horizontalActions()
         prayerNavigation.addView(textButton("⌁  Qibla") { showTab(TAB_QIBLA) }, LinearLayout.LayoutParams(0, -2, 1f))
         prayerNavigation.addView(textButton("▣  Calendar") { showTab(TAB_CALENDAR) }, LinearLayout.LayoutParams(0, -2, 1f))
@@ -1651,73 +1604,6 @@ class MainActivity : Activity() {
         }
         page.addView(moreSettingsButton, fullWidthParams())
         page.addView(advancedSettings)
-    }
-
-    private fun buildPrayerHero(page: LinearLayout, onChangeLocation: () -> Unit) {
-        val events = PrayerSchedule.events(this).orEmpty()
-        val next = PrayerSchedule.next(this)
-        val now = Date()
-        val current = events.filter { !it.time.after(now) }.maxByOrNull { it.time.time }
-        val monthNames = listOf(
-            "Muharram", "Safar", "Rabi al-Awwal", "Rabi al-Thani", "Jumada al-Awwal", "Jumada al-Thani",
-            "Rajab", "Sha‘ban", "Ramadan", "Shawwal", "Dhu al-Qi‘dah", "Dhu al-Hijjah"
-        )
-        val hijri = (android.icu.util.Calendar.getInstance(ULocale("en@calendar=islamic-umalqura")) as IslamicCalendar).apply { time = now }
-        val dateLine = "${DateFormat.getDateFormat(this).format(now)}  ·  ${hijri.get(IslamicCalendar.DATE)} ${monthNames[hijri.get(IslamicCalendar.MONTH)]} ${hijri.get(IslamicCalendar.YEAR)} AH"
-        val hero = addCard(page, "Prayer today", currentLocationDescription(), showSubtitleInline = true)
-        hero.addView(TextView(this).apply {
-            text = dateLine
-            textSize = 15f
-            setTextColor(COLOR_SECONDARY)
-            setPadding(0, dp(2), 0, dp(12))
-            contentDescription = "Today’s Gregorian and Hijri dates: $dateLine"
-        })
-
-        val focus = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val focusCopy = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-        }
-        focusCopy.addView(TextView(this).apply {
-            text = next?.name ?: "Prayer times"
-            textSize = 25f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setTextColor(COLOR_GREEN)
-            contentDescription = if (next == null) "Prayer times unavailable until a location is saved" else "Next prayer: ${next.name}"
-        })
-            focusCopy.addView(TextView(this).apply {
-            text = when {
-                next != null -> "Next prayer · ${TimeNumerals.format(this@MainActivity, next.time)} · ${prayerCountdown(next.time)}"
-                events.isEmpty() -> "Set a location to calculate today’s times"
-                else -> "All calculated prayers have passed"
-            }
-            textSize = 15f
-            setTextColor(COLOR_SECONDARY)
-            setPadding(0, dp(4), 0, 0)
-        })
-        focus.addView(focusCopy)
-        focus.addView(TextView(this).apply {
-            text = prayerGlyph(next?.name ?: current?.name ?: "Prayer")
-            textSize = 34f
-            gravity = Gravity.CENTER
-            setTextColor(COLOR_GREEN)
-            contentDescription = "Prayer symbol"
-        }, LinearLayout.LayoutParams(dp(54), dp(54)))
-        hero.addView(focus, fullWidthParams())
-
-        val dial = PrayerDayDialView(this).apply {
-            this.events = events
-            this.nextEvent = next
-            this.now = now
-            contentDescription = if (events.isEmpty()) "Prayer day dial unavailable until a location is saved" else
-                "Prayer day dial showing ${next?.name ?: "the remaining prayer schedule"} next"
-        }
-        hero.addView(dial, LinearLayout.LayoutParams(-1, dp(230)))
-        hero.addView(caption(if (current != null) "Current phase: ${current.name}. Times are calculated locally in your phone’s timezone." else "Save a location below to calculate prayer times."))
-        hero.addView(textButton("Change location", onChangeLocation), fullWidthParams())
     }
 
     private fun prayerSectionHeading(icon: String, title: String, detail: String): LinearLayout = LinearLayout(this).apply {
@@ -2003,6 +1889,65 @@ class MainActivity : Activity() {
         background = rounded(COLOR_SURFACE, 0, COLOR_BORDER)
     }
 
+    private fun showPrayerCoordinatesDialog() {
+        val current = prayerCoordinates()
+        val fields = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(4), dp(20), 0)
+        }
+        val latitudeInput = coordinateInput("Latitude", current?.first?.toString().orEmpty())
+        val longitudeInput = coordinateInput("Longitude", current?.second?.toString().orEmpty())
+        fields.addView(latitudeInput, fullWidthParams())
+        fields.addView(longitudeInput, fullWidthParams())
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Enter coordinates")
+            .setView(fields)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val latitude = latitudeInput.text.toString().trim().toDoubleOrNull()
+                val longitude = longitudeInput.text.toString().trim().toDoubleOrNull()
+                val latitudeValid = latitude != null && latitude in -90.0..90.0
+                val longitudeValid = longitude != null && longitude in -180.0..180.0
+                latitudeInput.error = if (latitudeValid) null else "Latitude: -90 to 90"
+                longitudeInput.error = if (longitudeValid) null else "Longitude: -180 to 180"
+                if (latitudeValid && longitudeValid) {
+                    dialog.dismiss()
+                    savePrayerLocation(latitude!!, longitude!!, "manual coordinates")
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showSavePrayerLocationDialog() {
+        if (prayerCoordinates() == null) {
+            Toast.makeText(this, "Set a location first.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val nameInput = EditText(this).apply {
+            hint = "Name"
+            setSingleLine(true)
+            textSize = 15f
+            setTextColor(COLOR_TEXT)
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+            background = rounded(COLOR_SURFACE, 0, COLOR_BORDER)
+        }
+        val container = LinearLayout(this).apply {
+            setPadding(dp(20), dp(4), dp(20), 0)
+            addView(nameInput, fullWidthParams())
+        }
+        AlertDialog.Builder(this).setTitle("Save location")
+            .setView(container)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save") { _, _ ->
+                if (PrayerLocationProfiles.saveCurrent(this, nameInput.text.toString())) showTab(TAB_PRAYER)
+                else Toast.makeText(this, "Enter a name. Up to 20 locations are supported.", Toast.LENGTH_LONG).show()
+            }.show()
+    }
+
     private fun prayerCoordinates(): Pair<Double, Double>? {
         val latitude = preferences.getString(KEY_PRAYER_LATITUDE, null)?.toDoubleOrNull() ?: return null
         val longitude = preferences.getString(KEY_PRAYER_LONGITUDE, null)?.toDoubleOrNull() ?: return null
@@ -2010,7 +1955,7 @@ class MainActivity : Activity() {
     }
 
     private fun currentLocationDescription(): String {
-        val coordinates = prayerCoordinates() ?: return "No location saved yet. You can enter coordinates without granting location permission."
+        val coordinates = prayerCoordinates() ?: return "Not set"
         val source = preferences.getString(KEY_PRAYER_LOCATION_SOURCE, "saved location") ?: "saved location"
         val coordinateDetail = String.format(Locale.US, "%.4f, %.4f · %s", coordinates.first, coordinates.second, source)
         val profileName = PrayerLocationProfiles.activeName(this)?.takeIf { it.isNotBlank() }
@@ -2084,20 +2029,14 @@ class MainActivity : Activity() {
     }
 
     private fun savePrayerLocation(latitude: Double, longitude: Double, source: String) {
-        val coordinateLabel = String.format(Locale.US, "%.4f, %.4f", latitude, longitude)
-        AlertDialog.Builder(this).setTitle("Use this prayer-time location?")
-            .setMessage("Save $coordinateLabel from $source for prayer calculations and Qibla? Coordinates are stored only on this device; you can change or remove them later.")
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Save location") { _, _ ->
-                val editor = preferences.edit()
-                    .putString(KEY_PRAYER_LATITUDE, latitude.toString())
-                    .putString(KEY_PRAYER_LONGITUDE, longitude.toString())
-                    .putString(KEY_PRAYER_LOCATION_SOURCE, source)
-                if (source != "saved profile") editor.remove("prayer_active_location_profile")
-                editor.apply()
-                showTab(TAB_PRAYER)
-                Toast.makeText(this, "Prayer-time location saved on this device.", Toast.LENGTH_SHORT).show()
-            }.show()
+        val editor = preferences.edit()
+            .putString(KEY_PRAYER_LATITUDE, latitude.toString())
+            .putString(KEY_PRAYER_LONGITUDE, longitude.toString())
+            .putString(KEY_PRAYER_LOCATION_SOURCE, source)
+        if (source != "saved profile") editor.remove("prayer_active_location_profile")
+        editor.apply()
+        showTab(TAB_PRAYER)
+        Toast.makeText(this, "Location saved.", Toast.LENGTH_SHORT).show()
     }
 
     private fun prayerGlyph(name: String): String = when (name.lowercase(Locale.ROOT).replace("’", "'")) {
@@ -2465,8 +2404,6 @@ class MainActivity : Activity() {
         quickScroll.addView(quickRow)
         browsePanel.addView(quickScroll)
         browsePanel.addView(caption("Page, juz, hizb, and ruku follow the bundled Hafs structure index."))
-        browsePanel.addView(caption("Word transliteration is assembled from the bundled word-level source."))
-
         val reports = reportEntries()
         if (reports.isNotEmpty()) {
             val reportCard = addCard(page, "Topic-tag feedback", "Saved locally; shared only if you choose.", showSubtitleInline = true)
@@ -2479,10 +2416,7 @@ class MainActivity : Activity() {
     }
 
     private fun addQuranAyahCard(parent: LinearLayout, verse: CatalogAyah, selectedTopic: String) {
-        val matchedThemes = VerseTopicFilters.categories
-            .filter { category -> verse.topics.any { it in category.tags } }
-            .joinToString(" · ") { it.label }
-        val card = addCard(parent, verse.reference, if (matchedThemes.isBlank()) "Qur’anic ayah" else "Suggested topics: $matchedThemes")
+        val card = addCard(parent, verse.reference, "")
         // Legacy reader_display_mode values are ignored: essential Arabic and translation always remain visible.
         card.addView(TextView(this).apply {
             text = verse.arabic
@@ -2495,7 +2429,6 @@ class MainActivity : Activity() {
             contentDescription = "Arabic text of ${verse.reference}"
         })
         if (preferences.getBoolean("reader_show_transliteration", true) && verse.transliteration.isNotBlank()) {
-            card.addView(fieldLabel("Word transliteration"))
             card.addView(TextView(this).apply {
                 text = highlightSearchMatch(verse.transliteration, preferences.getString("reader_query", "").orEmpty())
                 textSize = 14f
@@ -2513,7 +2446,6 @@ class MainActivity : Activity() {
             setLineSpacing(0f, preferences.getInt("reader_line_spacing_percent", 120).coerceIn(100, 180) / 100f)
             setPadding(0, 0, 0, dp(8))
         })
-        card.addView(caption(translationDisplayLabel()))
         val alreadyReadToday = verse.key in dailyReadKeys()
         val readStatus = caption(if (alreadyReadToday) "Read today ✓" else "Not marked read today")
         card.addView(readStatus)
@@ -2932,31 +2864,23 @@ class MainActivity : Activity() {
     }
 
     private fun buildStatsPage(page: LinearLayout) {
-        addPageTitle(page, "Journey", "Your private progress")
+        addPageTitle(page, "Reading progress", "")
         page.addView(gameProgressCard())
         val today = todayKey()
         val dailyCount = dailyReadKeys().size
         val questProgress = dailyCount.coerceAtMost(3)
-        val quest = addCard(page, "Today", "Read 3 ayahs")
-        quest.addView(gameQuestRow("Read 3 ayahs", "$questProgress / 3", questProgress >= 3, COLOR_GAME_PURPLE))
-        quest.addView(secondaryButton("Open Qur’an") { showTab(TAB_BROWSE) }, fullWidthParams())
-        val overallCount = preferences.getStringSet("read_ayah_keys", emptySet())?.size ?: 0
+        page.addView(statLine("Today", "$questProgress / 3 ayahs"), fullWidthParams())
         val activeSeconds = preferences.getLong("reading_seconds_total", 0L) +
             if (readingSessionStartedAt > 0L) ((System.currentTimeMillis() - readingSessionStartedAt).coerceAtLeast(0L) / 1000L) else 0L
-        val (currentStreak, bestStreak) = readingStreaks()
-        val card = addCard(page, "Progress", "Reading history")
-        card.addView(statLine("Distinct ayahs read", overallCount.toString()))
-        card.addView(statLine("Reading time", formatReadingTime(activeSeconds)))
-        card.addView(statLine("Current streak", "$currentStreak days"))
-        card.addView(statLine("Best streak", "$bestStreak days"))
-        card.addView(caption("A day counts when you mark one ayah as read."))
-        card.addView(textButton("Open the Qur’an") { showTab(TAB_BROWSE) }, fullWidthParams())
-
-        val badges = addCard(page, "Badges", "Milestones from your reading history")
-        badges.addView(gameBadgeRow(expanded = true))
-        badges.addView(caption("Only marked ayahs change reading progress."))
-
-        val prayerCard = addCard(page, "Prayer check-in", "Optional and stored on this phone")
+        val (_, bestStreak) = readingStreaks()
+        val details = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        details.addView(statLine("Reading time", formatReadingTime(activeSeconds)))
+        details.addView(statLine("Best streak", "$bestStreak days"))
+        details.addView(homeSectionLabel("Badges"), fullWidthParams())
+        details.addView(gameBadgeRow(expanded = false), fullWidthParams())
         val prayed = CheckBox(this).apply {
             text = "I prayed today"
             textSize = 15f
@@ -2967,16 +2891,20 @@ class MainActivity : Activity() {
         prayed.setOnCheckedChangeListener { _, checked ->
             preferences.edit().putBoolean("prayed_today_$today", checked).apply()
         }
-        prayerCard.addView(prayed)
-        prayerCard.addView(caption("Optional check-in · stored locally."))
-
-        val privacy = addCard(page, "Manage", "Reading history")
-        privacy.addView(secondaryButton("Clear reading history") {
+        details.addView(prayed)
+        details.addView(secondaryButton("Clear history") {
             AlertDialog.Builder(this).setTitle("Clear reading history?")
                 .setMessage("This removes ayah-read dates and accumulated reader time. Bookmarks, notes, and prayer check-ins stay.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Clear") { _, _ -> clearReadingStats(); showTab(TAB_STATS) }.show()
         }, fullWidthParams())
+        lateinit var detailsToggle: Button
+        detailsToggle = secondaryButton("Details") {
+            details.visibility = if (details.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            detailsToggle.text = if (details.visibility == View.VISIBLE) "Hide details" else "Details"
+        }
+        page.addView(detailsToggle, fullWidthParams())
+        page.addView(details, fullWidthParams())
     }
 
     private fun statLine(label: String, value: String): LinearLayout = LinearLayout(this).apply {
@@ -2994,12 +2922,15 @@ class MainActivity : Activity() {
     }
 
     private fun buildDuasPage(page: LinearLayout) {
-        addPageTitle(page, "Duas & Zikr", "Choose an occasion, then open the dua you need.")
-        val total = duas.size
+        addPageTitle(page, "Duas & Zikr", "")
         val categoryNames = duas.map { it.category }.distinct().sorted()
-        val searchCard = addCard(page, "Find a dua", "$total sourced supplications across ${categoryNames.size} occasions")
+        val searchCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(4), 0, dp(8))
+        }
+        page.addView(searchCard, fullWidthParams())
         val search = EditText(this).apply {
-            hint = "Search by occasion, Arabic, meaning, or source"
+            hint = "Search duas"
             setSingleLine(true)
             textSize = 15f
             inputType = InputType.TYPE_CLASS_TEXT
@@ -3026,7 +2957,6 @@ class MainActivity : Activity() {
         }
         val occasionButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         occasionScroll.addView(occasionButtons, ViewGroup.LayoutParams(-2, -2))
-        searchCard.addView(fieldLabel("Start with an occasion"))
         searchCard.addView(occasionScroll, fullWidthParams())
         searchCard.addView(results)
 
@@ -3084,7 +3014,6 @@ class MainActivity : Activity() {
                 results.addView(caption("No duas match. Try a shorter occasion or meaning."))
                 return
             }
-            results.addView(caption("${matches.size} duas · tap any row to read the Arabic, meaning, and source."))
             val grouped = matches.groupBy { it.category }.toSortedMap()
             grouped.forEach { (category, categoryDuas) ->
                 results.addView(homeSectionLabel(category), fullWidthParams())
@@ -3452,9 +3381,9 @@ class MainActivity : Activity() {
         val libraryKeys = saved + pinned + collectionKeys
         if (preferences.getString("library_filter", "all") in setOf("bookmarks", "pins")) preferences.edit().putString("library_filter", "all").putBoolean("library_saved_migration_v2", true).apply()
         val openCollection = preferences.getString("library_open_collection", null)
-        addPageTitle(page, "Library", "Saved ayahs and collections")
+        addPageTitle(page, "Library", "")
 
-        val overview = addCard(page, "Your ayahs", "On this phone")
+        val overview = addCard(page, "Your ayahs", "")
         overview.addView(caption("${saved.size} bookmarks · ${pinned.size} pins · ${collections.size} collections"))
         if (openCollection != null) overview.addView(textButton("All saved ayahs") {
             preferences.edit().remove("library_open_collection").putString("library_filter", "all").apply()
@@ -3467,15 +3396,18 @@ class MainActivity : Activity() {
             visibility = View.GONE
             setPadding(0, dp(4), 0, 0)
         }
+        val collectionHeader = horizontalActions()
         lateinit var collectionToggle: Button
         collectionToggle = secondaryButton("Collections · ${collections.size}") {
             collectionPanel.visibility = if (collectionPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
             collectionToggle.text = if (collectionPanel.visibility == View.VISIBLE) "Hide collections" else "Collections · ${collections.size}"
         }
-        overview.addView(collectionToggle, fullWidthParams())
+        collectionHeader.addView(collectionToggle, LinearLayout.LayoutParams(0, dp(48), 1f).apply { rightMargin = dp(6) })
+        collectionHeader.addView(ayahIconAction(R.drawable.ic_add, "New collection") { showCreateCollectionDialog() },
+            LinearLayout.LayoutParams(dp(48), dp(48)))
+        overview.addView(collectionHeader, fullWidthParams())
         overview.addView(collectionPanel, fullWidthParams())
-        collectionPanel.addView(primaryButton("New collection") { showCreateCollectionDialog() }, fullWidthParams())
-        if (collections.isEmpty()) collectionPanel.addView(caption("Create a folder for related ayahs."))
+        if (collections.isEmpty()) collectionPanel.addView(caption("No collections yet."))
         collections.keys.sorted().forEach { name ->
             val count = collections[name].orEmpty().size
             val row = horizontalActions()
@@ -3567,11 +3499,9 @@ class MainActivity : Activity() {
         }.sortedByDescending { preferences.getLong("recent_ayah_${it.key}", 0L) }
         val listTitle = if (openCollection == null) "Saved ayahs" else openCollection
         val listCard = addCard(page, listTitle, "${verses.size} ayahs")
-        listCard.addView(fieldLabel("Show"))
         listCard.addView(filterSpinner)
         if (verses.isEmpty()) {
             listCard.addView(caption(if (openCollection == null) "No saved ayahs yet. Save an ayah from the Qur’an reader." else "This collection is empty."))
-            listCard.addView(textButton("Open the Qur’an") { showTab(TAB_BROWSE) }, fullWidthParams())
         } else {
             val search = EditText(this).apply {
                 hint = "Search references, translations, notes, or tags"
@@ -3661,7 +3591,7 @@ class MainActivity : Activity() {
 
     private fun showAyahDetails(parent: LinearLayout, verse: CatalogAyah) {
         val category = VerseTopicFilters.category(activeTopic())
-        val detail = addCard(parent, verse.reference, if (category == null) "Ayah" else "Current topic: ${category.label}")
+        val detail = addCard(parent, verse.reference, "")
         detail.addView(TextView(this).apply {
             text = verse.arabic
             textSize = 26f
@@ -3678,7 +3608,6 @@ class MainActivity : Activity() {
             setPadding(dp(4), 0, dp(4), dp(12))
         })
         if (verse.transliteration.isNotBlank()) detail.addView(caption(verse.transliteration))
-        detail.addView(caption(translationDisplayLabel()))
         detail.addView(secondaryButton("Report a possible text or source issue") { reportTextIssue(verse) }, fullWidthParams())
         val actions = horizontalActions()
         val favoriteButton = secondaryButton(if (verse.key in favoriteKeys()) "♥ Saved" else "♡ Save") { }
