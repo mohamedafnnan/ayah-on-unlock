@@ -1,0 +1,8 @@
+# Build output
+build/
+.gradle/
+local.properties
+*.apk
+
+# Local audit render workspace (harness copy + full-res renders, ~500MB)
+.audit/
