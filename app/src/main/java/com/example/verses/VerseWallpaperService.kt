@@ -38,6 +38,8 @@ class VerseWallpaperService : WallpaperService() {
         private val wallpaperPreferences by lazy { getSharedPreferences("wallpaper_settings", MODE_PRIVATE) }
         private var translationPageIndex = 0
         private var translationPageCount = 1
+        private var tafsirPageIndex = 0
+        private var tafsirPageCount = 1
         private val settingsChangedRunnable = object : Runnable {
             override fun run() {
                 if (!visible) return
@@ -65,10 +67,15 @@ class VerseWallpaperService : WallpaperService() {
         private val carouselRunnable = object : Runnable {
             override fun run() {
                 if (!visible) return
-                if (translationPageCount > 1 && getSharedPreferences("wallpaper_settings", MODE_PRIVATE)
+                if ((translationPageCount > 1 || tafsirPageCount > 1) && getSharedPreferences("wallpaper_settings", MODE_PRIVATE)
                         .getBoolean("ayah_carousel", true)
                 ) {
-                    translationPageIndex = (translationPageIndex + 1) % translationPageCount
+                    if (translationPageCount > 1) {
+                        translationPageIndex = (translationPageIndex + 1) % translationPageCount
+                    }
+                    if (tafsirPageCount > 1) {
+                        tafsirPageIndex = (tafsirPageIndex + 1) % tafsirPageCount
+                    }
                     drawFrame()
                 } else {
                     scheduleCarouselAdvance()
@@ -287,7 +294,7 @@ class VerseWallpaperService : WallpaperService() {
 
         private fun scheduleCarouselAdvance() {
             handler.removeCallbacks(carouselRunnable)
-            if (visible && translationPageCount > 1 && getSharedPreferences("wallpaper_settings", MODE_PRIVATE)
+            if (visible && (translationPageCount > 1 || tafsirPageCount > 1) && getSharedPreferences("wallpaper_settings", MODE_PRIVATE)
                     .getBoolean("ayah_carousel", true)
             ) {
                 handler.postDelayed(carouselRunnable, CAROUSEL_PAGE_INTERVAL_MS)
@@ -333,6 +340,7 @@ class VerseWallpaperService : WallpaperService() {
 
             canvas.drawColor(background)
             translationPageCount = 1
+            tafsirPageCount = 1
             if (verse == null) return
             val requestedMalayalam = translationLanguage == "malayalam"
             val malayalamText = if (requestedMalayalam) {
@@ -412,8 +420,14 @@ class VerseWallpaperService : WallpaperService() {
                 val explanation = verse.tafsir.trim()
                 val contextPadding = 14f * scale
                 val explanationWidth = max(1f, safeWidth - contextPadding * 2f)
+                val tafsirPages = if (showContext && explanation.isNotBlank() && preferences.getBoolean("ayah_carousel", true)) {
+                    paginateText(explanation, explanationWidth, explanationPaint, CAROUSEL_LINES_PER_PAGE)
+                } else listOf(explanation)
+                tafsirPageCount = tafsirPages.size
+                if (tafsirPageIndex >= tafsirPageCount) tafsirPageIndex = 0
+                val tafsirText = tafsirPages[tafsirPageIndex]
                 val explanationLayout = if (showContext && explanation.isNotBlank()) {
-                    buildCenteredLayout(explanation, explanationWidth, explanationPaint, TextDirectionHeuristics.LTR)
+                    buildCenteredLayout(tafsirText, explanationWidth, explanationPaint, TextDirectionHeuristics.LTR)
                 } else null
                 val wordLayout = if (showWords) fitWordCards(verse.words, safeWidth, safeHeight, scale, primaryText, secondaryText) else null
                 val referenceText = "Surah ${verse.surah} · Ayah ${verse.ayah} · ${verse.surahMeaning}"
@@ -492,7 +506,6 @@ class VerseWallpaperService : WallpaperService() {
                 }
 
                 // Drop lower-priority optional content before reducing or losing either primary text block.
-                if (totalHeight() > safeHeight) includeContext = false
                 if (totalHeight() > safeHeight) includeWords = false
                 if (totalHeight() > safeHeight) includeReference = false
 
@@ -552,6 +565,12 @@ class VerseWallpaperService : WallpaperService() {
                         canvas.drawText("AYAH TAFSIR", safeLeft + contextPadding, y - themeLabelPaint.fontMetrics.top, themeLabelPaint)
                         y += themeLabelHeight + themeTextGap
                         drawLayoutAt(it, safeLeft + contextPadding)
+                        if (tafsirPages.size > 1) {
+                            y += 3f * scale
+                            canvas.drawText("TAFSIR  ${tafsirPageIndex + 1} / ${tafsirPages.size}", center,
+                                y - pageIndicatorPaint.fontMetrics.top, pageIndicatorPaint)
+                            y += pageIndicatorPaint.fontMetrics.bottom - pageIndicatorPaint.fontMetrics.top
+                        }
                     }
                     y = panelTop + contextPanelHeight
                 }
