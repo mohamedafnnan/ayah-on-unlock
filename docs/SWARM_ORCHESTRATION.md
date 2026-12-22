@@ -74,6 +74,33 @@
 1. `70d8612` `chore: establish redesign baseline and Phase 0 audit docs`
 2. `b6cbbc0` `build: add Gradle 8.7 wrapper for reproducible builds`
 3. `0a9d302` `ci: add JUnit baseline tests and religious data integrity script`
-4. `design: introduce unified Phase 1 design system, 4-tab IA, and offline attributions` *(Stage C)*
-5. `fix: harden backup privacy, prayer widget sizing, DND scheduling, and custom views` *(Stage C)*
-6. `test: add JVM unit tests, religious data integrity CI, and Phase 1 docs` *(Stage C)*
+4. `26b9812` `design: introduce unified Phase 1 design system, 4-tab IA, and offline attributions`
+5. `a39c51f` `fix: harden backup privacy, prayer widget sizing, DND scheduling, and custom views`
+6. `b897b2f` `test: add JVM unit tests, religious data integrity CI, and Phase 1 docs`
+
+---
+
+## 5. Waves 1–3 Swarm Execution Log (Phases 2–10 — COMPLETE 2026-12-22)
+
+**Branch:** `feature/ayah-on-unlock-redesign` (`main` untouched at `f30ece3`)
+
+| Wave | Member | Owned Files / Scope | Status | Board Ref |
+|---|---|---|---|---|
+| **Wave 1** | `core-data-dev` | Deleted `VerseService.kt` & `BootReceiver.kt`; created `QuranDataRepository.kt`, `SpacedRepetitionEngine.kt`, `UserDataStore.kt`, `NavigationBackStack.kt`, `BackupManager.kt`, and 3 JVM test suites (16 tests). | **Done** | `#36`, `#38` |
+| **Wave 1** | `wallpaper-widget-dev` | `VerseWallpaperService.kt` (async loading, all 5 dead toggles, overflow drop priority, `tafsirPageIndex` reset, `isPreview()` guard, preallocated `Paint`, punishment-only filter) & `VerseWidgetProvider.kt` (shared cache, `verse_widget_style`). | **Done** | `#37` |
+| **Wave 1** | `verifier` | Verified `32/32` tests, `0` lint errors / `76` warnings, `9/9` SHA-256 + `11/11` tokens; committed `913f9c6`, `c336aae`. | **Done** | `#40` |
+| **Wave 2** | `build-infra` | Added `android.useAndroidX=true` in `gradle.properties`; fixed `PrayerTimesCalculatorTest.kt` 1ms flake. | **Done** | `#44`, `#51` |
+| **Wave 2** | `audio-mem-dev` | `app/build.gradle.kts` (Media3 1.4.1 + Core KTX), `AndroidManifest.xml` (`INTERNET`, `FOREGROUND_SERVICE*`, `AudioPlaybackService`), `AudioCatalog.kt`, `AudioPlaybackService.kt`, `AudioDownloadManager.kt`, `MemorizationController.kt`, `AudioCatalogTest.kt` (8 tests), fixed 5 Media3 lint errors. | **Done** | `#45`, `#48`, `#53` |
+| **Wave 2** | `ui-redesign-dev` | `MainActivity.kt`, `UiMalayalam.kt` (deduped 12 dupes + 59 keys = 554 unique), `ReaderPanelHelper.kt`, `LibraryAndLearningHelper.kt` (async startup, back stack, Home, Reader 3 modes, Audio/Memorize UI, Library, Backup v2, Dictionary, Duas, Topics, Journey). | **Done** | `#46` |
+| **Wave 2** | `verifier` | Triaged 1 flaky test + 5 Media3 lint errors (`#50`), re-verified `40/40` tests, `0` lint errors / `170` warnings; committed `37fa0e0`, `7a5a1ab`, `2bb06ab`, `f6a8bae`. | **Done** | `#54` |
+| **Wave 3** | `build-infra` | Created `app/proguard-rules.pro` and enabled R8 `isMinifyEnabled = true` + `isShrinkResources = true` in `app/build.gradle.kts`. `assembleRelease`: `4,765,867` B (`56.3%` smaller than debug `10,914,418` B), `lintVitalRelease` 0 errors. | **Done** | `#56` |
+| **Wave 3** | `verifier` | Final `assembleDebug assembleRelease testDebugUnitTest lintDebug` (`BUILD SUCCESSFUL in 1m 51s`, `40/40` tests, `0` lint errors / `170` warnings), `verify_religious_data.py --check-attributions` PASS, updated docs + created `docs/RELEASE_CHECKLIST.md`, final `release:` commit. | **Done** | Final report |
+
+### Waves 1–3 Commit Sequence (after Phase 1)
+7. `913f9c6` `arch: add async QuranDataRepository, SQLite UserDataStore, SRS, BackStack, and BackupManager`
+8. `c336aae` `wallpaper: wire live wallpaper toggles, async loading, overflow fixes, and widget theming`
+9. `37fa0e0` `feature: add Media3 Surah audio recitation and offline download manager`
+10. `7a5a1ab` `feature: add Memorization Hifz workflow, spaced repetition, and Reader upgrades`
+11. `2bb06ab` `ui: redesign Home, Library, Backup v2, Dictionary, Duas, Topics, and Journey`
+12. `f6a8bae` `test: stabilize PrayerTimesCalculatorTest millisecond comparison`
+13. `release: add R8 rules, release build verification, and final Phase 9-10 documentation` *(Wave 3 final commit)*

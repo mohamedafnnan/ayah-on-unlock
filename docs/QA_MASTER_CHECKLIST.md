@@ -1,9 +1,21 @@
 # QA Master Checklist & Phase 0 Audit — Ayah on Unlock
 
-**Audit date:** 2026-12-22 (Updated post-Phase 1 Stage C verification)  
-**Branch / commit:** `feature/ayah-on-unlock-redesign` (Phase 0 baseline `f30ece3`; Phase 1 Stage C verified on top of `0a9d302`)  
-**Role:** `qa-sec-auditor` (Phase 0) / `verifier` (Phase 1 Stage C update)  
-**Execution note:** Phase 0 findings remain documented below for full audit traceability. Phase 1 Stage C added local JDK 17 + Android SDK 34 + Gradle 8.7 execution: `assembleDebug` PASS (`5,944,246` B), `testDebugUnitTest` PASS (**16/16**), `lintDebug` PASS (**0 errors, 77 warnings**), and `python scripts/verify_religious_data.py --check-attributions` PASS (**9/9 SHA-256, 11/11 attribution tokens**). On-device / emulator / TalkBack checks remain **Manual-only / Phase 2+**.
+**Audit date:** 2026-12-22 (Updated post-Wave 3 final verification)  
+**Branch / commit:** `feature/ayah-on-unlock-redesign` (Phase 0 baseline `f30ece3`; verified through Wave 3 on top of `f6a8bae`)  
+**Role:** `qa-sec-auditor` (Phase 0) / `verifier` (Phase 1–Wave 3 updates)  
+**Execution note:** Phase 0 findings remain documented below for full audit traceability. Final Wave 3 verification executed locally with JDK 17 + Android SDK 34 + Gradle 8.7: `assembleDebug` PASS (`10,914,418` B), `assembleRelease` R8 PASS (`4,765,867` B, `56.3%` smaller, `lintVitalRelease` 0 errors), `testDebugUnitTest` PASS (**40/40**), `lintDebug` PASS (**0 errors, 170 warnings**), and `python scripts/verify_religious_data.py --check-attributions` PASS (**9/9 SHA-256, 11/11 attribution tokens**). On-device / emulator / TalkBack / RTL / Perfetto checks remain **Manual-only / Unrun**.
+
+---
+
+## 0.1 Waves 1–3 Final Verified Delta (2026-12-22)
+
+- **Architecture & Dead Code (`PERF-01`, `PERF-08`):** Deleted orphaned `VerseService.kt` and `BootReceiver.kt` (`913f9c6`). Added shared async singleton `QuranDataRepository` (single background parse across app/wallpaper/widget), SQLite `UserDataStore` (`ayah_companion.db` v1 with separate `ayah_notes` table and idempotent legacy migration), pure-Kotlin `NavigationBackStack`, `SpacedRepetitionEngine` (SM-2), and `BackupManager` (schema v2, SHA-256, cache staging surviving process death, Merge vs Replace).
+- **Wallpaper & Widgets (`PERF-04`, `PERF-03` partial):** Wired all 5 dead wallpaper settings (`show_wallpaper_clock`, `time_numerals`, `wallpaper_text_scale`, `wallpaper_high_contrast`, `wallpaper_reduced_motion`), fixed Tafsir overflow drop order + indicator height, reset `tafsirPageIndex`, guarded `isPreview()`, preallocated `Paint` in `WordCardLayout`, and wired `verse_widget_style` in `VerseWidgetProvider` (`c336aae`).
+- **Audio, Memorization & Reader (`PERF-02`):** Added Media3 `1.4.1` (`ExoPlayer` + `Session`), `AudioCatalog`, `AudioPlaybackService` (`MediaSessionService`, Surah-level only — NO fabricated ayah timestamps), `AudioDownloadManager` (user-initiated `.part`→`.mp3`), `MemorizationController` (Hifz/SM-2 UI), and `ReaderPanelHelper` (Comfortable / 604-page Mushaf / Focus modes + Tafsir/WBW/ML footnotes/Source panels). Moved `shareVerseCardImage()` off the main thread with `try/finally` `bitmap.recycle()` and `malayalamTypeface`.
+- **Network Permissions Updated:** Added `INTERNET`, `FOREGROUND_SERVICE`, and `FOREGROUND_SERVICE_MEDIA_PLAYBACK` specifically for opt-in Media3 audio streaming/download; core Qur'an reading, wallpaper, widgets, prayer, Qibla, Hijri, and Duas remain 100% offline.
+- **Release Hardening (R8):** Added `app/proguard-rules.pro` and enabled `isMinifyEnabled = true` + `isShrinkResources = true` on `release` (`4,765,867` B unsigned APK vs `10,914,418` B debug APK — **`56.3%` smaller**).
+- **Malayalam & Unit Tests:** `UiMalayalam.kt` deduplicated (12 dupes removed, 59 entries added → 554 unique keys) + container `contentDescription` translation. **40/40 JVM unit tests PASS** (`AudioCatalogTest` 8, `BackupManagerTest` 6, `DesignTokensTest` 4, `NavigationBackStackTest` 4, `PrayerDndLogicTest` 5, `PrayerTimesCalculatorTest` 5, `QiblaDirectionTest` 2, `SpacedRepetitionEngineTest` 6).
+- **Remaining Honest Limitations:** Physical device / emulator / TalkBack / RTL / font-scaling / Perfetto runs unexecuted; `lintDebug` has `170` warnings (mostly `SetTextI18n` from programmatic Views); GitHub push pending user PAT; human P0 scholarly & licensing gates (`P0-1`, `P0-2`, `P0-4`, `P0-5`, reciter streaming terms) still open. See [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
 
 ---
 
