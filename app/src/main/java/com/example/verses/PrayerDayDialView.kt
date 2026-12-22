@@ -35,8 +35,10 @@ internal class PrayerDayDialView(context: Context) : View(context) {
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFF17231F.toInt()
         textAlign = Paint.Align.CENTER
-        typeface = android.graphics.Typeface.create("sans-serif-medium", 0)
+        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
     }
+
+    private val bounds = RectF()
 
     var events: List<PrayerEvent> = emptyList()
         set(value) { field = value; invalidate() }
@@ -45,12 +47,21 @@ internal class PrayerDayDialView(context: Context) : View(context) {
     var now: Date = Date()
         set(value) { field = value; invalidate() }
 
+    fun applyTheme(trackColor: Int, progressColor: Int, tickColor: Int, markerColor: Int, textColor: Int) {
+        trackPaint.color = trackColor
+        progressPaint.color = progressColor
+        tickPaint.color = tickColor
+        markerPaint.color = markerColor
+        textPaint.color = textColor
+        invalidate()
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val cx = width / 2f
         val cy = height / 2f
         val radius = max(1f, minOf(width, height) * 0.31f)
-        val bounds = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
+        bounds.set(cx - radius, cy - radius, cx + radius, cy + radius)
         canvas.drawCircle(cx, cy, radius, trackPaint)
 
         val first = events.minOfOrNull { it.time.time }

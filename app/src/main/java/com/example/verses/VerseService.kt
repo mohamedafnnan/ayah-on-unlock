@@ -1,5 +1,6 @@
 package com.example.verses
 
+import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -46,6 +47,8 @@ class VerseService : Service() {
         }
     }
 
+    // TODO(Phase 2): Orphaned unregistered service (PERF-08); pending user approval for removal.
+    @SuppressLint("ForegroundServiceType")
     override fun onCreate() {
         super.onCreate()
         wm = getSystemService(WindowManager::class.java)

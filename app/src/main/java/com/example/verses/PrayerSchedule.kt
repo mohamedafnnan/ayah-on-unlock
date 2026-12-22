@@ -148,6 +148,10 @@ internal object PrayerReminderScheduler {
             else -> soundChannelId(name, tone?.toString() ?: "silent")
         }
         if (Build.VERSION.SDK_INT >= 26) {
+            val channelPrefix = "prayer_${name.lowercase()}_"
+            manager.notificationChannels
+                .filter { it.id.startsWith(channelPrefix) && it.id != channel }
+                .forEach { manager.deleteNotificationChannel(it.id) }
             manager.createNotificationChannel(NotificationChannel(SILENT_CHANNEL, "Prayer reminders · silent", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "Silent prayer reminders"
                 setSound(null, null)
@@ -200,7 +204,7 @@ internal object PrayerReminderScheduler {
         val restore = PendingIntent.getBroadcast(context, RESTORE_REQUEST_CODE,
             Intent(context, PrayerReminderReceiver::class.java).setAction(ACTION_RESTORE_VOLUME),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).set(
+        (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).setAndAllowWhileIdle(
             AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 15_000L, restore)
     }
 
