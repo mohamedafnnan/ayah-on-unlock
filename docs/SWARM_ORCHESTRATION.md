@@ -52,12 +52,28 @@
 
 ---
 
-## 4. Phase 1 Swarm Allocation Plan (Pending Approval)
+## 4. Phase 1 Swarm Execution Log (COMPLETE — 2026-12-22)
 
-Once approved, switch implementation workers to **`workspace:"share"`** (isolated working copies) with strict non-overlapping file ownership, plus a dedicated **`verifier`** agent to review diffs, run integrity scripts, and execute builds/tests after JDK/SDK setup:
+**Branch:** `feature/ayah-on-unlock-redesign` (`main` untouched at `f30ece3`)  
+**Stages:** Stage A (Build/CI Infra) → Stage B (Parallel Design System & Prayer/Security) → Stage C (Verification, Lint Triage, Docs & Logical Commits)
 
-1. `build-infra` — Gradle wrapper, CI workflow, Python integrity CI suite, baseline unit test harness.
-2. `design-ui` — Design tokens, 4 themes + Light/Dark, typography fixes (`applyGeneralFont`, Malayalam font), 4-tab IA & About Sources/Licenses screen.
-3. `wallpaper-widgets` — `PrayerWidgetProvider` px/sp fix, `VerseWallpaperService` toggles/overflow fixes.
-4. `security-prayer` — `allowBackup`/extraction rules, `PrayerDndScheduler` Jumu'ah fix, `PrayerDndReceiver` interruption filter, `PrayerSchedule` exact restore.
-5. `verifier` — Independent diff review, Python dataset checksum verification, build/test execution.
+| Member | Stage | Owned Files / Scope | Status | Board Completion Ref |
+|---|---|---|---|---|
+| `build-infra` | A | JDK 17/SDK 34 setup, Gradle 8.7 wrapper (`gradlew`, `gradlew.bat`, `gradle/wrapper/*`), `app/build.gradle.kts`, `.github/workflows/build.yml`, `scripts/assets_manifest.sha256`, `scripts/verify_religious_data.py`, `PrayerTimesCalculatorTest.kt`, `QiblaDirectionTest.kt` | **Done** | `#19`, `#26` |
+| `design-system-dev` | B + lint fix | `DesignTokens.kt`, `DesignTokensTest.kt`, `styles.xml` (incl. `tools:targetApi="27"`), `values-v31/styles.xml`, `ic_home_topics.xml`, `MainActivity.kt` (4-tab IA, theme palettes, typography isolation, offline attributions, P1 fixes) | **Done** | `#24`, `#28` |
+| `prayer-sec-dev` | B + lint fixes | `AndroidManifest.xml` (`allowBackup="false"`, backup XML refs, `VIBRATE`), `backup_rules.xml`, `data_extraction_rules.xml`, `PrayerWidgetProvider.kt`, `PrayerDndScheduler.kt`, `PrayerSchedule.kt`, `PrayerDayDialView.kt`, `QiblaCompassView.kt`, `PrayerDndLogicTest.kt`, plus assigned lint suppressions on `VerseWallpaperService.kt` and `VerseService.kt` | **Done** | `#21`, `#23`, `#29`, `#31` |
+| `verifier` | C | Full `assembleDebug testDebugUnitTest lintDebug --no-daemon`, `verify_religious_data.py --check-attributions`, `assets/*` diff check, lint triage (`#27`), doc updates, 3 clean logical commits (`design:`, `fix:`, `test:`) | **Done** | Final Stage C report |
+| `monitor` | All | Stall monitoring (`swarm_monitor`) | Active | N/A |
+
+### Phase 1 Stage C Verification Summary
+- **Initial lint pass (`#27`):** `assembleDebug` PASS, `testDebugUnitTest` PASS (`16/16`), `lintDebug` FAILED with `11 errors, 77 warnings`. Dispatched exact errors to `@design-system-dev` (`styles.xml` x2) and `@prayer-sec-dev` (`PrayerDayDialView.kt` x2, `QiblaCompassView.kt` x2, `AndroidManifest.xml` `VIBRATE` x2, `VerseWallpaperService.kt` x1, `VerseService.kt` x2).
+- **Final Stage C pass:** `BUILD SUCCESSFUL in 1m 10s` — `assembleDebug` PASS (`5,944,246` B APK), `testDebugUnitTest` PASS (`16/16`), `lintDebug` PASS (`0 errors, 77 warnings`), `verify_religious_data.py --check-attributions` PASS (`9/9` SHA-256, `11/11` tokens), `app/src/main/assets/*` diff vs `main`: `0` changes.
+- **Note on `VerseService.kt`:** Retained intact (not deleted without user approval) with `@SuppressLint("ForegroundServiceType")` and `TODO(Phase 2)` marker per `#30`.
+
+### Phase 1 Commit Sequence (on `feature/ayah-on-unlock-redesign`)
+1. `70d8612` `chore: establish redesign baseline and Phase 0 audit docs`
+2. `b6cbbc0` `build: add Gradle 8.7 wrapper for reproducible builds`
+3. `0a9d302` `ci: add JUnit baseline tests and religious data integrity script`
+4. `design: introduce unified Phase 1 design system, 4-tab IA, and offline attributions` *(Stage C)*
+5. `fix: harden backup privacy, prayer widget sizing, DND scheduling, and custom views` *(Stage C)*
+6. `test: add JVM unit tests, religious data integrity CI, and Phase 1 docs` *(Stage C)*

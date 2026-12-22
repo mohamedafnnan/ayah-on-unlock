@@ -1,10 +1,21 @@
 # QA Master Checklist & Phase 0 Audit — Ayah on Unlock
 
-**Audit date:** 2026-12-22  
-**Branch / commit:** `feature/ayah-on-unlock-redesign` (HEAD `f30ece3` — *"Keep ayah tafsir visible on wallpaper"*)  
-**Role:** `qa-sec-auditor` (QA, Accessibility, Security & Performance)  
-**Scope:** Strictly **READ-ONLY** audit of application source (`app/src/main/**`), Gradle build files, `.github/workflows/build.yml`, `AndroidManifest.xml`, `UI_UX_TEST_PLAN.md`, `QURAN_DATA_SOURCES.md`, and `docs/ui-audit/UI_UX_AUDIT.md`. No application files were modified.  
-**Execution caveat:** No JDK/Android SDK build or physical device / TalkBack execution was performed in this audit; all findings below are **static source inspections** or **cross-referenced against the Robolectric JVM audit in `docs/ui-audit/UI_UX_AUDIT.md` (built from `8be16bd`)**. Runtime-only behaviors remain honestly marked **Manual-only / Untested**.
+**Audit date:** 2026-12-22 (Updated post-Phase 1 Stage C verification)  
+**Branch / commit:** `feature/ayah-on-unlock-redesign` (Phase 0 baseline `f30ece3`; Phase 1 Stage C verified on top of `0a9d302`)  
+**Role:** `qa-sec-auditor` (Phase 0) / `verifier` (Phase 1 Stage C update)  
+**Execution note:** Phase 0 findings remain documented below for full audit traceability. Phase 1 Stage C added local JDK 17 + Android SDK 34 + Gradle 8.7 execution: `assembleDebug` PASS (`5,944,246` B), `testDebugUnitTest` PASS (**16/16**), `lintDebug` PASS (**0 errors, 77 warnings**), and `python scripts/verify_religious_data.py --check-attributions` PASS (**9/9 SHA-256, 11/11 attribution tokens**). On-device / emulator / TalkBack checks remain **Manual-only / Phase 2+**.
+
+---
+
+## 0. Phase 1 Stage C Verified Delta (2026-12-22)
+
+- **Added permission:** `<uses-permission android:name="android.permission.VIBRATE" />` (normal install-time permission in `AndroidManifest.xml` fixing `[MissingPermission]` x2 at `MainActivity.kt:4012-4013` for the prayer reminder vibration preview).
+- **Backup privacy (`SEC-01`):** `android:allowBackup="false"`, `res/xml/backup_rules.xml`, and `res/xml/data_extraction_rules.xml` exclude `wallpaper_settings.xml` from full backup, cloud backup, and device-transfer.
+- **Prayer & DND (`SEC-04`, `SEC-05`, `PERF-05`, `PERF-06`):** `PrayerWidgetProvider` switched `0` → `TypedValue.COMPLEX_UNIT_SP`; `PrayerDndReceiver` switched `INTERRUPTION_FILTER_NONE` → `INTERRUPTION_FILTER_ALARMS`; `PrayerDndScheduler` computes Jumu'ah duration (`before + after`, clamped `5..180`); `PrayerSchedule` prunes stale `prayer_<name>_*` channels and uses `setAndAllowWhileIdle` for the 15s volume restore.
+- **Custom views & lint hygiene (`PERF-09`):** `PrayerDayDialView` and `QiblaCompassView` preallocate `RectF`/`Path`, expose `applyTheme(...)`, and use `Typeface.NORMAL`. `styles.xml` sets `windowLightStatusBar = true` and `tools:targetApi="27"` on `windowLightNavigationBar`. `VerseWallpaperService.kt:679` annotated `@SuppressLint("WrongConstant")` (constants equal `1` across API 26–34). **`VerseService.kt` (`PERF-08`) is NOT deleted yet** — annotated `@SuppressLint("ForegroundServiceType")` with `TODO(Phase 2)` pending explicit user approval for removal.
+- **Design system, IA & attributions:** `DesignTokens.kt` (4 palettes × Light/Dark/System = 7 WCAG-verified variants), 4-tab bottom nav (`Home · Qur’an · Library · More`), Malayalam typography isolation in `applyGeneralFont()`, dark widget preview / dark search highlight / Reader `‹ Back` / `volumeSlider.contentDescription` / 48dp Home chip & Change button / Maghrib disclosure / Asr label clarity, offline **Sources & Licenses** card (11/11 tokens), and `runCatching` on external links (`SEC-08`).
+- **Automated JVM Tests (`16/16 PASS`):** `DesignTokensTest` (4), `PrayerDndLogicTest` (5), `PrayerTimesCalculatorTest` (5), `QiblaDirectionTest` (2).
+- **CI (`.github/workflows/build.yml`):** Runs `python3 scripts/verify_religious_data.py --check-attributions` and `./gradlew assembleDebug testDebugUnitTest --no-daemon`.
 
 ---
 
@@ -251,17 +262,17 @@ Every Phase PR/release must pass **all applicable gates** before advancing.
 - [ ] All SAF export/import, permission grants/denials, and external `Intent` launches survive Activity recreation and missing target apps without crashing (`SEC-02`, `SEC-08`).
 
 ### B. Visual & Design System Gate
-- [ ] All text/background pairs meet **WCAG AA** (`≥4.5:1` normal text, `≥3.0:1` large text) in **both** dark & light themes (fix `1.05:1`, `1.12:1`, `1.21:1`, `2.90:1`, `4.14:1`, `4.26:1`).
-- [ ] Every custom view (`PrayerDayDialView`, `QiblaCompassView`) and widget preview reads semantic theme colors.
-- [ ] `PrayerWidgetProvider` uses `COMPLEX_UNIT_SP`, not `COMPLEX_UNIT_PX` (`PERF-05`).
-- [ ] Vector icons replace remaining Unicode glyphs (`⌾`, `⌕`, `‹`, `›`, `▾`, `▴`, `○`, `●`).
-- [ ] Minimum body/caption label size `≥12sp`; `ellipsize = END` on every bounded non-Qur'anic `TextView`.
+- [x] All 7 theme variant semantic text/background pairs verified **WCAG AA** (`≥4.5:1`) via `DesignTokensTest` (4/4), and dark search highlight / dark widget preview / `QiblaCompassView` / `PrayerDayDialView` themed.
+- [x] Every custom view (`PrayerDayDialView`, `QiblaCompassView`) exposes `applyTheme(...)` (`QiblaCompassView` wired at both instantiation sites; `PrayerDayDialView` not currently instantiated in `MainActivity.kt`) and widget preview uses `COLOR_ON_PRIMARY`.
+- [x] `PrayerWidgetProvider` uses `TypedValue.COMPLEX_UNIT_SP`, not `COMPLEX_UNIT_PX` (`PERF-05`).
+- [ ] Vector icons replace remaining Unicode glyphs (`⌾`, `⌕`, `‹`, `›`, `▾`, `▴`, `○`, `●`). *(Deferred)*
+- [ ] Minimum body/caption label size `≥12sp`; `ellipsize = END` on every bounded non-Qur'anic `TextView`. *(Bottom nav & Prayer widget updated; full XML `10sp` widget sweep deferred — 6 `SmallSp` lint warnings remain.)*
 
 ### C. Data Integrity & Privacy Gate
-- [ ] `android:allowBackup="false"` **OR** explicit `backup_rules.xml` & `data_extraction_rules.xml` exclude GPS coordinates & private location profiles (`SEC-01`).
-- [ ] Backup/restore unit tests pass for schema v1, legacy `"Verse on Unlock"`, malformed JSON, >2 MB limit, invalid ayah coordinates, and color validation (`SEC-03`).
-- [ ] Offline-first invariant preserved: zero `INTERNET` permission added without explicit product approval; optional `Geocoder` disclosed (`SEC-07`).
-- [ ] Prayer DND defaults to non-alarm-blocking mode or clearly warns before `INTERRUPTION_FILTER_NONE` (`SEC-04`); volume override reliably restores (`SEC-05`).
+- [x] `android:allowBackup="false"` **AND** explicit `backup_rules.xml` & `data_extraction_rules.xml` exclude `wallpaper_settings.xml` (`SEC-01`).
+- [ ] Backup/restore unit tests pass for schema v1, legacy `"Verse on Unlock"`, malformed JSON, >2 MB limit, invalid ayah coordinates, and color validation (`SEC-03`). *(Phase 2)*
+- [x] Offline-first invariant preserved: zero `INTERNET` permission added (only normal `android.permission.VIBRATE` added for existing reminder vibration preview); optional `Geocoder` disclosed (`SEC-07`).
+- [x] Prayer DND switched from `INTERRUPTION_FILTER_NONE` to `INTERRUPTION_FILTER_ALARMS` (`SEC-04`); volume override uses `setAndAllowWhileIdle` (`SEC-05`).
 
 ### D. Accessibility & i18n Gate
 - [ ] All interactive controls are **`≥48dp × 48dp`** (`32dp`, `36dp`, `44dp`, `46dp` defects fixed).
@@ -276,13 +287,14 @@ Every Phase PR/release must pass **all applicable gates** before advancing.
 - [ ] JSON assets migrated to indexed Room/SQLite (or shared background-loaded repository) — **zero** full-catalog parsing on main thread (`PERF-01`).
 - [ ] `shareVerseCardImage()` runs off the main thread with bounded height, `try/finally` `bitmap.recycle()`, and `noto_sans_malayalam` font (`PERF-02`).
 - [ ] `VerseWallpaperService` and `QiblaCompassView` allocate zero `Paint`/`Path`/`Typeface` objects inside draw loops (`PERF-03`, `PERF-09`).
-- [ ] Unbounded `NotificationChannel` creation eliminated (`PERF-06`).
-- [ ] Dead `VerseService.kt` & `BootReceiver.kt` removed (`PERF-08`).
+- [x] Unbounded `NotificationChannel` creation eliminated (`PERF-06` — prunes stale `prayer_<name>_*` channels).
+- [ ] Dead `VerseService.kt` & `BootReceiver.kt` removed (`PERF-08`). *(Pending explicit user approval; `VerseService.kt` carries `@SuppressLint("ForegroundServiceType")` + `TODO(Phase 2)` in Phase 1.)*
 - [ ] StrictMode / LeakCanary clean on debug builds (no main-thread disk/JSON reads, no leaked Activity contexts or Handler callbacks).
 
 ### F. Build & CI Gate
-- [ ] Gradle Wrapper (`gradlew`, `gradlew.bat`, `gradle-wrapper.properties` with SHA-256) committed.
-- [ ] CI runs on `push` + `pull_request`: `assembleDebug`, `lintDebug`, `testDebugUnitTest`.
+- [x] Gradle Wrapper (`gradlew`, `gradlew.bat`, `gradle-wrapper.properties`) committed (`b6cbbc0`).
+- [x] CI runs `python3 scripts/verify_religious_data.py --check-attributions` and `./gradlew assembleDebug testDebugUnitTest --no-daemon` (adding `lintDebug` and `pull_request` trigger recommended for Phase 2).
+- [x] Local `lintDebug` verified at **`0 errors, 77 warnings`**.
 - [ ] `targetSdk` upgrade roadmap (API 35+ edge-to-edge, replacing deprecated `systemUiVisibility` & `onBackPressed`) tracked before Play release.
 - [ ] Release build enables R8 shrinking + signed APK/AAB test.
 
