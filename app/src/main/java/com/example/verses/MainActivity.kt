@@ -89,25 +89,37 @@ class MainActivity : Activity() {
     private lateinit var navigationItems: LinearLayout
     private var activeTab = TAB_HOME
     private var readingSessionStartedAt = 0L
-    private val isDarkTheme: Boolean get() = preferences.getBoolean(PREF_DARK_THEME, true)
-    private val COLOR_BACKGROUND: Int get() = if (isDarkTheme) 0xFF101715.toInt() else 0xFFF4F6F1.toInt()
-    private val COLOR_SURFACE: Int get() = if (isDarkTheme) 0xFF18211E.toInt() else Color.WHITE
-    private val COLOR_SURFACE_ALT: Int get() = if (isDarkTheme) 0xFF202B27.toInt() else 0xFFF7FAF6.toInt()
-    private val COLOR_PRIMARY: Int get() = if (isDarkTheme) 0xFF286C50.toInt() else 0xFF123D35.toInt()
-    private val COLOR_GREEN: Int get() = selectedAccentColor()
-    private val COLOR_ACCENT: Int get() = selectedAccentColor()
-    private val COLOR_TEXT: Int get() = if (isDarkTheme) 0xFFEAF0EC.toInt() else 0xFF17231F.toInt()
-    private val COLOR_SECONDARY: Int get() = if (isDarkTheme) 0xFFB1BDB6.toInt() else 0xFF5B685F.toInt()
-    private val COLOR_BORDER: Int get() = if (isDarkTheme) 0xFF35433D.toInt() else 0xFFDCE4DC.toInt()
-    private val COLOR_SELECTED: Int get() = if (isDarkTheme) 0xFF293A33.toInt() else 0xFFE3F0E9.toInt()
-    private val COLOR_DISABLED: Int get() = if (isDarkTheme) 0xFF77857D.toInt() else COLOR_BORDER
-    private val COLOR_GAME_PURPLE: Int get() = if (isDarkTheme) 0xFFC7A6FF.toInt() else 0xFF6941C6.toInt()
-    private val COLOR_GAME_GOLD: Int get() = if (isDarkTheme) 0xFFFFD27D.toInt() else 0xFFB56B00.toInt()
-
-    private fun selectedAccentColor(): Int = preferences.getInt(
-        PREF_ACCENT_COLOR,
-        if (isDarkTheme) 0xFF89D5B5.toInt() else 0xFF123D35.toInt()
-    )
+    private val resolvedTheme: DesignTokens.ResolvedTheme
+        get() {
+            val systemNight = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+                android.content.res.Configuration.UI_MODE_NIGHT_YES
+            val legacyDark = if (preferences.contains(PREF_DARK_THEME)) preferences.getBoolean(PREF_DARK_THEME, true) else null
+            return DesignTokens.resolve(
+                paletteKey = preferences.getString(DesignTokens.PREF_THEME_PALETTE, null),
+                modeKey = preferences.getString(DesignTokens.PREF_THEME_MODE, null),
+                systemNight = systemNight,
+                legacyDarkPref = legacyDark
+            )
+        }
+    private val themeColors: DesignTokens.ThemeColors get() = resolvedTheme.colors
+    private val isDarkTheme: Boolean get() = resolvedTheme.isDark
+    private val COLOR_BACKGROUND: Int get() = themeColors.bgCanvas
+    private val COLOR_SURFACE: Int get() = themeColors.surfaceCard
+    private val COLOR_SURFACE_ALT: Int get() = themeColors.surfaceElevated
+    private val COLOR_PRIMARY: Int get() = themeColors.primary
+    private val COLOR_ON_PRIMARY: Int get() = themeColors.onPrimary
+    private val COLOR_GREEN: Int get() = themeColors.accent
+    private val COLOR_ACCENT: Int get() = themeColors.accent
+    private val COLOR_TEXT: Int get() = themeColors.textPrimary
+    private val COLOR_SECONDARY: Int get() = themeColors.textSecondary
+    private val COLOR_BORDER: Int get() = themeColors.borderSubtle
+    private val COLOR_SELECTED: Int get() = themeColors.surfaceSelected
+    private val COLOR_DISABLED: Int get() = themeColors.textMuted
+    private val COLOR_GAME_PURPLE: Int get() = themeColors.accent
+    private val COLOR_GAME_GOLD: Int get() = themeColors.accentWarm
+    private val malayalamTypeface: Typeface? by lazy {
+        runCatching { resources.getFont(R.font.noto_sans_malayalam) }.getOrNull()
+    }
     private val locationHandler = Handler(Looper.getMainLooper())
     private var pendingLocationListener: LocationListener? = null
     private var locationTimeout: Runnable? = null
@@ -145,13 +157,27 @@ class MainActivity : Activity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        if (preferences.getBoolean(PREF_DARK_THEME, true)) setTheme(R.style.AppTheme_Dark)
+        val currentTheme = resolvedTheme
+        setTheme(if (currentTheme.isDark) R.style.AppTheme_Dark else R.style.AppTheme)
         super.onCreate(savedInstanceState)
-        window.statusBarColor = if (isDarkTheme) COLOR_BACKGROUND else COLOR_PRIMARY
-        window.navigationBarColor = COLOR_SURFACE
-        window.decorView.systemUiVisibility = if (!isDarkTheme && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-        } else View.SYSTEM_UI_FLAG_VISIBLE
+        window.statusBarColor = currentTheme.colors.bgCanvas
+        window.navigationBarColor = currentTheme.colors.surfaceCard
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val appearance = if (!currentTheme.isDark) {
+                android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                    android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            } else 0
+            window.insetsController?.setSystemBarsAppearance(
+                appearance,
+                android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                    android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = if (!currentTheme.isDark) {
+                View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            } else View.SYSTEM_UI_FLAG_VISIBLE
+        }
 
         rootView = FrameLayout(this).apply { setBackgroundColor(COLOR_BACKGROUND) }
         val appContent = LinearLayout(this).apply {
@@ -347,10 +373,10 @@ class MainActivity : Activity() {
         currentScrollView = scroll
         val restoredScroll = if (restoreSavedScroll) preferences.getInt("tab_scroll_$activeTab", 0) else 0
         scroll.post { scroll.scrollTo(0, restoredScroll.coerceAtLeast(0)) }
-        applyGeneralFont(pageHost)
-        applyGeneralFont(navigationItems)
         applyUiLocalization(pageHost)
         applyUiLocalization(navigationItems)
+        applyGeneralFont(pageHost)
+        applyGeneralFont(navigationItems)
     }
 
     private fun saveCurrentScrollPosition() {
@@ -358,7 +384,13 @@ class MainActivity : Activity() {
         preferences.edit().putInt("tab_scroll_$activeTab", scroll.scrollY.coerceAtLeast(0)).apply()
     }
 
-    private fun navigationHeight(): Int = dp(if (resources.configuration.fontScale >= 1.3f) 80 else 64)
+    private fun navigationHeight(): Int = dp(
+        when {
+            resources.configuration.fontScale >= 1.3f -> 80
+            resources.configuration.fontScale >= 1.15f -> 72
+            else -> 64
+        }
+    )
 
     private fun showUndoBanner(message: String, undo: () -> Unit) {
         undoBanner?.let { rootView.removeView(it) }
@@ -432,53 +464,55 @@ class MainActivity : Activity() {
         val tabs = listOf(
             TAB_HOME to "Home",
             TAB_BROWSE to "Qur’an",
-            TAB_DUAS to "Duas",
-            TAB_PRAYER to "Prayer",
             TAB_SAVED to "Library",
-            TAB_MORE to "Personalize"
+            TAB_MORE to "More"
         )
         val icons = mapOf(
             TAB_HOME to R.drawable.ic_nav_home,
             TAB_BROWSE to R.drawable.ic_nav_quran,
-            TAB_DUAS to R.drawable.ic_home_dua,
-            TAB_PRAYER to R.drawable.ic_home_prayer,
             TAB_SAVED to R.drawable.ic_nav_library,
             TAB_MORE to R.drawable.ic_nav_more
         )
         navigationItems.removeAllViews()
         tabs.forEach { (tab, label) ->
             val selected = primaryDestinationFor(activeTab) == tab
+            val activeTint = if (isDarkTheme) COLOR_ACCENT else COLOR_PRIMARY
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                background = rippleRounded(if (selected) COLOR_SURFACE_ALT else COLOR_SURFACE, 14, if (selected) COLOR_BORDER else null)
+                background = rippleRounded(Color.TRANSPARENT, DesignRadius.MD, null)
                 minimumHeight = navigationHeight()
                 isFocusable = true
                 isClickable = true
                 isSelected = selected
                 contentDescription = if (selected) "$label selected" else "Open $label"
                 setOnClickListener { showTab(tab) }
-                addView(ImageView(this@MainActivity).apply {
-                    setImageResource(icons.getValue(tab))
-                    imageTintList = android.content.res.ColorStateList.valueOf(if (selected) COLOR_GREEN else COLOR_SECONDARY)
-                    contentDescription = null
-                }, LinearLayout.LayoutParams(dp(24), dp(24)).apply { topMargin = dp(6) })
+                val iconPill = FrameLayout(this@MainActivity).apply {
+                    background = if (selected) rounded(COLOR_SELECTED, DesignRadius.FULL, null) else null
+                    addView(ImageView(this@MainActivity).apply {
+                        setImageResource(icons.getValue(tab))
+                        imageTintList = android.content.res.ColorStateList.valueOf(if (selected) activeTint else COLOR_SECONDARY)
+                        contentDescription = null
+                    }, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+                }
+                addView(iconPill, LinearLayout.LayoutParams(dp(56), dp(32)).apply { topMargin = dp(6) })
                 addView(TextView(this@MainActivity).apply {
                     text = label
-                    textSize = 11f
-                    maxLines = 2
+                    textSize = 12f
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
                     gravity = Gravity.CENTER
                     typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                    setTextColor(if (selected) COLOR_GREEN else COLOR_SECONDARY)
-                    setPadding(0, dp(2), 0, dp(4))
-                }, LinearLayout.LayoutParams(-1, 0, 1f))
+                    setTextColor(if (selected) activeTint else COLOR_SECONDARY)
+                    setPadding(dp(2), dp(2), dp(2), dp(6))
+                }, LinearLayout.LayoutParams(-1, -2))
             }
             navigationItems.addView(item, LinearLayout.LayoutParams(0, navigationHeight(), 1f))
         }
     }
 
     private fun isPrimaryDestination(tab: String): Boolean = when (tab) {
-        TAB_HOME, TAB_BROWSE, TAB_DUAS, TAB_PRAYER, TAB_SAVED, TAB_MORE -> true
+        TAB_HOME, TAB_BROWSE, TAB_SAVED, TAB_MORE -> true
         else -> false
     }
 
@@ -502,8 +536,8 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(0, -2, 1f))
         header.addView(secondaryButton("⌾  $location") { showTab(TAB_PRAYER) }.apply {
             textSize = 13f
-            minHeight = dp(44)
-            minimumHeight = dp(44)
+            minHeight = dp(48)
+            minimumHeight = dp(48)
             setPadding(dp(12), 0, dp(12), 0)
             contentDescription = "Prayer location: $location. Open Prayer times to change it."
         })
@@ -650,7 +684,7 @@ class MainActivity : Activity() {
         val tiles = listOf(
             Triple("Qur’an", R.drawable.ic_nav_quran) { showTab(TAB_BROWSE) },
             Triple("Dua & Zikr", R.drawable.ic_home_dua) { showTab(TAB_DUAS) },
-            Triple("Qibla", R.drawable.ic_home_prayer) { showTab(TAB_PRAYER) },
+            Triple("Qibla", R.drawable.ic_home_prayer) { showTab(TAB_QIBLA) },
             Triple("Calendar", R.drawable.ic_home_calendar) { showTab(TAB_CALENDAR) },
             Triple("Topics", R.drawable.ic_home_topics) { showTab(TAB_TOPICS) },
             Triple("Dictionary", R.drawable.ic_home_dictionary) { showTab(TAB_DICTIONARY) }
@@ -830,7 +864,7 @@ class MainActivity : Activity() {
         val (streak, _) = readingStreaks()
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = rounded(if (isDarkTheme) 0xFF27213A.toInt() else 0xFFF0EBFF.toInt(), 18, COLOR_GAME_PURPLE)
+            background = rounded(COLOR_SELECTED, DesignRadius.LG, COLOR_GAME_PURPLE)
             setPadding(dp(16), dp(12), dp(16), dp(12))
             elevation = dp(1).toFloat()
         }
@@ -853,14 +887,14 @@ class MainActivity : Activity() {
             max = 100
             progress = intoLevel
             progressTintList = android.content.res.ColorStateList.valueOf(COLOR_GAME_PURPLE)
-            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(if (isDarkTheme) 0xFF46395F.toInt() else 0xFFD8CCF5.toInt())
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(COLOR_BORDER)
             contentDescription = "$intoLevel of 100 XP toward level ${level + 1}"
         }
         card.addView(bar, LinearLayout.LayoutParams(-1, dp(10)).apply { topMargin = dp(8); bottomMargin = dp(4) })
         card.addView(TextView(this).apply {
             text = "$intoLevel / 100 XP to Level ${level + 1} · ${totalReadAyahs()} ayahs read"
             textSize = 12f
-            setTextColor(if (isDarkTheme) 0xFFE5DDF5.toInt() else 0xFF4D3A78.toInt())
+            setTextColor(COLOR_TEXT)
         })
         return card
     }
@@ -967,10 +1001,10 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(dp(16), dp(16), dp(16), dp(16))
             background = rounded(if (dark) COLOR_PRIMARY else COLOR_SURFACE_ALT, 18, if (dark) null else COLOR_BORDER)
-            addView(TextView(this@MainActivity).apply { text = heading; textSize = 11f; letterSpacing = 0.08f; gravity = Gravity.CENTER; setTextColor(if (dark) 0xFFC8D9D0.toInt() else COLOR_ACCENT) })
-            addView(TextView(this@MainActivity).apply { text = title; textSize = if (prayer) 23f else 20f; gravity = Gravity.CENTER; typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); setTextColor(if (dark) Color.WHITE else COLOR_GREEN); setPadding(0, dp(6), 0, dp(4)) })
-            addView(TextView(this@MainActivity).apply { text = detail; textSize = 13f; gravity = Gravity.CENTER; setTextColor(if (dark) COLOR_BACKGROUND else COLOR_TEXT); setLineSpacing(0f, 1.1f) })
-            addView(TextView(this@MainActivity).apply { text = footer; textSize = 11f; gravity = Gravity.CENTER; setTextColor(if (dark) 0xFFC8D9D0.toInt() else COLOR_SECONDARY); setPadding(0, dp(8), 0, 0) })
+            addView(TextView(this@MainActivity).apply { text = heading; textSize = 12f; letterSpacing = 0.08f; gravity = Gravity.CENTER; setTextColor(if (dark) COLOR_ON_PRIMARY else COLOR_ACCENT) })
+            addView(TextView(this@MainActivity).apply { text = title; textSize = if (prayer) 23f else 20f; gravity = Gravity.CENTER; typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); setTextColor(if (dark) COLOR_ON_PRIMARY else COLOR_PRIMARY); setPadding(0, dp(6), 0, dp(4)) })
+            addView(TextView(this@MainActivity).apply { text = detail; textSize = 13f; gravity = Gravity.CENTER; setTextColor(if (dark) COLOR_ON_PRIMARY else COLOR_TEXT); setLineSpacing(0f, 1.1f) })
+            addView(TextView(this@MainActivity).apply { text = footer; textSize = 12f; gravity = Gravity.CENTER; setTextColor(if (dark) COLOR_ON_PRIMARY else COLOR_SECONDARY); setPadding(0, dp(8), 0, 0) })
         }.also { it.layoutParams = LinearLayout.LayoutParams(-1, dp(if (prayer) 150 else 180)).apply { topMargin = dp(8); bottomMargin = dp(8) } }
     }
 
@@ -1091,11 +1125,11 @@ class MainActivity : Activity() {
         contentPanel.addView(settingToggle("Arabic verse", "show_arabic", true))
         contentPanel.addView(settingToggle("Ayah translation", "show_translation", true))
         contentPanel.addView(settingToggle("Word-by-word cards", "show_words", true))
-        contentPanel.addView(settingToggle("Surah-wide context", "show_context", true))
+        contentPanel.addView(settingToggle("Ayah tafsir (English Mukhtasar)", "show_context", true))
         contentPanel.addView(settingToggle("Surah and ayah reference", "show_reference", true))
         contentPanel.addView(settingToggle("Minimal layout", "minimal_layout", false))
         contentPanel.addView(settingToggle("Auto-page long translations", "ayah_carousel", true))
-        workspace.addView(wallpaperControlRow("◈", "Content", "Arabic, translation, context, and reference") { toggleWallpaperPanel(contentPanel) })
+        workspace.addView(wallpaperControlRow("◈", "Content", "Arabic, translation, tafsir, and reference") { toggleWallpaperPanel(contentPanel) })
         workspace.addView(contentPanel, fullWidthParams())
 
         val appearancePanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; setPadding(dp(12), dp(4), dp(12), dp(8)); background = rounded(COLOR_SURFACE_ALT, 10, null) }
@@ -1153,22 +1187,6 @@ class MainActivity : Activity() {
         parent.addView(caption("Text contrast follows the background automatically."))
     }
 
-    private fun accentColorPicker(): LinearLayout {
-        val container = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        row.addView(TextView(this@MainActivity).apply { text = "Accent"; textSize = 14f; setTextColor(COLOR_SECONDARY) }, LinearLayout.LayoutParams(0, dp(48), 1f))
-        row.addView(colorChip(selectedAccentColor(), "Current app accent") { showCustomAccentDialog() }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { leftMargin = dp(6) })
-        row.addView(textButton("Choose") { showCustomAccentDialog() }, LinearLayout.LayoutParams(dp(82), dp(48)))
-        container.addView(row)
-        val swatches = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        listOf("#89D5B5", "#E6BA77", "#A8C7FA", "#D6A6E8", "#F29B8F", "#D5D88B").mapNotNull { AppearanceColors.parseHex(it) }.forEach { color ->
-            swatches.addView(colorChip(color, "Use ${AppearanceColors.toHex(color)} app accent") { applyAccentColor(color) }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { rightMargin = dp(8) })
-        }
-        container.addView(swatches, fullWidthParams())
-        container.addView(caption("The accent updates buttons, icons, highlights, and selected navigation."))
-        return container
-    }
-
     private fun colorChip(color: Int, description: String, onClick: () -> Unit): TextView = TextView(this).apply {
         text = ""
         background = rippleRounded(color, 21, if (color == COLOR_BACKGROUND) COLOR_BORDER else null, 0x33444444)
@@ -1176,10 +1194,6 @@ class MainActivity : Activity() {
         isFocusable = true
         contentDescription = description
         setOnClickListener { onClick() }
-    }
-
-    private fun showCustomAccentDialog() {
-        showHexColorDialog("App accent color", AppearanceColors.toHex(selectedAccentColor())) { applyAccentColor(it) }
     }
 
     private fun showCustomWallpaperColorDialog() {
@@ -1205,37 +1219,147 @@ class MainActivity : Activity() {
             }.show()
     }
 
-    private fun applyAccentColor(color: Int) {
-        preferences.edit().putInt(PREF_ACCENT_COLOR, color).apply()
-        recreate()
-    }
     private fun applyStandardWallpaperColor(standard: AppearanceColors.StandardColor) {
         preferences.edit().putString(AppearanceColors.PRESET_KEY, standard.key).remove(AppearanceColors.PREFERENCE_KEY)
             .putString("theme", if (AppearanceColors.isLight(standard.color)) "white" else "black").putBoolean("force_refresh", true).apply()
         showTab(TAB_WALLPAPER)
     }
     private fun buildMorePage(page: LinearLayout) {
-        addPageTitle(page, "Personalize", "Display, language, and app tools")
-        page.addView(compactRouteRow("Wallpaper & appearance", "Verse display, color, and style", TAB_WALLPAPER), fullWidthParams())
-        page.addView(compactRouteRow("Widgets", "Home-screen verse and prayer", TAB_WIDGETS), fullWidthParams())
-        page.addView(compactRouteRow("Language", "Interface and Qur’an translation", TAB_ABOUT) { showTab(TAB_MORE) }, fullWidthParams())
-        val language = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
-        language.addView(fieldLabel("Interface language"))
-        language.addView(interfaceLanguageSpinner(), fullWidthParams())
-        language.addView(fieldLabel("Qur’an translation"))
-        language.addView(translationLanguageSpinner { showTab(TAB_MORE) }, fullWidthParams())
-        page.addView(language, fullWidthParams())
-        page.findViewWithTag<View>("more_language_row")?.setOnClickListener { language.visibility = if (language.visibility == View.VISIBLE) View.GONE else View.VISIBLE }
+        addPageTitle(page, "More", "Tools, prayer, and appearance")
 
-        page.addView(compactSectionLabel("More tools"), fullWidthParams())
-        page.addView(compactRouteRow("Reading progress", "Goals, streaks, and badges", TAB_STATS), fullWidthParams())
-        page.addView(compactRouteRow("Topics", "Browse related ayahs", TAB_TOPICS), fullWidthParams())
-        page.addView(compactRouteRow("Dictionary", "Arabic words and glosses", TAB_DICTIONARY), fullWidthParams())
-        page.addView(compactRouteRow("Calendar", "Hijri dates and observances", TAB_CALENDAR), fullWidthParams())
+        fun groupedCard(title: String, builder: (LinearLayout) -> Unit) {
+            page.addView(compactSectionLabel(title), fullWidthParams())
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = rounded(COLOR_SURFACE, DesignRadius.LG, COLOR_BORDER)
+                setPadding(dp(8), dp(6), dp(8), dp(6))
+            }
+            builder(card)
+            page.addView(card, fullWidthParams())
+        }
 
-        page.addView(compactSectionLabel("About"), fullWidthParams())
-        page.addView(compactRouteRow("Backup", "Export or import saved data", TAB_BACKUP), fullWidthParams())
-        page.addView(compactRouteRow("About Ayah on Unlock", "Sources and credits", TAB_ABOUT), fullWidthParams())
+        fun addGroupedRoute(card: LinearLayout, title: String, detail: String, route: String, showDivider: Boolean = true) {
+            if (showDivider && card.childCount > 0) {
+                card.addView(View(this).apply { setBackgroundColor(COLOR_BORDER) },
+                    LinearLayout.LayoutParams(-1, dp(1)).apply { marginStart = dp(10); marginEnd = dp(10) })
+            }
+            card.addView(compactRouteRow(title, detail, route), fullWidthParams())
+        }
+
+        groupedCard("Journey") { card ->
+            addGroupedRoute(card, "Reading progress", "Goals, streaks, and badges", TAB_STATS, showDivider = false)
+        }
+
+        groupedCard("Read & Reflect") { card ->
+            addGroupedRoute(card, "Topics", "Browse related ayahs", TAB_TOPICS)
+            addGroupedRoute(card, "Dictionary", "Arabic words and glosses", TAB_DICTIONARY)
+            addGroupedRoute(card, "Duas & Zikr", "Curated supplications and sources", TAB_DUAS)
+            addGroupedRoute(card, "Calendar", "Hijri dates and observances", TAB_CALENDAR)
+        }
+
+        groupedCard("Prayer") { card ->
+            addGroupedRoute(card, "Prayer times", "Schedule, reminders, and settings", TAB_PRAYER)
+            addGroupedRoute(card, "Qibla compass", "Direction from your saved location", TAB_QIBLA)
+        }
+
+        page.addView(compactSectionLabel("Personalize"), fullWidthParams())
+
+        val appearanceCard = addCard(page, "Appearance", "Choose light or dark mode and reading palette.", showSubtitleInline = true)
+        appearanceCard.addView(fieldLabel("Theme mode"))
+        val activeMode = resolvedTheme.mode
+        val modeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        DesignTokens.AppThemeMode.values().forEachIndexed { index, mode ->
+            val selected = activeMode == mode
+            val chip = Button(this).apply {
+                text = mode.label
+                isAllCaps = false
+                textSize = 13f
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setTextColor(if (selected) COLOR_ON_PRIMARY else COLOR_TEXT)
+                background = rippleRounded(
+                    if (selected) COLOR_PRIMARY else COLOR_SURFACE_ALT,
+                    DesignRadius.SM,
+                    if (selected) COLOR_PRIMARY else COLOR_BORDER
+                )
+                minHeight = dp(48)
+                minimumHeight = dp(48)
+                contentDescription = "Theme mode: ${mode.label}${if (selected) ", selected" else ""}"
+                setOnClickListener {
+                    if (preferences.getString(DesignTokens.PREF_THEME_MODE, null) != mode.key) {
+                        preferences.edit().putString(DesignTokens.PREF_THEME_MODE, mode.key).apply()
+                        recreate()
+                    }
+                }
+            }
+            modeRow.addView(chip, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                if (index > 0) marginStart = dp(6)
+            })
+        }
+        appearanceCard.addView(modeRow, fullWidthParams())
+
+        appearanceCard.addView(fieldLabel("Theme palette"))
+        val activePalette = resolvedTheme.palette
+        val paletteGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        DesignTokens.AppThemePalette.values().toList().chunked(2).forEach { pair ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            pair.forEachIndexed { index, palette ->
+                val selected = activePalette == palette
+                val chip = Button(this).apply {
+                    text = palette.label
+                    isAllCaps = false
+                    textSize = 13f
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    setTextColor(if (selected) COLOR_ON_PRIMARY else COLOR_TEXT)
+                    background = rippleRounded(
+                        if (selected) COLOR_PRIMARY else COLOR_SURFACE_ALT,
+                        DesignRadius.SM,
+                        if (selected) COLOR_PRIMARY else COLOR_BORDER
+                    )
+                    minHeight = dp(48)
+                    minimumHeight = dp(48)
+                    contentDescription = "Theme palette: ${palette.label}${if (selected) ", selected" else ""}"
+                    setOnClickListener {
+                        val editor = preferences.edit().putString(DesignTokens.PREF_THEME_PALETTE, palette.key)
+                        if (palette.darkOnly && resolvedTheme.mode == DesignTokens.AppThemeMode.LIGHT) {
+                            editor.putString(DesignTokens.PREF_THEME_MODE, DesignTokens.AppThemeMode.DARK.key)
+                        }
+                        editor.apply()
+                        recreate()
+                    }
+                }
+                row.addView(chip, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                    if (index > 0) marginStart = dp(6)
+                })
+            }
+            paletteGrid.addView(row, fullWidthParams().apply { topMargin = dp(4) })
+        }
+        appearanceCard.addView(paletteGrid, fullWidthParams())
+        appearanceCard.addView(caption("Midnight is dark-only; it pairs with Contemporary Light when following system light mode."))
+
+        val languageCard = addCard(page, "Language", "Interface labels and Qur’an translation are configured separately.", showSubtitleInline = true)
+        languageCard.addView(fieldLabel("Interface language"))
+        languageCard.addView(interfaceLanguageSpinner(), fullWidthParams())
+        languageCard.addView(caption("Malayalam interface covers common labels; some screens remain in English."))
+        languageCard.addView(fieldLabel("Qur’an translation"))
+        languageCard.addView(translationLanguageSpinner { showTab(TAB_MORE) }, fullWidthParams())
+
+        val displayCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(COLOR_SURFACE, DesignRadius.LG, COLOR_BORDER)
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+        }
+        addGroupedRoute(displayCard, "Wallpaper", "Live ayah display, rotation, and style", TAB_WALLPAPER)
+        addGroupedRoute(displayCard, "Widgets", "Home-screen verse and prayer widgets", TAB_WIDGETS)
+        page.addView(displayCard, fullWidthParams())
+
+        groupedCard("About & Data") { card ->
+            addGroupedRoute(card, "Backup", "Export or import saved data", TAB_BACKUP)
+            addGroupedRoute(card, "About Ayah on Unlock", "Sources, licenses, and credits", TAB_ABOUT)
+        }
     }
 
     private fun compactSectionLabel(label: String): TextView = TextView(this).apply {
@@ -1248,47 +1372,38 @@ class MainActivity : Activity() {
     }
 
     private fun compactRouteRow(title: String, detail: String, route: String, onClick: (() -> Unit)? = null): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
+        orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        background = rippleRounded(Color.TRANSPARENT, 10, null, if (isDarkTheme) 0x332A6B5A else 0x222A6B5A)
+        minimumHeight = dp(58)
+        background = rippleRounded(Color.TRANSPARENT, DesignRadius.SM, null, if (isDarkTheme) 0x332A6B5A else 0x222A6B5A)
         isClickable = true
         isFocusable = true
         setPadding(dp(10), dp(8), dp(8), dp(8))
-        tag = if (title == "Language") "more_language_row" else null
         setOnClickListener { (onClick ?: { showTab(route) })() }
-        addView(TextView(this@MainActivity).apply {
-            text = title
-            textSize = 16f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setTextColor(COLOR_TEXT)
-        })
-        addView(TextView(this@MainActivity).apply {
-            text = detail
-            textSize = 13f
-            setTextColor(COLOR_SECONDARY)
-            setPadding(0, dp(2), 0, 0)
-        })
-    }
-
-    private fun moreRoute(parent: LinearLayout, title: String, description: String, route: String) {
-        val inMalayalam = preferences.getString("interface_language", "en") == "ml"
-        val displayTitle = if (inMalayalam) UiMalayalam.translate(title) else title
-        val displayDescription = if (inMalayalam) UiMalayalam.translate(description) else description
-        val label = "$displayTitle\n$displayDescription"
-        val button = textButton(label) { showTab(route) }
-        val descriptionStart = displayTitle.length + 1
-        val styledLabel = android.text.SpannableString(label).apply {
-            setSpan(android.text.style.StyleSpan(Typeface.BOLD), 0, displayTitle.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            setSpan(android.text.style.ForegroundColorSpan(COLOR_SECONDARY), descriptionStart, label.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            setSpan(android.text.style.RelativeSizeSpan(0.9f), descriptionStart, label.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        val textColumn = LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(TextView(this@MainActivity).apply {
+                text = title
+                textSize = 15f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setTextColor(COLOR_TEXT)
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = detail
+                textSize = 12f
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setTextColor(COLOR_SECONDARY)
+                setPadding(0, dp(2), 0, 0)
+            })
         }
-        button.text = styledLabel
-        button.contentDescription = "$displayTitle. $displayDescription"
-        button.textSize = 15f
-        button.minHeight = dp(60)
-        button.minimumHeight = dp(60)
-        button.setPadding(dp(8), dp(6), dp(8), dp(6))
-        parent.addView(button, fullWidthParams())
+        addView(textColumn, LinearLayout.LayoutParams(0, -2, 1f))
+        addView(TextView(this@MainActivity).apply {
+            text = "›"
+            textSize = 20f
+            gravity = Gravity.CENTER
+            setTextColor(COLOR_DISABLED)
+        }, LinearLayout.LayoutParams(dp(28), dp(48)))
     }
 
     private fun buildBackupPage(page: LinearLayout) {
@@ -1311,7 +1426,7 @@ class MainActivity : Activity() {
         }
         val locationLabel = TextView(this).apply {
             text = if (locationCoordinates == null) "Set location" else PrayerLocationProfiles.activeName(this@MainActivity) ?: "Locating city…"
-            textSize = 11f
+            textSize = 12f
             setTextColor(COLOR_SECONDARY)
             gravity = Gravity.CENTER_VERTICAL
             maxLines = 1
@@ -1322,11 +1437,12 @@ class MainActivity : Activity() {
         lateinit var locationToggle: TextView
         locationToggle = TextView(this).apply {
             text = if (locationCoordinates == null) "Set" else "Change"
-            textSize = 11f
+            textSize = 12f
             setTextColor(COLOR_GREEN)
             gravity = Gravity.CENTER
             minWidth = dp(48)
-            minHeight = dp(32)
+            minHeight = dp(48)
+            minimumHeight = dp(48)
             background = rippleRounded(Color.TRANSPARENT, 8, null)
             isFocusable = true
             contentDescription = if (locationCoordinates == null) "Set prayer location" else "Change prayer location"
@@ -1340,8 +1456,8 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, dp(2), 0, dp(2))
-            addView(locationLabel, LinearLayout.LayoutParams(0, dp(30), 1f))
-            addView(locationToggle, LinearLayout.LayoutParams(dp(56), dp(32)))
+            addView(locationLabel, LinearLayout.LayoutParams(0, dp(48), 1f))
+            addView(locationToggle, LinearLayout.LayoutParams(dp(64), dp(48)))
         }
         page.addView(locationHeader, fullWidthParams())
 
@@ -1377,7 +1493,15 @@ class MainActivity : Activity() {
             qiblaBearing = QiblaDirection.bearingDegrees(locationCoordinates.first, locationCoordinates.second)
             qiblaDeclination = android.hardware.GeomagneticField(locationCoordinates.first.toFloat(), locationCoordinates.second.toFloat(), 0f, System.currentTimeMillis()).declination.toDouble()
             qiblaCard.addView(prayerSectionHeading("⌁", "Qibla", String.format(Locale.US, "%.1f°", qiblaBearing)), fullWidthParams())
-            qiblaCompassView = QiblaCompassView(this).apply { contentDescription = "Compass arrow indicating Qibla direction" }
+            qiblaCompassView = QiblaCompassView(this).apply {
+                contentDescription = "Compass arrow indicating Qibla direction"
+                applyTheme(
+                    dialColor = COLOR_SURFACE_ALT,
+                    tickColor = COLOR_BORDER,
+                    arrowColor = COLOR_ACCENT,
+                    textColor = COLOR_TEXT
+                )
+            }
             qiblaCard.addView(qiblaCompassView, LinearLayout.LayoutParams(-1, dp(190)))
             qiblaStatusView = caption("Checking compass…")
             qiblaCard.addView(qiblaStatusView)
@@ -1422,7 +1546,7 @@ class MainActivity : Activity() {
         settingsCard.addView(methodSpinner)
 
         settingsCard.addView(fieldLabel("Asr calculation"))
-        val asrOptions = listOf("shafi" to "Shafi · earlier Asr", "hanafi" to "Hanafi · later Asr")
+        val asrOptions = listOf("shafi" to "Shafi'i, Maliki, Hanbali · earlier Asr", "hanafi" to "Hanafi · later Asr")
         val selectedAsr = if (preferences.getBoolean(KEY_PRAYER_HANAFI, false)) "hanafi" else "shafi"
         val asrSpinner = spinner(asrOptions.map { it.second }, asrOptions.indexOfFirst { it.first == selectedAsr })
         asrSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
@@ -1540,7 +1664,11 @@ class MainActivity : Activity() {
         volumeCard.addView(settingToggle("Temporarily override alarm volume", "prayer_alarm_volume_override", false))
         volumeCard.addView(fieldLabel("Volume target: ${preferences.getInt("prayer_alarm_volume_percent", 50)}%"))
         val volumeLabel = volumeCard.getChildAt(volumeCard.childCount - 1) as TextView
-        val volumeSlider = SeekBar(this).apply { max = 99; progress = preferences.getInt("prayer_alarm_volume_percent", 50).coerceIn(1, 100) - 1 }
+        val volumeSlider = SeekBar(this).apply {
+            max = 99
+            progress = preferences.getInt("prayer_alarm_volume_percent", 50).coerceIn(1, 100) - 1
+            contentDescription = "Alarm volume target percent"
+        }
         volumeSlider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) { val value = progress + 1; volumeLabel.text = "Volume target: $value%"; preferences.edit().putInt("prayer_alarm_volume_percent", value).apply() }
             override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
@@ -1557,7 +1685,10 @@ class MainActivity : Activity() {
         dndCard.addView(fieldLabel("DND duration after prayer"))
         addPreferenceSpinner(dndCard, listOf(5 to "5 minutes", 10 to "10 minutes", 15 to "15 minutes", 20 to "20 minutes", 30 to "30 minutes", 45 to "45 minutes", 60 to "1 hour", 90 to "1 hour 30 minutes", 120 to "2 hours"), "prayer_dnd_duration_minutes", 20)
         dndCard.addView(secondaryButton("Open Android DND access settings") {
-            if (Build.VERSION.SDK_INT >= 23) startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+            if (Build.VERSION.SDK_INT >= 23) {
+                runCatching { startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
+                    .onFailure { Toast.makeText(this, "Unable to open Android DND settings.", Toast.LENGTH_SHORT).show() }
+            }
         }, fullWidthParams())
         dndCard.addView(caption("If DND is already active, the app will not take it over. It attempts to restore the prior filter; Android settings and manual changes remain in control."))
 
@@ -1692,7 +1823,15 @@ class MainActivity : Activity() {
         qiblaDeclination = android.hardware.GeomagneticField(coords.first.toFloat(), coords.second.toFloat(), 0f, System.currentTimeMillis()).declination.toDouble()
         val card = addCard(page, "Direction", "Hold flat; rotate until the arrow points to the dial top.", showSubtitleInline = true)
         card.addView(caption("Qibla bearing from this saved location: ${String.format(Locale.US, "%.1f° true north", qiblaBearing)}"))
-        qiblaCompassView = QiblaCompassView(this).apply { contentDescription = "Compass arrow indicating Qibla direction" }
+        qiblaCompassView = QiblaCompassView(this).apply {
+            contentDescription = "Compass arrow indicating Qibla direction"
+            applyTheme(
+                dialColor = COLOR_SURFACE_ALT,
+                tickColor = COLOR_BORDER,
+                arrowColor = COLOR_ACCENT,
+                textColor = COLOR_TEXT
+            )
+        }
         card.addView(qiblaCompassView, LinearLayout.LayoutParams(-1, dp(260)))
         qiblaStatusView = caption("Checking compass sensor…")
         card.addView(qiblaStatusView)
@@ -1785,7 +1924,7 @@ class MainActivity : Activity() {
         monthCard.addView(monthGrid)
         redrawMonth()
 
-        page.addView(caption("Local observance may differ"), fullWidthParams())
+        page.addView(caption("Islamic days begin at Maghrib (sunset); dates shown are daytime estimates and local observance may differ."), fullWidthParams())
 
         val events = listOf(
             Triple(0, 1, "Islamic new year"),
@@ -2376,7 +2515,7 @@ class MainActivity : Activity() {
                     setTextColor(COLOR_TEXT)
                     contentDescription = "Reading ${surah?.surahName ?: "Surah $selectedUnitNumber"}"
                 }, LinearLayout.LayoutParams(0, dp(48), 1f))
-                val back = textButton("Back ›") {
+                val back = textButton("‹ Back") {
                     selectedUnitType = "all"
                     selectedUnitNumber = null
                     preferences.edit().putString("reader_unit_type", "all").putInt("reader_unit_number", -1).apply()
@@ -2390,6 +2529,7 @@ class MainActivity : Activity() {
             if (matching.isEmpty()) {
                 resultPanel.addView(caption("No ayahs match. Try another search or division."))
                 applyUiLocalization(resultPanel)
+                applyGeneralFont(resultPanel)
                 return
             }
             focusIndex = focusIndex.coerceIn(0, matching.lastIndex)
@@ -2426,6 +2566,7 @@ class MainActivity : Activity() {
                 renderResults(resetLimit = false)
             }, fullWidthParams())
             applyUiLocalization(resultPanel)
+            applyGeneralFont(resultPanel)
         }
         fun renderSurahDirectory() {
             searchCard.visibility = View.VISIBLE
@@ -2813,7 +2954,7 @@ class MainActivity : Activity() {
         val start = value.indexOf(needle, ignoreCase = true)
         if (start < 0) return value
         return android.text.SpannableString(value).apply {
-            setSpan(android.text.style.BackgroundColorSpan(0xFFFFE7A8.toInt()), start, start + needle.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(android.text.style.BackgroundColorSpan(COLOR_SELECTED), start, start + needle.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             setSpan(android.text.style.ForegroundColorSpan(COLOR_TEXT), start, start + needle.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
     }
@@ -3338,7 +3479,29 @@ class MainActivity : Activity() {
         about.addView(row)
         about.addView(textButton("View Qur’an data sources and credits") {
             runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/mohamedafnnan/ayah-on-unlock/blob/main/QURAN_DATA_SOURCES.md"))) }
+                .onFailure { Toast.makeText(this, "Unable to open sources document.", Toast.LENGTH_SHORT).show() }
         }, fullWidthParams())
+        val sources = addCard(page, "Sources & Licenses", "Offline attribution summary for bundled texts, data, fonts, and libraries.")
+        listOf(
+            "Arabic Qur’an text" to "Tanzil (tanzil.net) · CC BY 3.0.",
+            "English translation" to "Saheeh International (bundled via quran-json; redistribution status noted for review).",
+            "Malayalam translation" to "QuranEnc (quranenc.com) · Abdul Hamid Haidar & Kunhi Muhammad, edition 1.0.3.",
+            "Ayah tafsir (English)" to "Tafsir Center · Al-Mukhtasar fi Tafsir al-Qur'an al-Karim (tafsir.net) · CC BY 4.0 · adapted and indexed offline.",
+            "Topic annotations" to "QSAC · CC BY 4.0 · subset adapted for topic filters.",
+            "Qur’an dataset packaging" to "@kmaslesa · quran-json v1.0.6 · ISC license.",
+            "Qur’an structure metadata" to "quran-meta v7.0.0 · MIT license.",
+            "Malayalam font" to "Noto Sans Malayalam · SIL OFL 1.1.",
+            "Prayer time calculation" to "Adhan Java v1.2.1 (com.batoulapps.adhan) · MIT license."
+        ).forEach { (title, detail) ->
+            sources.addView(TextView(this).apply {
+                text = title
+                textSize = 14f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setTextColor(COLOR_TEXT)
+                setPadding(0, dp(6), 0, dp(1))
+            })
+            sources.addView(caption(detail))
+        }
         val creator = addCard(page, "Creator", "Built by Mohamed Afnnan.")
         creator.addView(caption("The app works offline for bundled reading content. External links open only when you choose them."))
     }
@@ -4082,7 +4245,7 @@ class MainActivity : Activity() {
     }
 
     private val backupPreferenceKeys = setOf(
-        "translation_language", "theme", PREF_ACCENT_COLOR, AppearanceColors.PRESET_KEY, AppearanceColors.PREFERENCE_KEY, "refresh_interval_minutes", "topic_filter", "selected_surahs", "favorites_only",
+        "translation_language", "theme", DesignTokens.PREF_THEME_MODE, DesignTokens.PREF_THEME_PALETTE, AppearanceColors.PRESET_KEY, AppearanceColors.PREFERENCE_KEY, "refresh_interval_minutes", "topic_filter", "selected_surahs", "favorites_only",
         "show_arabic", "show_translation", "show_words", "show_context", "show_reference", "minimal_layout", "ayah_carousel",
         "show_wallpaper_clock", "wallpaper_text_scale", "wallpaper_high_contrast", "wallpaper_reduced_motion", TimeNumerals.PREFERENCE_KEY,
         "prayer_calculation_method", "prayer_hanafi_asr", "prayer_high_latitude_rule", "prayer_reminders_enabled", "prayer_reminder_sound",
@@ -4094,7 +4257,8 @@ class MainActivity : Activity() {
     private fun backupDefaultPreference(key: String): Any = when {
         key == "translation_language" -> "english"
         key == "theme" -> "black"
-        key == PREF_ACCENT_COLOR -> 0xFF89D5B5.toInt()
+        key == DesignTokens.PREF_THEME_MODE -> DesignTokens.AppThemeMode.SYSTEM.key
+        key == DesignTokens.PREF_THEME_PALETTE -> DesignTokens.AppThemePalette.CONTEMPORARY.key
         key == AppearanceColors.PRESET_KEY -> ""
         key == AppearanceColors.PREFERENCE_KEY -> Color.BLACK
         key == "refresh_interval_minutes" -> 0
@@ -4290,10 +4454,15 @@ class MainActivity : Activity() {
                         val value = settings.getString(key)
                         editor.putString(key, if (value == "white") "white" else "black")
                     }
-                    key == PREF_ACCENT_COLOR -> {
-                        val color = settings.getLong(key).toInt()
-                        require(AppearanceColors.isOpaque(color)) { "Invalid app accent color" }
-                        editor.putInt(key, color)
+                    key == DesignTokens.PREF_THEME_MODE -> {
+                        val value = settings.getString(key)
+                        val valid = DesignTokens.AppThemeMode.fromKey(value) ?: DesignTokens.AppThemeMode.SYSTEM
+                        editor.putString(key, valid.key)
+                    }
+                    key == DesignTokens.PREF_THEME_PALETTE -> {
+                        val value = settings.getString(key)
+                        val valid = DesignTokens.AppThemePalette.fromKey(value)
+                        editor.putString(key, valid.key)
                     }
                     key == AppearanceColors.PRESET_KEY -> {
                         val value = settings.getString(key)
@@ -4634,13 +4803,38 @@ class MainActivity : Activity() {
     }
 
     private fun applyGeneralFont(root: View) {
-        val family = when (preferences.getString("general_font_family", "sans")) {
+        val selectedFamily = preferences.getString("general_font_family", "sans")
+        val family = when (selectedFamily) {
             "serif" -> "serif"
             "monospace" -> "monospace"
             else -> "sans-serif"
         }
+        val interfaceMl = preferences.getString("interface_language", "en") == "ml"
+        val translationMl = preferences.getString("translation_language", "english") == "malayalam"
         fun visit(view: View) {
-            if (view is TextView) view.typeface = Typeface.create(family, view.typeface?.style ?: Typeface.NORMAL)
+            if (view is TextView) {
+                val content = view.text
+                if (DesignTokens.containsArabic(content)) return
+                val style = view.typeface?.style ?: Typeface.NORMAL
+                val isMalayalam = DesignTokens.containsMalayalam(content)
+                if (isMalayalam) {
+                    malayalamTypeface?.let { base ->
+                        view.typeface = if (style == Typeface.NORMAL) base else Typeface.create(base, style)
+                    }
+                    view.includeFontPadding = true
+                    view.letterSpacing = 0f
+                } else {
+                    if (interfaceMl || translationMl) view.includeFontPadding = true
+                    val currentTypeface = view.typeface
+                    val isMonospace = currentTypeface != null && (
+                        currentTypeface === Typeface.MONOSPACE ||
+                            currentTypeface == Typeface.create(Typeface.MONOSPACE, style)
+                        )
+                    if (!isMonospace && family != "sans-serif") {
+                        view.typeface = Typeface.create(family, style)
+                    }
+                }
+            }
             if (view is ViewGroup) for (index in 0 until view.childCount) visit(view.getChildAt(index))
         }
         visit(root)
@@ -4809,7 +5003,6 @@ class MainActivity : Activity() {
         private const val KEY_PRAYER_HIGH_LATITUDE_RULE = "prayer_high_latitude_rule"
         private const val PREF_DARK_THEME = "app_dark_theme"
         private const val PREF_INTRO_SEEN = "intro_seen_v1"
-        private const val PREF_ACCENT_COLOR = "app_accent_color"
         private const val PREVIEW_LIMIT = 40
     }
 }
