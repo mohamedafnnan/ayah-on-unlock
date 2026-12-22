@@ -211,7 +211,7 @@ object MemorizationController {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
                     background = roundedBg(colors.surfaceElevated, colors.borderSubtle, DesignRadius.SM)
-                    setPadding(dp(6), dp(10), dp(6), dp(10))
+                    setPadding(dp(2), dp(10), dp(2), dp(10))
                 }
                 pill.addView(
                     TextView(context).apply {
@@ -226,9 +226,10 @@ object MemorizationController {
                     TextView(context).apply {
                         text = label
                         setTextColor(colors.textSecondary)
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
                         gravity = Gravity.CENTER
                         maxLines = 1
+                        ellipsize = android.text.TextUtils.TruncateAt.END
                         applyTextStyle(this, label)
                     }
                 )

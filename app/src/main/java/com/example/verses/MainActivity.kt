@@ -223,6 +223,7 @@ class MainActivity : Activity() {
             if (savedInstanceState == null && !preferences.getBoolean(PREF_INTRO_SEEN, false) &&
                 !intent.getBooleanExtra("open_prayer_times", false)
             ) {
+                pageHost.removeAllViews()
                 showIntro(launchTab)
             } else {
                 showTab(launchTab)
@@ -665,7 +666,7 @@ class MainActivity : Activity() {
             setPadding(dp(12), dp(6), dp(12), dp(6))
         }
         val searchInput = EditText(this).apply {
-            hint = "Search Qur’an, duas, topics, or dictionary"
+            hint = "Search Qur’an, duas, topics"
             setSingleLine(true)
             textSize = 15f
             inputType = InputType.TYPE_CLASS_TEXT
@@ -1480,6 +1481,8 @@ class MainActivity : Activity() {
                 )
                 minHeight = dp(48)
                 minimumHeight = dp(48)
+                stateListAnimator = null
+                elevation = 0f
                 contentDescription = "Theme mode: ${mode.label}${if (selected) ", selected" else ""}"
                 setOnClickListener {
                     if (preferences.getString(DesignTokens.PREF_THEME_MODE, null) != mode.key) {
@@ -1516,6 +1519,8 @@ class MainActivity : Activity() {
                     )
                     minHeight = dp(48)
                     minimumHeight = dp(48)
+                    stateListAnimator = null
+                    elevation = 0f
                     contentDescription = "Theme palette: ${palette.label}${if (selected) ", selected" else ""}"
                     setOnClickListener {
                         val editor = preferences.edit().putString(DesignTokens.PREF_THEME_PALETTE, palette.key)
@@ -2840,7 +2845,7 @@ class MainActivity : Activity() {
         val searchCard = addCard(page, "Search Qur’an", "Reference, Arabic, or translation")
         var rerenderResults: (() -> Unit)? = null
         val queryInput = EditText(this).apply {
-            hint = "Search ayahs · e.g. 2:255 or patience"
+            hint = "Search 2:255 or keyword"
             textSize = 15f
             setSingleLine(true)
             inputType = InputType.TYPE_CLASS_TEXT
@@ -5638,6 +5643,8 @@ class MainActivity : Activity() {
         )
         minHeight = dp(52)
         minimumHeight = dp(52)
+        stateListAnimator = null
+        elevation = 0f
         setPadding(dp(14), 0, dp(14), 0)
         contentDescription = label
         setOnClickListener { onClick() }
@@ -5655,6 +5662,8 @@ class MainActivity : Activity() {
         background = rippleRounded(Color.TRANSPARENT, 8, null, if (isDarkTheme) 0x332A6B5A else 0x222A6B5A)
         minHeight = dp(50)
         minimumHeight = dp(50)
+        stateListAnimator = null
+        elevation = 0f
         setPadding(dp(8), 0, dp(8), 0)
         contentDescription = label
         setOnClickListener { onClick() }
