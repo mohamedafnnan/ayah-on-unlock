@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.util.TypedValue
 import android.widget.RemoteViews
 import java.util.Date
 import java.util.Locale
@@ -36,7 +37,7 @@ class PrayerWidgetProvider : AppWidgetProvider() {
             views.setTextColor(R.id.prayer_widget_name, if (light) 0xFF1D493D.toInt() else Color.WHITE)
             views.setTextColor(R.id.prayer_widget_time, if (light) 0xFF202923.toInt() else 0xFFF4F6F1.toInt())
             views.setTextColor(R.id.prayer_widget_countdown, if (light) 0xFF5B685F.toInt() else 0xFFC8D9D0.toInt())
-            views.setTextViewTextSize(R.id.prayer_widget_name, 0, if (expanded) 27f else 22f)
+            views.setTextViewTextSize(R.id.prayer_widget_name, TypedValue.COMPLEX_UNIT_SP, if (expanded) 26f else 22f)
             val open = PendingIntent.getActivity(context, 9820 + widgetId, Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                 putExtra("open_prayer_times", true)
@@ -53,7 +54,7 @@ class PrayerWidgetProvider : AppWidgetProvider() {
                 views.setTextViewText(R.id.prayer_widget_name, "${prayerGlyph(next.name)}  ${next.name}")
                 views.setTextViewText(R.id.prayer_widget_time, formatted)
                 val showCountdown = variant == "countdown" && prefs.getBoolean("prayer_widget_countdown", true)
-                views.setTextViewTextSize(R.id.prayer_widget_countdown, 0, if (expanded) 12f else 10f)
+                views.setTextViewTextSize(R.id.prayer_widget_countdown, TypedValue.COMPLEX_UNIT_SP, if (expanded) 13f else 12f)
                 if (showCountdown) {
                     val remainingMinutes = ((next.time.time - System.currentTimeMillis()).coerceAtLeast(0L) + 59_999L) / 60_000L
                     val countdown = if (remainingMinutes < 60) "About $remainingMinutes min" else "About ${remainingMinutes / 60}h ${remainingMinutes % 60}m"

@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RectF
 import android.view.View
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -43,10 +42,19 @@ internal class QiblaCompassView(context: Context) : View(context) {
         color = 0xFF202923.toInt()
         textAlign = Paint.Align.CENTER
         textSize = resources.displayMetrics.scaledDensity * 17f
-        typeface = android.graphics.Typeface.create("sans-serif-medium", 0)
+        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
     }
+    private val arrowPath = Path()
     var relativeBearing: Float = 0f
         set(value) { field = value; invalidate() }
+
+    fun applyTheme(dialColor: Int, tickColor: Int, arrowColor: Int, textColor: Int) {
+        dialPaint.color = dialColor
+        tickPaint.color = tickColor
+        arrowPaint.color = arrowColor
+        textPaint.color = textColor
+        invalidate()
+    }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
@@ -65,17 +73,17 @@ internal class QiblaCompassView(context: Context) : View(context) {
                 tickPaint
             )
         }
+        textPaint.textSize = resources.displayMetrics.scaledDensity * 17f
         canvas.drawText("N", cx, cy - radius - 18f, textPaint)
         canvas.save()
         canvas.rotate(relativeBearing, cx, cy)
-        val arrow = Path().apply {
-            moveTo(cx, cy - radius * 0.72f)
-            lineTo(cx - radius * 0.12f, cy + radius * 0.13f)
-            lineTo(cx, cy + radius * 0.04f)
-            lineTo(cx + radius * 0.12f, cy + radius * 0.13f)
-            close()
-        }
-        canvas.drawPath(arrow, arrowPaint)
+        arrowPath.reset()
+        arrowPath.moveTo(cx, cy - radius * 0.72f)
+        arrowPath.lineTo(cx - radius * 0.12f, cy + radius * 0.13f)
+        arrowPath.lineTo(cx, cy + radius * 0.04f)
+        arrowPath.lineTo(cx + radius * 0.12f, cy + radius * 0.13f)
+        arrowPath.close()
+        canvas.drawPath(arrowPath, arrowPaint)
         canvas.drawCircle(cx, cy, radius * 0.07f, arrowPaint)
         canvas.restore()
         textPaint.textSize = resources.displayMetrics.scaledDensity * 13f

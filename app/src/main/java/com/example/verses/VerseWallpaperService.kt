@@ -1,5 +1,6 @@
 package com.example.verses
 
+import android.annotation.SuppressLint
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -666,6 +667,8 @@ class VerseWallpaperService : WallpaperService() {
             return layout
         }
 
+        // Layout.BREAK_STRATEGY_HIGH_QUALITY and LineBreaker.BREAK_STRATEGY_HIGH_QUALITY both equal 1 across API 26-34.
+        @SuppressLint("WrongConstant")
         private fun buildCenteredLayout(
             text: String,
             width: Float,
