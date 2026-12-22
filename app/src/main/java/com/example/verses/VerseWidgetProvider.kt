@@ -9,7 +9,6 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.util.Log
 import android.widget.RemoteViews
-import org.json.JSONArray
 import java.util.concurrent.Executors
 import kotlin.random.Random
 
@@ -81,10 +80,8 @@ class VerseWidgetProvider : AppWidgetProvider() {
         private const val PREFS_NAME = "wallpaper_settings"
         private const val ACTION_NEW_AYAH = "com.example.verses.action.NEW_WIDGET_AYAH"
         private const val WIDGET_VERSE_PREFIX = "widget_verse_current_"
+        private val PUNISHMENT_ONLY_TOPIC = setOf("Divine Punishment")
         private val worker = Executors.newSingleThreadExecutor()
-        private val cacheLock = Any()
-        @Volatile private var cachedCatalog: List<CatalogAyah>? = null
-        @Volatile private var cachedMalayalam: Map<String, String>? = null
 
         /** Refresh widget content after app preference changes without rotating a valid current widget verse. */
         fun refreshAll(context: Context) {
@@ -103,8 +100,8 @@ class VerseWidgetProvider : AppWidgetProvider() {
 
         private fun chooseVerse(context: Context, widgetId: Int, rotate: Boolean): CatalogAyah {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            val catalog = catalog(context)
-            val candidates = eligibleVerses(catalog, prefs)
+            val dataset = QuranDataRepository.loadBlocking(context)
+            val candidates = eligibleVerses(dataset.verses, prefs)
             val key = widgetVerseKey(widgetId)
             val currentKey = prefs.getString(key, null)
             val current = candidates.firstOrNull { it.key == currentKey }
@@ -123,7 +120,11 @@ class VerseWidgetProvider : AppWidgetProvider() {
             val rawSurahs = prefs.getString("selected_surahs", "all") ?: "all"
             val parsedSurahs = rawSurahs.split(',').mapNotNull { it.toIntOrNull() }.toSet()
             val selectedSurahs = if (rawSurahs == "all" || parsedSurahs.isEmpty()) null else parsedSurahs
-            val matching = VerseCatalog.filter(catalog, topic, selectedSurahs).ifEmpty { catalog }
+            val baseMatching = VerseCatalog.filter(catalog, topic, selectedSurahs).ifEmpty { catalog }
+            val excludePunishmentOnly = prefs.getBoolean("exclude_punishment_only_wallpaper", false)
+            val matching = if (excludePunishmentOnly) {
+                baseMatching.filterNot { it.topics == PUNISHMENT_ONLY_TOPIC }.ifEmpty { baseMatching }
+            } else baseMatching
             if (!prefs.getBoolean("favorites_only", false)) return matching
             val favorites = prefs.getStringSet("favorite_ayahs", emptySet())?.toSet() ?: emptySet()
             val favoriteMatches = matching.filter { it.key in favorites }
@@ -135,12 +136,24 @@ class VerseWidgetProvider : AppWidgetProvider() {
         private fun render(context: Context, manager: AppWidgetManager, widgetId: Int, verse: CatalogAyah) {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val malayalam = prefs.getString("translation_language", "english") == "malayalam"
+            val light = prefs.getString("verse_widget_style", "dark") == "light"
+            val dataset = QuranDataRepository.loadBlocking(context)
             val translation = if (malayalam) {
-                malayalamTranslations(context)[verse.key] ?: verse.english
+                dataset.malayalam[verse.key]?.translation?.takeIf { it.isNotBlank() } ?: verse.english
             } else {
                 verse.english
             }.replace(Regex("\\s+"), " ").trim()
             val views = RemoteViews(context.packageName, layoutForWidget(manager, widgetId, malayalam)).apply {
+                setInt(
+                    R.id.widget_root,
+                    "setBackgroundResource",
+                    if (light) R.drawable.widget_prayer_light_background else R.drawable.widget_verse_background
+                )
+                setTextColor(R.id.widget_heading, if (light) 0xFF5B685F.toInt() else 0xFFC8D9D0.toInt())
+                setTextColor(R.id.widget_arabic, if (light) 0xFF17231F.toInt() else 0xFFFFFFFF.toInt())
+                setTextColor(R.id.widget_translation, if (light) 0xFF4A5750.toInt() else 0xFFEAF0EC.toInt())
+                setTextColor(R.id.widget_reference, if (light) 0xFF123D35.toInt() else 0xFF89D5B5.toInt())
+
                 setTextViewText(R.id.widget_arabic, verse.arabic)
                 setTextViewText(R.id.widget_translation, translation)
                 setTextViewText(R.id.widget_reference, verse.reference)
@@ -178,28 +191,6 @@ class VerseWidgetProvider : AppWidgetProvider() {
                 wide -> R.layout.widget_verse_wide
                 malayalam -> R.layout.widget_verse_malayalam
                 else -> R.layout.widget_verse
-            }
-        }
-
-        private fun catalog(context: Context): List<CatalogAyah> = cachedCatalog ?: synchronized(cacheLock) {
-            cachedCatalog ?: VerseCatalog.load(context.assets).also { cachedCatalog = it }
-        }
-
-        private fun malayalamTranslations(context: Context): Map<String, String> = cachedMalayalam ?: synchronized(cacheLock) {
-            cachedMalayalam ?: run {
-                val chapters = JSONArray(context.assets.open("malayalam_translation.json").bufferedReader().use { it.readText() })
-                val values = buildMap {
-                    for (chapterIndex in 0 until chapters.length()) {
-                        val chapter = chapters.getJSONObject(chapterIndex)
-                        val chapterNumber = chapter.getInt("id")
-                        val ayahs = chapter.getJSONArray("verses")
-                        for (ayahIndex in 0 until ayahs.length()) {
-                            val ayah = ayahs.getJSONObject(ayahIndex)
-                            put("$chapterNumber:${ayah.getInt("id")}", ayah.getString("translation"))
-                        }
-                    }
-                }
-                values.also { cachedMalayalam = it }
             }
         }
 

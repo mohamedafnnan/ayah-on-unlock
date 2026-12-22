@@ -1,11 +1,12 @@
 package com.example.verses
 
 import android.annotation.SuppressLint
+import android.content.SharedPreferences
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
-import android.util.Log
 import android.os.Handler
 import android.os.Looper
 import android.service.wallpaper.WallpaperService
@@ -14,9 +15,10 @@ import android.text.StaticLayout
 import android.text.TextDirectionHeuristic
 import android.text.TextDirectionHeuristics
 import android.text.TextPaint
+import android.util.Log
 import android.view.SurfaceHolder
-import org.json.JSONArray
-import org.json.JSONObject
+import java.util.Date
+import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.random.Random
@@ -24,15 +26,19 @@ import kotlin.random.Random
 private const val TAG = "VerseWallpaperService"
 private const val CAROUSEL_PAGE_INTERVAL_MS = 8_000L
 private const val CAROUSEL_LINES_PER_PAGE = 4
+private val PUNISHMENT_ONLY_TOPIC = setOf("Divine Punishment")
 
 class VerseWallpaperService : WallpaperService() {
     override fun onCreateEngine(): Engine = VerseEngine()
 
     private inner class VerseEngine : Engine() {
         private var visible = false
+        private var destroyed = false
+        private var datasetLoaded = false
+        private var datasetLoading = false
         private var currentVerse: Verse? = null
         private var verses: List<Verse> = emptyList()
-        private var malayalamTranslations: Map<Pair<Int, Int>, String> = emptyMap()
+        private var malayalamTranslations: Map<String, String> = emptyMap()
         private val malayalamTypeface by lazy { resources.getFont(R.font.noto_sans_malayalam) }
         private val random = Random(System.currentTimeMillis())
         private val handler = Handler(Looper.getMainLooper())
@@ -41,46 +47,55 @@ class VerseWallpaperService : WallpaperService() {
         private var translationPageCount = 1
         private var tafsirPageIndex = 0
         private var tafsirPageCount = 1
-        private val settingsChangedRunnable = object : Runnable {
-            override fun run() {
-                if (!visible) return
-                refreshVerseIfDue()
-                drawFrame()
-                scheduleRefresh()
-            }
+
+        private val settingsChangedRunnable = Runnable {
+            if (!visible || destroyed) return@Runnable
+            refreshVerseIfDue()
+            drawFrame()
+            scheduleRefresh()
+            scheduleClockTick()
         }
-        private val settingsListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+
+        private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
             if (key == "last_ayah_key" || key == "last_ayah_refresh_ms") return@OnSharedPreferenceChangeListener
             if (key == "force_refresh" && !prefs.getBoolean("force_refresh", false)) return@OnSharedPreferenceChangeListener
-            if (!visible) return@OnSharedPreferenceChangeListener
+            if (!visible || destroyed) return@OnSharedPreferenceChangeListener
             handler.removeCallbacks(settingsChangedRunnable)
             handler.postDelayed(settingsChangedRunnable, 60L)
         }
         private var settingsListenerRegistered = false
-        private val refreshRunnable = object : Runnable {
-            override fun run() {
-                if (!visible) return
-                refreshVerseIfDue(force = true)
+
+        private val refreshRunnable = Runnable {
+            if (!visible || destroyed) return@Runnable
+            refreshVerseIfDue(force = true)
+            drawFrame()
+            scheduleRefresh()
+        }
+
+        private val clockRunnable = Runnable {
+            if (!visible || destroyed) return@Runnable
+            if (wallpaperPreferences.getBoolean("show_wallpaper_clock", false)) {
                 drawFrame()
-                scheduleRefresh()
+                scheduleClockTick()
             }
         }
-        private val carouselRunnable = object : Runnable {
-            override fun run() {
-                if (!visible) return
-                if ((translationPageCount > 1 || tafsirPageCount > 1) && getSharedPreferences("wallpaper_settings", MODE_PRIVATE)
-                        .getBoolean("ayah_carousel", true)
-                ) {
-                    if (translationPageCount > 1) {
-                        translationPageIndex = (translationPageIndex + 1) % translationPageCount
-                    }
-                    if (tafsirPageCount > 1) {
-                        tafsirPageIndex = (tafsirPageIndex + 1) % tafsirPageCount
-                    }
-                    drawFrame()
-                } else {
-                    scheduleCarouselAdvance()
+
+        private val carouselRunnable = Runnable {
+            if (!visible || destroyed) return@Runnable
+            val prefs = wallpaperPreferences
+            val reducedMotion = prefs.getBoolean("wallpaper_reduced_motion", false)
+            if (!reducedMotion && (translationPageCount > 1 || tafsirPageCount > 1) &&
+                prefs.getBoolean("ayah_carousel", true)
+            ) {
+                if (translationPageCount > 1) {
+                    translationPageIndex = (translationPageIndex + 1) % translationPageCount
                 }
+                if (tafsirPageCount > 1) {
+                    tafsirPageIndex = (tafsirPageIndex + 1) % tafsirPageCount
+                }
+                drawFrame()
+            } else {
+                scheduleCarouselAdvance()
             }
         }
 
@@ -88,9 +103,11 @@ class VerseWallpaperService : WallpaperService() {
             val enteringVisibility = visible && !this.visible
             this.visible = visible
             if (visible) {
-                if (enteringVisibility) refreshVerseIfDue(visibilityEntry = true)
+                ensureDatasetLoaded()
+                if (enteringVisibility && datasetLoaded) refreshVerseIfDue(visibilityEntry = true)
                 drawFrame()
                 scheduleRefresh()
+                scheduleClockTick()
             } else {
                 cancelScheduledWork()
             }
@@ -103,15 +120,17 @@ class VerseWallpaperService : WallpaperService() {
 
         override fun onSurfaceCreated(holder: SurfaceHolder) {
             super.onSurfaceCreated(holder)
+            destroyed = false
             if (!settingsListenerRegistered) {
                 wallpaperPreferences.registerOnSharedPreferenceChangeListener(settingsListener)
                 settingsListenerRegistered = true
             }
-            loadVerses()
-            restoreCurrentVerse()
-            refreshVerseIfDue()
+            ensureDatasetLoaded()
             drawFrame()
-            if (visible) scheduleRefresh()
+            if (visible) {
+                scheduleRefresh()
+                scheduleClockTick()
+            }
         }
 
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
@@ -121,6 +140,7 @@ class VerseWallpaperService : WallpaperService() {
         }
 
         override fun onDestroy() {
+            destroyed = true
             cancelScheduledWork()
             handler.removeCallbacks(settingsChangedRunnable)
             if (settingsListenerRegistered) {
@@ -130,99 +150,64 @@ class VerseWallpaperService : WallpaperService() {
             super.onDestroy()
         }
 
-        private fun loadVerses() {
-            if (verses.isEmpty()) {
-                val text = assets.open("verses.json").bufferedReader().use { it.readText() }
-                val tafsirIndex = runCatching {
-                    JSONObject(assets.open("ayah_tafsir_mukhtasar_en.json").bufferedReader().use { it.readText() })
-                }.getOrElse { JSONObject() }
-                val topicIndex = runCatching {
-                    JSONObject(assets.open("ayah_topics.json").bufferedReader().use { it.readText() })
-                }.getOrElse {
-                    Log.w(TAG, "Ayah topic data is unavailable; topic-filtered selection may be empty", it)
-                    JSONObject()
-                }
-                val array = JSONArray(text)
-                verses = (0 until array.length()).map { index ->
-                    val item = array.getJSONObject(index)
-                    val location = item.optString("ref").substringAfterLast(' ').split(':')
-                    val chapterNumber = location.getOrNull(0)?.toIntOrNull()
-                        ?: error("Invalid chapter coordinate in verse reference: ${item.optString("ref")}")
-                    val referenceAyah = location.getOrNull(1)?.toIntOrNull()
-                        ?: error("Invalid ayah coordinate in verse reference: ${item.optString("ref")}")
-                    val ayahNumber = item.optInt("ayah")
-                    check(referenceAyah == ayahNumber) { "Verse reference and ayah field disagree" }
-                    val wordsJson = item.optJSONArray("words") ?: JSONArray()
-                    val words = (0 until wordsJson.length()).map { wordIndex ->
-                        val word = wordsJson.getJSONObject(wordIndex)
-                        Word(word.optString("ar"), word.optString("en"), word.optString("tr"))
-                    }
-                    val topicJson = topicIndex.optJSONArray("$chapterNumber:$ayahNumber") ?: JSONArray()
-                    val topics = (0 until topicJson.length()).map { topicJson.optString(it) }.toSet()
+        private fun ensureDatasetLoaded() {
+            if (datasetLoaded || datasetLoading) return
+            datasetLoading = true
+            QuranDataRepository.loadAsync(this@VerseWallpaperService) { dataset ->
+                datasetLoading = false
+                if (destroyed) return@loadAsync
+                verses = dataset.verses.map { ayah ->
                     Verse(
-                        arabic = item.optString("ar"),
-                        english = item.optString("en"),
-                        surah = item.optString("surah"),
-                        chapterNumber = chapterNumber,
-                        surahMeaning = item.optString("surahMeaning"),
-                        ayah = ayahNumber,
-                        context = item.optString("context"),
-                        tafsir = tafsirIndex.optString("$chapterNumber:$ayahNumber", ""),
-                        words = words,
-                        topics = topics
+                        arabic = ayah.arabic,
+                        english = ayah.english,
+                        surah = ayah.surahName,
+                        chapterNumber = ayah.chapterNumber,
+                        ayah = ayah.ayahNumber,
+                        context = dataset.surahContexts[ayah.chapterNumber].orEmpty(),
+                        tafsir = dataset.tafsirEn[ayah.key].orEmpty(),
+                        words = ayah.words.map { word ->
+                            Word(word.arabic, word.gloss, word.transliteration)
+                        },
+                        topics = ayah.topics
                     )
                 }
-            }
-            if (malayalamTranslations.isEmpty()) {
-                malayalamTranslations = runCatching { loadMalayalamTranslations() }
-                    .onFailure { Log.w(TAG, "Malayalam translation data is unavailable or invalid; using English when Malayalam is selected", it) }
-                    .getOrDefault(emptyMap())
+                malayalamTranslations = QuranDataRepository.malayalamTranslationsMap(dataset)
+                datasetLoaded = true
+                restoreCurrentVerse()
+                refreshVerseIfDue()
+                if (surfaceHolder.surface?.isValid == true) {
+                    drawFrame()
+                }
+                if (visible) {
+                    scheduleRefresh()
+                    scheduleClockTick()
+                }
             }
         }
 
-        private fun loadMalayalamTranslations(): Map<Pair<Int, Int>, String> {
-            val array = JSONArray(assets.open("malayalam_translation.json").bufferedReader().use { it.readText() })
-            check(array.length() == 114) { "Expected 114 Malayalam translation chapters" }
-            val translations = HashMap<Pair<Int, Int>, String>(6236)
-            for (chapterIndex in 0 until array.length()) {
-                val chapterNumber = chapterIndex + 1
-                val chapter = array.getJSONObject(chapterIndex)
-                check(chapter.getInt("id") == chapterNumber) { "Malayalam chapter IDs are not sequential" }
-                val ayahs = chapter.getJSONArray("verses")
-                for (ayahIndex in 0 until ayahs.length()) {
-                    val ayahNumber = ayahIndex + 1
-                    val ayah = ayahs.getJSONObject(ayahIndex)
-                    check(ayah.getInt("id") == ayahNumber) { "Malayalam ayah IDs are not sequential" }
-                    val translation = ayah.getString("translation")
-                    check(translation.isNotBlank()) { "Malayalam translation is blank at $chapterNumber:$ayahNumber" }
-                    check(translations.put(chapterNumber to ayahNumber, translation) == null) {
-                        "Duplicate Malayalam translation coordinate $chapterNumber:$ayahNumber"
-                    }
-                }
+        private fun setCurrentVerse(verse: Verse?) {
+            if (currentVerse?.key != verse?.key) {
+                translationPageIndex = 0
+                tafsirPageIndex = 0
             }
-            check(translations.size == 6236 && verses.size == 6236) { "Malayalam translation has an unexpected ayah count" }
-            check(verses.all { translations.containsKey(it.chapterNumber to it.ayah) }) {
-                "Malayalam translations do not align with the bundled Quran verses"
-            }
-            return translations
+            currentVerse = verse
         }
 
         private fun restoreCurrentVerse() {
-            val key = getSharedPreferences("wallpaper_settings", MODE_PRIVATE).getString("last_ayah_key", null)
-            currentVerse = verses.firstOrNull { it.key == key }
+            val key = wallpaperPreferences.getString("last_ayah_key", null)
+            setCurrentVerse(verses.firstOrNull { it.key == key })
         }
 
         private fun refreshVerseIfDue(force: Boolean = false, visibilityEntry: Boolean = false) {
             if (verses.isEmpty()) return
-            val preferences = getSharedPreferences("wallpaper_settings", MODE_PRIVATE)
+            val preferences = wallpaperPreferences
             val now = System.currentTimeMillis()
             val queuedReference = preferences.getString("next_ayah", null)
-            if (visible && !queuedReference.isNullOrBlank()) {
+            if (!isPreview && visible && !queuedReference.isNullOrBlank()) {
                 val queuedVerse = verses.firstOrNull { it.key == queuedReference }
                 preferences.edit().remove("next_ayah").putBoolean("force_refresh", false).apply()
                 if (queuedVerse != null) {
-                    currentVerse = queuedVerse
-                    translationPageIndex = 0
+                    setCurrentVerse(queuedVerse)
                     persistCurrentVerse(preferences, queuedVerse, now)
                     return
                 }
@@ -234,27 +219,35 @@ class VerseWallpaperService : WallpaperService() {
             val surahSelection = preferences.getString("selected_surahs", "all") ?: "all"
             val parsedSurahs = surahSelection.split(',').mapNotNull { it.toIntOrNull() }.toSet()
             val selectedSurahs = if (surahSelection == "all" || parsedSurahs.isEmpty()) null else parsedSurahs
-            val candidates = verses.filter { verse ->
+            val baseCandidates = verses.filter { verse ->
                 (selectedSurahs == null || verse.chapterNumber in selectedSurahs) &&
                     (category == null || verse.topics.any { it in category.tags })
             }
+            val excludePunishmentOnly = preferences.getBoolean("exclude_punishment_only_wallpaper", false)
+            val candidates = if (excludePunishmentOnly) {
+                baseCandidates.filterNot { it.topics == PUNISHMENT_ONLY_TOPIC }.ifEmpty { baseCandidates }
+            } else baseCandidates
 
             val favorites = preferences.getStringSet("favorite_ayahs", emptySet())?.toSet() ?: emptySet()
             val favoritesOnly = preferences.getBoolean("favorites_only", false)
             var eligible = if (favoritesOnly) candidates.filter { it.key in favorites } else candidates
             if (eligible.isEmpty() && favoritesOnly) {
                 Log.w(TAG, "No saved ayahs match the active filters; disabling favorites-only rotation")
-                preferences.edit().putBoolean("favorites_only", false).apply()
+                if (!isPreview) {
+                    preferences.edit().putBoolean("favorites_only", false).apply()
+                }
                 eligible = candidates
             }
             if (eligible.isEmpty()) {
                 Log.w(TAG, "No ayahs match the stored filters; falling back to the complete bundled catalog")
-                eligible = verses
+                eligible = if (excludePunishmentOnly) {
+                    verses.filterNot { it.topics == PUNISHMENT_ONLY_TOPIC }.ifEmpty { verses }
+                } else verses
             }
 
             val intervalMinutes = preferences.getInt("refresh_interval_minutes", 0).coerceIn(0, 1440)
             val lastRefresh = preferences.getLong("last_ayah_refresh_ms", 0L)
-            val requestedRefresh = preferences.getBoolean("force_refresh", false)
+            val requestedRefresh = !isPreview && preferences.getBoolean("force_refresh", false)
             val intervalDue = intervalMinutes > 0 && (lastRefresh <= 0L || now - lastRefresh >= intervalMinutes * 60_000L)
             val shouldRefresh = currentVerse == null || force || requestedRefresh || intervalDue ||
                 (intervalMinutes == 0 && visibilityEntry)
@@ -262,16 +255,16 @@ class VerseWallpaperService : WallpaperService() {
 
             val pool = eligible.filter { it.key != currentVerse?.key }.ifEmpty { eligible }
             val chosen = pool[random.nextInt(pool.size)]
-            currentVerse = chosen
-            translationPageIndex = 0
+            setCurrentVerse(chosen)
             persistCurrentVerse(preferences, chosen, now)
         }
 
         private fun persistCurrentVerse(
-            preferences: android.content.SharedPreferences,
+            preferences: SharedPreferences,
             verse: Verse,
             timestamp: Long
         ) {
+            if (isPreview) return
             preferences.edit()
                 .putString("last_ayah_key", verse.key)
                 .putLong("last_ayah_refresh_ms", timestamp)
@@ -281,10 +274,9 @@ class VerseWallpaperService : WallpaperService() {
 
         private fun scheduleRefresh() {
             handler.removeCallbacks(refreshRunnable)
-            if (!visible) return
+            if (!visible || destroyed) return
             val preferences = wallpaperPreferences
-            val minutes = preferences
-                .getInt("refresh_interval_minutes", 0).coerceIn(0, 1440)
+            val minutes = preferences.getInt("refresh_interval_minutes", 0).coerceIn(0, 1440)
             if (minutes > 0) {
                 val intervalMs = minutes.toLong() * 60_000L
                 val lastRefresh = preferences.getLong("last_ayah_refresh_ms", 0L)
@@ -293,10 +285,22 @@ class VerseWallpaperService : WallpaperService() {
             }
         }
 
+        private fun scheduleClockTick() {
+            handler.removeCallbacks(clockRunnable)
+            if (!visible || destroyed) return
+            if (!wallpaperPreferences.getBoolean("show_wallpaper_clock", false)) return
+            val now = System.currentTimeMillis()
+            val delayToNextMinute = (60_000L - (now % 60_000L)).coerceAtLeast(250L)
+            handler.postDelayed(clockRunnable, delayToNextMinute)
+        }
+
         private fun scheduleCarouselAdvance() {
             handler.removeCallbacks(carouselRunnable)
-            if (visible && (translationPageCount > 1 || tafsirPageCount > 1) && getSharedPreferences("wallpaper_settings", MODE_PRIVATE)
-                    .getBoolean("ayah_carousel", true)
+            if (!visible || destroyed) return
+            val prefs = wallpaperPreferences
+            val reducedMotion = prefs.getBoolean("wallpaper_reduced_motion", false)
+            if (!reducedMotion && (translationPageCount > 1 || tafsirPageCount > 1) &&
+                prefs.getBoolean("ayah_carousel", true)
             ) {
                 handler.postDelayed(carouselRunnable, CAROUSEL_PAGE_INTERVAL_MS)
             }
@@ -304,6 +308,7 @@ class VerseWallpaperService : WallpaperService() {
 
         private fun cancelScheduledWork() {
             handler.removeCallbacks(refreshRunnable)
+            handler.removeCallbacks(clockRunnable)
             handler.removeCallbacks(carouselRunnable)
             handler.removeCallbacks(settingsChangedRunnable)
         }
@@ -312,6 +317,24 @@ class VerseWallpaperService : WallpaperService() {
             val canvas = try { surfaceHolder.lockCanvas() } catch (_: Exception) { null } ?: return
             try { drawWallpaper(canvas, currentVerse) } finally { surfaceHolder.unlockCanvasAndPost(canvas) }
             scheduleCarouselAdvance()
+        }
+
+        private fun readWallpaperTextScale(preferences: SharedPreferences): Float {
+            val raw = preferences.all["wallpaper_text_scale"]
+            val parsed = when (raw) {
+                is Float -> raw
+                is Double -> raw.toFloat()
+                is Int -> raw.toFloat()
+                is String -> when (raw.trim().lowercase(Locale.ROOT)) {
+                    "small", "compact" -> 0.88f
+                    "normal", "standard" -> 1.0f
+                    "large", "larger" -> 1.16f
+                    "largest" -> 1.3f
+                    else -> raw.toFloatOrNull() ?: 1.0f
+                }
+                else -> 1.0f
+            }
+            return parsed.coerceIn(0.7f, 1.5f)
         }
 
         private fun drawWallpaper(canvas: Canvas, verse: Verse?) {
@@ -324,10 +347,15 @@ class VerseWallpaperService : WallpaperService() {
             val safeWidth = safeRight - safeLeft
             val safeTop = max(32f * scale, height * 0.04f)
             val safeBottom = height - max(48f * scale, height * 0.06f)
-            val safeHeight = max(1f, safeBottom - safeTop)
             val center = (safeLeft + safeRight) / 2f
-            val preferences = getSharedPreferences("wallpaper_settings", MODE_PRIVATE)
+
+            val preferences = wallpaperPreferences
             val background = AppearanceColors.wallpaperBackground(preferences)
+            val isLightBg = AppearanceColors.isLight(background)
+            val highContrast = preferences.getBoolean("wallpaper_high_contrast", false)
+            val reducedMotion = preferences.getBoolean("wallpaper_reduced_motion", false)
+            val showClock = preferences.getBoolean("show_wallpaper_clock", false)
+            val textScale = readWallpaperTextScale(preferences)
             val showArabic = preferences.getBoolean("show_arabic", true)
             val showTranslation = preferences.getBoolean("show_translation", true)
             val translationLanguage = preferences.getString("translation_language", "english")
@@ -335,18 +363,48 @@ class VerseWallpaperService : WallpaperService() {
             val minimalLayout = preferences.getBoolean("minimal_layout", false)
             val showWords = preferences.getBoolean("show_words", true) && !minimalLayout
             val showContext = preferences.getBoolean("show_context", true) && !minimalLayout
-            val primaryText = AppearanceColors.primaryText(background)
-            val secondaryText = AppearanceColors.secondaryText(background)
-            val guideText = AppearanceColors.accent(background)
+            val carouselEnabled = preferences.getBoolean("ayah_carousel", true) && !reducedMotion
+
+            val primaryText = if (highContrast) {
+                if (isLightBg) Color.BLACK else Color.WHITE
+            } else {
+                AppearanceColors.primaryText(background)
+            }
+            val secondaryText = if (highContrast) {
+                if (isLightBg) Color.rgb(16, 20, 18) else Color.WHITE
+            } else {
+                AppearanceColors.secondaryText(background)
+            }
+            val guideText = if (highContrast) {
+                if (isLightBg) Color.rgb(10, 46, 38) else Color.rgb(122, 245, 228)
+            } else {
+                AppearanceColors.accent(background)
+            }
 
             canvas.drawColor(background)
             translationPageCount = 1
             tafsirPageCount = 1
+
+            var contentTop = safeTop
+            if (showClock) {
+                val clockText = TimeNumerals.format(this@VerseWallpaperService, Date())
+                val clockPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = primaryText
+                    textSize = min(44f * scale * textScale, safeWidth / 12f)
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    textAlign = Paint.Align.CENTER
+                }
+                val fm = clockPaint.fontMetrics
+                val clockBaseline = safeTop - fm.top
+                canvas.drawText(clockText, center, clockBaseline, clockPaint)
+                contentTop = clockBaseline + fm.bottom + 16f * scale
+            }
+
+            val safeHeight = max(1f, safeBottom - contentTop)
             if (verse == null) return
+
             val requestedMalayalam = translationLanguage == "malayalam"
-            val malayalamText = if (requestedMalayalam) {
-                malayalamTranslations[verse.chapterNumber to verse.ayah]
-            } else null
+            val malayalamText = if (requestedMalayalam) malayalamTranslations[verse.key] else null
             // If the bundled translation is malformed or missing, keep the wallpaper usable in English.
             val useMalayalam = requestedMalayalam && malayalamText != null
             val fullTranslationText = if (useMalayalam) {
@@ -354,55 +412,58 @@ class VerseWallpaperService : WallpaperService() {
             } else {
                 verse.english.replace(Regex("\\[\\d+\\]"), "").replace(Regex("\\s+"), " ").trim()
             }
+
             val canvasSave = canvas.save()
             try {
                 // Measurement and placement use this same safe rectangle; clipping is only a final guard.
-                canvas.clipRect(safeLeft, safeTop, safeRight, safeBottom)
+                canvas.clipRect(safeLeft, contentTop, safeRight, safeBottom)
 
                 val arabicPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = primaryText
-                    textSize = min(68f * scale, safeWidth / 8.8f)
+                    textSize = min(68f * scale * textScale, safeWidth / 8.0f)
                     typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
                     // StaticLayout applies its own alignment; CENTER here offsets every line a second time.
                     textAlign = Paint.Align.LEFT
                 }
                 val translationPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = secondaryText
-                    textSize = min(if (useMalayalam) 26f * scale else 29f * scale, safeWidth / 19f)
+                    textSize = min((if (useMalayalam) 26f else 29f) * scale * textScale, safeWidth / 16f)
                     typeface = if (useMalayalam) malayalamTypeface else Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                     textAlign = Paint.Align.LEFT
                 }
-                val translationPages = if (showTranslation && preferences.getBoolean("ayah_carousel", true)) {
+                val translationPages = if (showTranslation && carouselEnabled) {
                     paginateText(fullTranslationText, safeWidth, translationPaint, CAROUSEL_LINES_PER_PAGE)
                 } else listOf(fullTranslationText)
                 translationPageCount = translationPages.size
                 if (translationPageIndex >= translationPageCount) translationPageIndex = 0
                 val translationText = translationPages[translationPageIndex]
+
                 val referencePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = secondaryText
-                    textSize = max(15f * scale, 21f * scale)
+                    textSize = max(15f * scale, 21f * scale * textScale)
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                     textAlign = Paint.Align.LEFT
                 }
                 val explanationPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = secondaryText
-                    textSize = min(22f * scale, safeWidth / 28f)
+                    textSize = min(22f * scale * textScale, safeWidth / 24f)
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                     textAlign = Paint.Align.LEFT
                     isSubpixelText = true
                 }
                 val themeLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = guideText
-                    textSize = 13f * scale
+                    textSize = 13f * scale * textScale
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                     textAlign = Paint.Align.LEFT
                 }
                 val pageIndicatorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = guideText
-                    textSize = max(12f * scale, 14f * scale)
+                    textSize = max(12f * scale, 14f * scale * textScale)
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                     textAlign = Paint.Align.CENTER
                 }
+
                 var arabicLayout = if (showArabic) {
                     buildAdaptiveCenteredLayout(
                         verse.arabic, safeWidth, arabicPaint, 2, 24f * scale, TextDirectionHeuristics.RTL
@@ -418,10 +479,11 @@ class VerseWallpaperService : WallpaperService() {
                         TextDirectionHeuristics.LTR
                     )
                 } else null
+
                 val explanation = verse.tafsir.trim()
                 val contextPadding = 14f * scale
                 val explanationWidth = max(1f, safeWidth - contextPadding * 2f)
-                val tafsirPages = if (showContext && explanation.isNotBlank() && preferences.getBoolean("ayah_carousel", true)) {
+                val tafsirPages = if (showContext && explanation.isNotBlank() && carouselEnabled) {
                     paginateText(explanation, explanationWidth, explanationPaint, CAROUSEL_LINES_PER_PAGE)
                 } else listOf(explanation)
                 tafsirPageCount = tafsirPages.size
@@ -430,19 +492,22 @@ class VerseWallpaperService : WallpaperService() {
                 val explanationLayout = if (showContext && explanation.isNotBlank()) {
                     buildCenteredLayout(tafsirText, explanationWidth, explanationPaint, TextDirectionHeuristics.LTR)
                 } else null
-                val wordLayout = if (showWords) fitWordCards(verse.words, safeWidth, safeHeight, scale, primaryText, secondaryText) else null
-                val referenceText = "Surah ${verse.surah} · Ayah ${verse.ayah} · ${verse.surahMeaning}"
+                val wordLayout = if (showWords) fitWordCards(verse.words, safeWidth, safeHeight, scale, textScale, primaryText, secondaryText) else null
+                val referenceText = "Surah ${verse.surah} · Ayah ${verse.ayah}"
                 val referenceLayout = if (showReference) {
                     buildCenteredLayout(referenceText, safeWidth, referencePaint, TextDirectionHeuristics.LTR)
                 } else null
+
                 val translationIndicatorHeight = if (translationPages.size > 1) {
                     pageIndicatorPaint.fontMetrics.bottom - pageIndicatorPaint.fontMetrics.top + 4f * scale
                 } else 0f
+                val tafsirIndicatorHeight = if (showContext && explanationLayout != null && tafsirPages.size > 1) {
+                    pageIndicatorPaint.fontMetrics.bottom - pageIndicatorPaint.fontMetrics.top + 4f * scale
+                } else 0f
                 val themeLabelHeight = themeLabelPaint.fontMetrics.bottom - themeLabelPaint.fontMetrics.top
-                val contextPanelGap = 10f * scale
                 val themeTextGap = 5f * scale
                 val contextPanelHeight = if (showContext && explanationLayout != null) {
-                    contextPadding * 2f + themeLabelHeight + themeTextGap + explanationLayout.height
+                    contextPadding * 2f + themeLabelHeight + themeTextGap + explanationLayout.height + tafsirIndicatorHeight
                 } else 0f
                 val gap = 18f * scale
 
@@ -486,9 +551,9 @@ class VerseWallpaperService : WallpaperService() {
                     if (!reduced) break
                 }
 
-                var includeReference = showReference
-                var includeWords = showWords
-                var includeContext = showContext
+                var includeReference = showReference && referenceLayout != null
+                var includeWords = showWords && wordLayout != null
+                var includeContext = showContext && explanationLayout != null
 
                 fun totalHeight(): Float {
                     var total = 0f
@@ -506,11 +571,12 @@ class VerseWallpaperService : WallpaperService() {
                     return total
                 }
 
-                // Drop lower-priority optional content before reducing or losing either primary text block.
+                // Drop lower-priority optional content first: Tafsir -> Word cards -> Reference.
+                if (totalHeight() > safeHeight) includeContext = false
                 if (totalHeight() > safeHeight) includeWords = false
                 if (totalHeight() > safeHeight) includeReference = false
 
-                var y = safeTop + max(0f, (safeHeight - totalHeight()) / 2f)
+                var y = contentTop + max(0f, (safeHeight - totalHeight()) / 2f)
                 var hasSection = false
                 fun beginSection() {
                     if (hasSection) y += gap
@@ -537,8 +603,12 @@ class VerseWallpaperService : WallpaperService() {
                     y += it.height
                     if (translationPages.size > 1) {
                         y += 3f * scale
-                        canvas.drawText("TRANSLATION  ${translationPageIndex + 1} / ${translationPages.size}", center,
-                            y - pageIndicatorPaint.fontMetrics.top, pageIndicatorPaint)
+                        canvas.drawText(
+                            "TRANSLATION  ${translationPageIndex + 1} / ${translationPages.size}",
+                            center,
+                            y - pageIndicatorPaint.fontMetrics.top,
+                            pageIndicatorPaint
+                        )
                         y += translationIndicatorHeight - 3f * scale
                     }
                 }
@@ -561,16 +631,41 @@ class VerseWallpaperService : WallpaperService() {
                 if (includeContext) {
                     beginSection()
                     val panelTop = y
+                    if (highContrast) {
+                        val panelRect = RectF(safeLeft, panelTop, safeRight, panelTop + contextPanelHeight)
+                        val panelRadius = 14f * scale
+                        val panelFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = if (isLightBg) Color.argb(242, 255, 255, 255) else Color.argb(235, 10, 16, 14)
+                            style = Paint.Style.FILL
+                        }
+                        val panelBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = guideText
+                            style = Paint.Style.STROKE
+                            strokeWidth = max(1f, 1.5f * scale)
+                        }
+                        canvas.drawRoundRect(panelRect, panelRadius, panelRadius, panelFill)
+                        canvas.drawRoundRect(panelRect, panelRadius, panelRadius, panelBorder)
+                    }
                     y += contextPadding
                     explanationLayout?.let {
-                        canvas.drawText("AYAH TAFSIR", safeLeft + contextPadding, y - themeLabelPaint.fontMetrics.top, themeLabelPaint)
+                        canvas.drawText(
+                            "AYAH TAFSIR",
+                            safeLeft + contextPadding,
+                            y - themeLabelPaint.fontMetrics.top,
+                            themeLabelPaint
+                        )
                         y += themeLabelHeight + themeTextGap
                         drawLayoutAt(it, safeLeft + contextPadding)
+                        y += it.height
                         if (tafsirPages.size > 1) {
                             y += 3f * scale
-                            canvas.drawText("TAFSIR  ${tafsirPageIndex + 1} / ${tafsirPages.size}", center,
-                                y - pageIndicatorPaint.fontMetrics.top, pageIndicatorPaint)
-                            y += pageIndicatorPaint.fontMetrics.bottom - pageIndicatorPaint.fontMetrics.top
+                            canvas.drawText(
+                                "TAFSIR  ${tafsirPageIndex + 1} / ${tafsirPages.size}",
+                                center,
+                                y - pageIndicatorPaint.fontMetrics.top,
+                                pageIndicatorPaint
+                            )
+                            y += tafsirIndicatorHeight - 3f * scale
                         }
                     }
                     y = panelTop + contextPanelHeight
@@ -580,8 +675,16 @@ class VerseWallpaperService : WallpaperService() {
             }
         }
 
-        private fun fitWordCards(words: List<Word>, width: Float, height: Float, scale: Float, primaryText: Int, secondaryText: Int): WordCardLayout {
-            var size = min(23f * scale, width / 20f)
+        private fun fitWordCards(
+            words: List<Word>,
+            width: Float,
+            height: Float,
+            scale: Float,
+            textScale: Float,
+            primaryText: Int,
+            secondaryText: Int
+        ): WordCardLayout {
+            var size = min(23f * scale * textScale, width / 18f)
             val minimumSize = 10f * scale
             var layout = buildWordCards(words, width, size, scale, primaryText, secondaryText)
             val maxHeight = height * 0.34f
@@ -609,7 +712,14 @@ class VerseWallpaperService : WallpaperService() {
             return pages.ifEmpty { listOf(text) }
         }
 
-        private fun buildWordCards(words: List<Word>, width: Float, size: Float, scale: Float, primaryText: Int, secondaryText: Int): WordCardLayout {
+        private fun buildWordCards(
+            words: List<Word>,
+            width: Float,
+            size: Float,
+            scale: Float,
+            primaryText: Int,
+            secondaryText: Int
+        ): WordCardLayout {
             val arabicPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = primaryText
                 textSize = size * 1.22f
@@ -683,7 +793,6 @@ class VerseWallpaperService : WallpaperService() {
                 .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE)
                 .build()
         }
-
     }
 
     private data class WordCard(val word: Word, val width: Float)
@@ -696,9 +805,14 @@ class VerseWallpaperService : WallpaperService() {
         private val scale: Float,
         private val arabicPaint: Paint,
         private val englishPaint: Paint,
-        private val dividerColor: Int
+        dividerColor: Int
     ) {
-            val height: Float
+        private val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(72, Color.red(dividerColor), Color.green(dividerColor), Color.blue(dividerColor))
+            strokeWidth = max(1f, scale)
+        }
+
+        val height: Float
             get() = rows.size * cellHeight + max(0, rows.size - 1).toFloat() * gap
 
         fun draw(canvas: Canvas) {
@@ -708,14 +822,26 @@ class VerseWallpaperService : WallpaperService() {
                 val top = rowIndex * (cellHeight + gap)
                 row.forEach { card ->
                     val centerX = x + card.width / 2f
-                    canvas.drawText(card.word.arabic, centerX, top + cellHeight * 0.38f - (arabicPaint.ascent() + arabicPaint.descent()) / 2f, arabicPaint)
-                    canvas.drawText(card.word.english, centerX, top + cellHeight * 0.70f - (englishPaint.ascent() + englishPaint.descent()) / 2f, englishPaint)
-                    val divider = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = Color.argb(72, Color.red(dividerColor), Color.green(dividerColor), Color.blue(dividerColor))
-                        strokeWidth = max(1f, scale)
-                    }
+                    canvas.drawText(
+                        card.word.arabic,
+                        centerX,
+                        top + cellHeight * 0.38f - (arabicPaint.ascent() + arabicPaint.descent()) / 2f,
+                        arabicPaint
+                    )
+                    canvas.drawText(
+                        card.word.english,
+                        centerX,
+                        top + cellHeight * 0.70f - (englishPaint.ascent() + englishPaint.descent()) / 2f,
+                        englishPaint
+                    )
                     val dividerInset = min(14f * scale, card.width * 0.12f)
-                    canvas.drawLine(x + dividerInset, top + cellHeight - 2f * scale, x + card.width - dividerInset, top + cellHeight - 2f * scale, divider)
+                    canvas.drawLine(
+                        x + dividerInset,
+                        top + cellHeight - 2f * scale,
+                        x + card.width - dividerInset,
+                        top + cellHeight - 2f * scale,
+                        dividerPaint
+                    )
                     x += card.width + gap
                 }
             }
@@ -727,7 +853,6 @@ class VerseWallpaperService : WallpaperService() {
         val english: String,
         val surah: String,
         val chapterNumber: Int,
-        val surahMeaning: String,
         val ayah: Int,
         val context: String,
         val tafsir: String,
