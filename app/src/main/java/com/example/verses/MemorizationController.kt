@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.text.InputType
+import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -29,6 +30,12 @@ object MemorizationController {
     private const val NEUTRAL_FRAMING_NOTE =
         "Track your local memorization practice. Recall ratings are personal study notes, not religious evaluation."
 
+    private enum class RecallDisplayMode(val label: String) {
+        HIDDEN("Hidden"),
+        FIRST_WORD("First word"),
+        REVEALED("Revealed")
+    }
+
     private data class SurahSummary(
         val number: Int,
         val name: String,
@@ -36,6 +43,15 @@ object MemorizationController {
     ) {
         override fun toString(): String = "$number · $name ($ayahCount)"
     }
+
+    private data class RatingSpec(
+        val label: String,
+        val quality: RecallQuality,
+        val bg: Int,
+        val fg: Int,
+        val stroke: Int?,
+        val bold: Boolean
+    )
 
     fun buildMemorizationView(
         context: Context,
@@ -70,7 +86,9 @@ object MemorizationController {
         )
 
         var activeCardId: String? = null
-        var arabicHidden = true
+        var recallMode = RecallDisplayMode.HIDDEN
+        // null means follow default (expanded when no cards exist, collapsed when cards exist).
+        var addRangeExpandedOverride: Boolean? = null
 
         // Apply Malayalam typeface only to non-Arabic Malayalam strings if passed.
         fun applyTextStyle(tv: TextView, text: CharSequence) {
@@ -97,6 +115,7 @@ object MemorizationController {
         fun makeCard(): LinearLayout = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             background = roundedBg(colors.surfaceCard, colors.borderSubtle, DesignRadius.LG)
+            elevation = 0f
             setPadding(dp(DesignSpace.LG), dp(DesignSpace.LG), dp(DesignSpace.LG), dp(DesignSpace.LG))
         }
 
@@ -117,17 +136,25 @@ object MemorizationController {
             bgColor: Int,
             textColor: Int,
             strokeColor: Int? = null,
+            textSizeSp: Float = 13f,
+            horizontalPadDp: Int = 12,
             onClick: () -> Unit
         ): Button = Button(context).apply {
             text = label
             isAllCaps = false
             setTextColor(textColor)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, textSizeSp)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             background = roundedBg(bgColor, strokeColor, DesignRadius.SM)
+            stateListAnimator = null
+            elevation = 0f
             minimumHeight = dp(48)
             minHeight = dp(48)
-            setPadding(dp(12), dp(8), dp(12), dp(8))
+            minimumWidth = 0
+            minWidth = 0
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(dp(horizontalPadDp), dp(8), dp(horizontalPadDp), dp(8))
             applyTextStyle(this, label)
             setOnClickListener { onClick() }
         }
@@ -143,13 +170,24 @@ object MemorizationController {
             }
         }
 
+        fun formatCompactInterval(intervalDays: Int, lastReviewMs: Long, nextReviewMs: Long): String {
+            val deltaMs = nextReviewMs - lastReviewMs
+            return when {
+                intervalDays <= 0 && deltaMs in 1..(60 * 60_000L) ->
+                    "${(deltaMs / 60_000L).coerceAtLeast(1L)}m"
+                intervalDays <= 0 -> "<1d"
+                else -> "${intervalDays}d"
+            }
+        }
+
         fun formatDueLabel(card: MemorizationCard, nowMs: Long): String {
             if (card.state == MemorizationState.NEW) return "Due now · New"
             if (SpacedRepetitionEngine.isDue(card, nowMs)) return "Due now"
             val remainingMs = (card.nextReviewMs - nowMs).coerceAtLeast(0L)
             return when {
                 remainingMs < 60 * 60_000L -> "In ${(remainingMs / 60_000L).coerceAtLeast(1L)} min"
-                remainingMs < SpacedRepetitionEngine.MILLIS_PER_DAY -> "In ${(remainingMs / (60 * 60_000L)).coerceAtLeast(1L)} hr"
+                remainingMs < SpacedRepetitionEngine.MILLIS_PER_DAY ->
+                    "In ${(remainingMs / (60 * 60_000L)).coerceAtLeast(1L)} hr"
                 else -> "In ${(remainingMs / SpacedRepetitionEngine.MILLIS_PER_DAY).coerceAtLeast(1L)} d"
             }
         }
@@ -175,13 +213,230 @@ object MemorizationController {
             return sb.toString().ifBlank { "Arabic text unavailable for this range." }
         }
 
+        fun firstWordCue(card: MemorizationCard): String {
+            val lines = mutableListOf<String>()
+            for (ayah in card.startAyah..card.endAyah) {
+                val verse = dataset.versesByKey["${card.surahNumber}:$ayah"] ?: continue
+                val token = verse.words.firstOrNull()?.arabic?.trim()
+                    ?.takeIf { it.isNotEmpty() }
+                    ?: verse.arabic.trim().split(Regex("\\s+")).firstOrNull().orEmpty()
+                if (token.isNotEmpty()) {
+                    lines.add("$token … ($ayah)")
+                }
+            }
+            return lines.joinToString("\n").ifBlank { "First-word cue unavailable for this range." }
+        }
+
         // Dynamic sections rebuilt cleanly on state changes
         val statsContainer = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         val queueContainer = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         val practiceContainer = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         val allCardsContainer = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
 
+        // Static Start / Add Range shell (keeps form state intact when toggling visibility)
+        val addCardView = makeCard()
+        val addRangeHeaderRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(48)
+            elevation = 0f
+            stateListAnimator = null
+            isFocusable = true
+        }
+        val addRangeHeaderTextCol = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        val addRangeTitle = TextView(context).apply {
+            text = "Start / Add Range"
+            setTextColor(colors.textPrimary)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        }
+        val addRangeSubtitle = TextView(context).apply {
+            setTextColor(colors.textMuted)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(0, dp(2), 0, 0)
+        }
+        addRangeHeaderTextCol.addView(addRangeTitle)
+        addRangeHeaderTextCol.addView(addRangeSubtitle)
+        addRangeHeaderRow.addView(
+            addRangeHeaderTextCol,
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        val addRangeToggleBadge = TextView(context).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(colors.accent)
+            background = roundedBg(colors.surfaceElevated, colors.borderSubtle, DesignRadius.SM)
+            gravity = Gravity.CENTER
+            minHeight = dp(32)
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            maxLines = 1
+        }
+        addRangeHeaderRow.addView(
+            addRangeToggleBadge,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                marginStart = dp(DesignSpace.SM)
+            }
+        )
+        addCardView.addView(addRangeHeaderRow)
+
+        val addRangeBody = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(DesignSpace.SM), 0, 0)
+        }
+
+        val rangeHint = TextView(context).apply {
+            setTextColor(colors.textMuted)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(0, 0, 0, dp(DesignSpace.SM))
+        }
+        addRangeBody.addView(rangeHint)
+
+        val surahSpinner = Spinner(context).apply {
+            background = roundedBg(colors.surfaceElevated, colors.borderSubtle, DesignRadius.SM)
+            stateListAnimator = null
+            elevation = 0f
+            minimumHeight = dp(48)
+            setPadding(dp(DesignSpace.SM), 0, dp(DesignSpace.SM), 0)
+            contentDescription = "Select Surah for memorization range"
+            adapter = object : ArrayAdapter<SurahSummary>(
+                context,
+                android.R.layout.simple_spinner_item,
+                surahSummaries
+            ) {
+                override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                    val v = super.getView(position, convertView, parent) as TextView
+                    v.setTextColor(colors.textPrimary)
+                    v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                    v.setPadding(dp(8), dp(12), dp(8), dp(12))
+                    return v
+                }
+
+                override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View {
+                    val v = super.getDropDownView(position, convertView, parent) as TextView
+                    v.setBackgroundColor(colors.surfaceCard)
+                    v.setTextColor(colors.textPrimary)
+                    v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                    v.minimumHeight = dp(48)
+                    v.gravity = Gravity.CENTER_VERTICAL
+                    v.setPadding(dp(16), dp(10), dp(16), dp(10))
+                    return v
+                }
+            }
+        }
+        addRangeBody.addView(
+            surahSpinner,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp(DesignSpace.SM)
+            }
+        )
+
+        val ayahInputsRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            weightSum = 2f
+        }
+        val startInput = EditText(context).apply {
+            hint = "Start ayah"
+            setHintTextColor(colors.textMuted)
+            setTextColor(colors.textPrimary)
+            inputType = InputType.TYPE_CLASS_NUMBER
+            background = roundedBg(colors.surfaceElevated, colors.borderSubtle, DesignRadius.SM)
+            stateListAnimator = null
+            elevation = 0f
+            minimumHeight = dp(48)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setText("1")
+        }
+        val endInput = EditText(context).apply {
+            hint = "End ayah"
+            setHintTextColor(colors.textMuted)
+            setTextColor(colors.textPrimary)
+            inputType = InputType.TYPE_CLASS_NUMBER
+            background = roundedBg(colors.surfaceElevated, colors.borderSubtle, DesignRadius.SM)
+            stateListAnimator = null
+            elevation = 0f
+            minimumHeight = dp(48)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setText("7")
+        }
+        ayahInputsRow.addView(
+            startInput,
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(DesignSpace.SM)
+            }
+        )
+        ayahInputsRow.addView(
+            endInput,
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        addRangeBody.addView(
+            ayahInputsRow,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp(DesignSpace.SM)
+            }
+        )
+
+        surahSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                val chosen = surahSummaries.getOrNull(position) ?: return
+                rangeHint.text = "Surah ${chosen.number} (${chosen.name}) has ${chosen.ayahCount} ayahs"
+                startInput.setText("1")
+                endInput.setText(chosen.ayahCount.coerceAtMost(7).toString())
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+
         lateinit var renderDynamicSections: () -> Unit
+
+        val addButton = makeButton(
+            label = "Add Range to Queue",
+            bgColor = colors.primary,
+            textColor = colors.onPrimary
+        ) {
+            val chosen = surahSummaries.getOrNull(surahSpinner.selectedItemPosition) ?: return@makeButton
+            val start = startInput.text.toString().trim().toIntOrNull()
+            val end = endInput.text.toString().trim().toIntOrNull()
+            if (start == null || end == null) {
+                onToast("Enter valid start and end ayah numbers.")
+                return@makeButton
+            }
+            if (start < 1 || end < start || end > chosen.ayahCount) {
+                onToast("Range must be between 1 and ${chosen.ayahCount} (start <= end).")
+                return@makeButton
+            }
+            val newCard = MemorizationCard(
+                id = "mem_${chosen.number}_${start}_${end}_${System.currentTimeMillis()}",
+                surahNumber = chosen.number,
+                startAyah = start,
+                endAyah = end,
+                state = MemorizationState.NEW
+            )
+            userDataStore.upsertMemorizationCard(newCard)
+            activeCardId = newCard.id
+            recallMode = RecallDisplayMode.HIDDEN
+            addRangeExpandedOverride = false
+            onToast("Added ${chosen.name} ${chosen.number}:$start–$end")
+            renderDynamicSections()
+        }
+        addRangeBody.addView(
+            addButton,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+        addCardView.addView(addRangeBody)
 
         renderDynamicSections = {
             val nowMs = System.currentTimeMillis()
@@ -194,7 +449,33 @@ object MemorizationController {
             } ?: dueCards.firstOrNull() ?: allCards.firstOrNull()
             activeCardId = activeCard?.id
 
-            // 1. Progress counts row
+            // Sync Start / Add Range collapsible state
+            val isAddExpanded = if (allCards.isEmpty()) true else (addRangeExpandedOverride ?: false)
+            addRangeBody.visibility = if (isAddExpanded) View.VISIBLE else View.GONE
+            if (allCards.isEmpty()) {
+                addRangeSubtitle.visibility = View.GONE
+                addRangeToggleBadge.visibility = View.GONE
+                addRangeHeaderRow.isClickable = false
+                addRangeHeaderRow.setOnClickListener(null)
+            } else {
+                addRangeSubtitle.visibility = View.VISIBLE
+                addRangeSubtitle.text = if (isAddExpanded) {
+                    "Pick a surah and ayah range to queue."
+                } else {
+                    "Tap to add another surah or ayah range."
+                }
+                addRangeToggleBadge.visibility = View.VISIBLE
+                addRangeToggleBadge.text = if (isAddExpanded) "Hide" else "Add"
+                addRangeHeaderRow.isClickable = true
+                addRangeHeaderRow.contentDescription =
+                    if (isAddExpanded) "Collapse Start or Add Range" else "Expand Start or Add Range"
+                addRangeHeaderRow.setOnClickListener {
+                    addRangeExpandedOverride = !isAddExpanded
+                    renderDynamicSections()
+                }
+            }
+
+            // 1. Progress counts row (360dp-safe: dp(2) pad, 10.5sp, single-line ellipsize)
             statsContainer.removeAllViews()
             val countsRow = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -211,6 +492,7 @@ object MemorizationController {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
                     background = roundedBg(colors.surfaceElevated, colors.borderSubtle, DesignRadius.SM)
+                    elevation = 0f
                     setPadding(dp(2), dp(10), dp(2), dp(10))
                 }
                 pill.addView(
@@ -229,7 +511,7 @@ object MemorizationController {
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
                         gravity = Gravity.CENTER
                         maxLines = 1
-                        ellipsize = android.text.TextUtils.TruncateAt.END
+                        ellipsize = TextUtils.TruncateAt.END
                         applyTextStyle(this, label)
                     }
                 )
@@ -280,20 +562,23 @@ object MemorizationController {
                     )
                     meta.addView(
                         TextView(context).apply {
-                            text = "${due.state.name.lowercase(Locale.US).replaceFirstChar { it.uppercase() }} · ${formatDueLabel(due, nowMs)}"
+                            val stateText = due.state.name.lowercase(Locale.US)
+                                .replaceFirstChar { it.uppercase() }
+                            text = "$stateText · ${formatDueLabel(due, nowMs)}"
                             setTextColor(colors.textMuted)
                             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                         }
                     )
                     row.addView(meta, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                    val isCurrent = due.id == activeCardId
                     val reviewBtn = makeButton(
-                        label = "Review",
-                        bgColor = if (due.id == activeCardId) colors.surfaceSelected else colors.primary,
-                        textColor = if (due.id == activeCardId) colors.textPrimary else colors.onPrimary,
-                        strokeColor = if (due.id == activeCardId) colors.primary else null
+                        label = if (isCurrent) "Active" else "Review",
+                        bgColor = if (isCurrent) colors.surfaceSelected else colors.primary,
+                        textColor = if (isCurrent) colors.accent else colors.onPrimary,
+                        strokeColor = if (isCurrent) colors.accent else null
                     ) {
                         activeCardId = due.id
-                        arabicHidden = true
+                        recallMode = RecallDisplayMode.HIDDEN
                         renderDynamicSections()
                     }
                     row.addView(reviewBtn)
@@ -312,14 +597,10 @@ object MemorizationController {
             }
             queueContainer.addView(queueCard)
 
-            // 3. Active Practice Card
+            // 3. Active Practice 3-Mode Recall Flashcard
             practiceContainer.removeAllViews()
             if (activeCard != null) {
                 val pCard = makeCard()
-                val headerRow = LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                }
                 val titleCol = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
                 titleCol.addView(
                     TextView(context).apply {
@@ -341,69 +622,186 @@ object MemorizationController {
                         text = "$stateLabel · $intervalLabel · ${activeCard.repetitions} reps · ${formatDueLabel(activeCard, nowMs)}"
                         setTextColor(colors.textSecondary)
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                        setPadding(0, dp(2), 0, 0)
                     }
                 )
-                headerRow.addView(titleCol, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                pCard.addView(headerRow)
+                pCard.addView(titleCol)
 
-                // Listen (Surah) & Hide/Reveal Arabic controls
-                val toolsRow = LinearLayout(context).apply {
+                // 3-mode segmented selector: Hidden | First word | Revealed
+                val modeTrack = LinearLayout(context).apply {
                     orientation = LinearLayout.HORIZONTAL
-                    setPadding(0, dp(DesignSpace.MD), 0, dp(DesignSpace.MD))
+                    weightSum = 3f
+                    background = roundedBg(colors.surfaceElevated, colors.borderSubtle, DesignRadius.SM)
+                    elevation = 0f
+                    setPadding(dp(DesignSpace.XS), dp(DesignSpace.XS), dp(DesignSpace.XS), dp(DesignSpace.XS))
                 }
-                toolsRow.addView(
-                    makeButton(
-                        label = "Listen (Surah)",
-                        bgColor = colors.surfaceElevated,
-                        textColor = colors.textPrimary,
-                        strokeColor = colors.borderSubtle
-                    ) {
-                        onPlaySurah(activeCard.surahNumber)
-                    },
-                    LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                        marginEnd = dp(DesignSpace.SM)
+                RecallDisplayMode.values().forEachIndexed { idx, mode ->
+                    val selected = mode == recallMode
+                    val segBtn = Button(context).apply {
+                        text = mode.label
+                        isAllCaps = false
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                        typeface = Typeface.create(
+                            "sans-serif-medium",
+                            if (selected) Typeface.BOLD else Typeface.NORMAL
+                        )
+                        setTextColor(if (selected) colors.textPrimary else colors.textSecondary)
+                        background = if (selected) {
+                            roundedBg(colors.surfaceCard, colors.borderSubtle, DesignRadius.XS)
+                        } else {
+                            roundedBg(Color.TRANSPARENT, null, DesignRadius.XS)
+                        }
+                        stateListAnimator = null
+                        elevation = 0f
+                        minimumHeight = dp(48)
+                        minHeight = dp(48)
+                        minimumWidth = 0
+                        minWidth = 0
+                        maxLines = 1
+                        ellipsize = TextUtils.TruncateAt.END
+                        setPadding(dp(6), dp(8), dp(6), dp(8))
+                        isSelected = selected
+                        contentDescription = "Flashcard display mode: ${mode.label}"
+                        setOnClickListener {
+                            if (recallMode != mode) {
+                                recallMode = mode
+                                renderDynamicSections()
+                            }
+                        }
+                    }
+                    modeTrack.addView(
+                        segBtn,
+                        LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                            if (idx < RecallDisplayMode.values().lastIndex) {
+                                marginEnd = dp(DesignSpace.XS)
+                            }
+                        }
+                    )
+                }
+                pCard.addView(
+                    modeTrack,
+                    LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply {
+                        topMargin = dp(DesignSpace.MD)
+                        bottomMargin = dp(DesignSpace.MD)
                     }
                 )
-                toolsRow.addView(
-                    makeButton(
-                        label = if (arabicHidden) "Reveal Arabic" else "Hide Arabic",
-                        bgColor = if (arabicHidden) colors.primary else colors.surfaceElevated,
-                        textColor = if (arabicHidden) colors.onPrimary else colors.textPrimary,
-                        strokeColor = if (arabicHidden) null else colors.borderSubtle
-                    ) {
-                        arabicHidden = !arabicHidden
-                        renderDynamicSections()
-                    },
-                    LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                )
-                pCard.addView(toolsRow)
 
-                // Arabic passage or hidden recall prompt
+                // Flashcard body surface (Hidden / First word / Revealed)
                 val arabicBox = LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL
                     background = roundedBg(colors.surfaceElevated, colors.borderSubtle, DesignRadius.MD)
+                    elevation = 0f
                     setPadding(dp(DesignSpace.LG), dp(DesignSpace.LG), dp(DesignSpace.LG), dp(DesignSpace.LG))
                 }
-                val arabicTextView = TextView(context).apply {
-                    if (arabicHidden) {
-                        text = "•••  Arabic hidden for recall  •••\nRecite from memory, then tap Reveal Arabic."
-                        setTextColor(colors.textSecondary)
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-                        gravity = Gravity.CENTER
-                        setLineSpacing(dp(4).toFloat(), 1.2f)
-                    } else {
-                        text = passageArabic(activeCard)
-                        setTextColor(colors.textPrimary)
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 23f)
-                        textDirection = View.TEXT_DIRECTION_RTL
-                        gravity = Gravity.END
-                        setLineSpacing(dp(6).toFloat(), 1.45f)
+                when (recallMode) {
+                    RecallDisplayMode.HIDDEN -> {
+                        arabicBox.isClickable = true
+                        arabicBox.isFocusable = true
+                        arabicBox.contentDescription = "Arabic hidden for recall. Tap to reveal."
+                        arabicBox.setOnClickListener {
+                            recallMode = RecallDisplayMode.REVEALED
+                            renderDynamicSections()
+                        }
+                        arabicBox.addView(
+                            TextView(context).apply {
+                                text = "•••  Arabic hidden for recall  •••"
+                                setTextColor(colors.textPrimary)
+                                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                                gravity = Gravity.CENTER
+                            }
+                        )
+                        arabicBox.addView(
+                            TextView(context).apply {
+                                text = "Recite from memory, try First word for a cue, or reveal below."
+                                setTextColor(colors.textSecondary)
+                                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                                gravity = Gravity.CENTER
+                                setLineSpacing(0f, 1.35f)
+                                setPadding(0, dp(DesignSpace.XS), 0, dp(DesignSpace.MD))
+                            }
+                        )
+                        arabicBox.addView(
+                            makeButton(
+                                label = "Tap to reveal",
+                                bgColor = colors.primary,
+                                textColor = colors.onPrimary
+                            ) {
+                                recallMode = RecallDisplayMode.REVEALED
+                                renderDynamicSections()
+                            },
+                            LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.WRAP_CONTENT
+                            )
+                        )
+                    }
+
+                    RecallDisplayMode.FIRST_WORD -> {
+                        arabicBox.isClickable = true
+                        arabicBox.isFocusable = true
+                        arabicBox.contentDescription = "First-word cue shown. Tap to reveal full Arabic."
+                        arabicBox.setOnClickListener {
+                            recallMode = RecallDisplayMode.REVEALED
+                            renderDynamicSections()
+                        }
+                        arabicBox.addView(
+                            TextView(context).apply {
+                                text = "First-word cue"
+                                setTextColor(colors.textMuted)
+                                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                                gravity = Gravity.CENTER_HORIZONTAL
+                                setPadding(0, 0, 0, dp(DesignSpace.SM))
+                            }
+                        )
+                        arabicBox.addView(
+                            TextView(context).apply {
+                                text = firstWordCue(activeCard)
+                                setTextColor(colors.textPrimary)
+                                setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+                                textDirection = View.TEXT_DIRECTION_RTL
+                                gravity = Gravity.END
+                                setLineSpacing(0f, 1.8f)
+                            }
+                        )
+                        arabicBox.addView(
+                            makeButton(
+                                label = "Tap to reveal",
+                                bgColor = colors.primary,
+                                textColor = colors.onPrimary
+                            ) {
+                                recallMode = RecallDisplayMode.REVEALED
+                                renderDynamicSections()
+                            },
+                            LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.WRAP_CONTENT
+                            ).apply {
+                                topMargin = dp(DesignSpace.MD)
+                            }
+                        )
+                    }
+
+                    RecallDisplayMode.REVEALED -> {
+                        arabicBox.addView(
+                            TextView(context).apply {
+                                text = passageArabic(activeCard)
+                                setTextColor(colors.textPrimary)
+                                setTextSize(TypedValue.COMPLEX_UNIT_SP, 23f)
+                                textDirection = View.TEXT_DIRECTION_RTL
+                                gravity = Gravity.END
+                                setLineSpacing(0f, 1.8f)
+                            }
+                        )
                     }
                 }
-                arabicBox.addView(arabicTextView)
                 pCard.addView(arabicBox)
 
-                // Recall rating buttons
+                // 4-column Recall Rating Bar with live next-interval previews
                 pCard.addView(
                     TextView(context).apply {
                         text = "How was your recall?"
@@ -417,25 +815,32 @@ object MemorizationController {
                     weightSum = 4f
                 }
                 val ratings = listOf(
-                    Triple("Again", RecallQuality.AGAIN, colors.statusDangerBg to colors.statusDanger),
-                    Triple("Hard", RecallQuality.HARD, colors.surfaceElevated to colors.accentWarm),
-                    Triple("Good", RecallQuality.GOOD, colors.surfaceSelected to colors.statusSuccess),
-                    Triple("Easy", RecallQuality.EASY, colors.primary to colors.onPrimary)
+                    RatingSpec("Again", RecallQuality.AGAIN, colors.statusDangerBg, colors.statusDanger, colors.borderSubtle, false),
+                    RatingSpec("Hard", RecallQuality.HARD, colors.surfaceElevated, colors.accentWarm, colors.borderSubtle, false),
+                    RatingSpec("Good", RecallQuality.GOOD, colors.primary, colors.onPrimary, null, true),
+                    RatingSpec("Easy", RecallQuality.EASY, colors.surfaceSelected, colors.accent, colors.accent, false)
                 )
-                ratings.forEachIndexed { idx, (label, quality, palettePair) ->
-                    val (bg, fg) = palettePair
-                    recallRow.addView(
-                        makeButton(
-                            label = label,
-                            bgColor = bg,
-                            textColor = fg,
-                            strokeColor = if (quality == RecallQuality.EASY) null else colors.borderSubtle
-                        ) {
-                            val updated = SpacedRepetitionEngine.review(
-                                activeCard,
-                                quality,
-                                System.currentTimeMillis()
-                            )
+                ratings.forEachIndexed { idx, spec ->
+                    val previewCard = SpacedRepetitionEngine.review(activeCard, spec.quality, nowMs)
+                    val previewText = formatCompactInterval(
+                        previewCard.intervalDays,
+                        previewCard.lastReviewMs,
+                        previewCard.nextReviewMs
+                    )
+                    val ratingBtn = LinearLayout(context).apply {
+                        orientation = LinearLayout.VERTICAL
+                        gravity = Gravity.CENTER
+                        background = roundedBg(spec.bg, spec.stroke, DesignRadius.SM)
+                        stateListAnimator = null
+                        elevation = 0f
+                        isClickable = true
+                        isFocusable = true
+                        minimumHeight = dp(52)
+                        setPadding(dp(4), dp(8), dp(4), dp(8))
+                        contentDescription = "${spec.label}, next review in $previewText"
+                        setOnClickListener {
+                            val reviewNow = System.currentTimeMillis()
+                            val updated = SpacedRepetitionEngine.review(activeCard, spec.quality, reviewNow)
                             userDataStore.upsertMemorizationCard(updated)
                             val nextLabel = formatInterval(
                                 updated.intervalDays,
@@ -443,12 +848,40 @@ object MemorizationController {
                                 updated.nextReviewMs
                             )
                             onToast("Saved · next review in $nextLabel")
-                            arabicHidden = true
-                            val nextDue = userDataStore.getDueMemorizationCards(System.currentTimeMillis())
+                            recallMode = RecallDisplayMode.HIDDEN
+                            val nextDue = userDataStore.getDueMemorizationCards(reviewNow)
                                 .firstOrNull { it.id != updated.id }
                             activeCardId = nextDue?.id ?: updated.id
                             renderDynamicSections()
-                        },
+                        }
+                    }
+                    ratingBtn.addView(
+                        TextView(context).apply {
+                            text = spec.label
+                            setTextColor(spec.fg)
+                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                            typeface = Typeface.create(
+                                "sans-serif-medium",
+                                if (spec.bold) Typeface.BOLD else Typeface.NORMAL
+                            )
+                            gravity = Gravity.CENTER
+                            maxLines = 1
+                            ellipsize = TextUtils.TruncateAt.END
+                        }
+                    )
+                    ratingBtn.addView(
+                        TextView(context).apply {
+                            text = previewText
+                            setTextColor(spec.fg)
+                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                            alpha = 0.85f
+                            gravity = Gravity.CENTER
+                            maxLines = 1
+                            setPadding(0, dp(1), 0, 0)
+                        }
+                    )
+                    recallRow.addView(
+                        ratingBtn,
                         LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                             if (idx < ratings.lastIndex) marginEnd = dp(DesignSpace.XS)
                         }
@@ -456,17 +889,35 @@ object MemorizationController {
                 }
                 pCard.addView(recallRow)
 
-                // Reset & Delete management row
-                val manageRow = LinearLayout(context).apply {
+                // Utility row: Listen (Surah) | Reset | Delete
+                val utilityRow = LinearLayout(context).apply {
                     orientation = LinearLayout.HORIZONTAL
+                    weightSum = 3.5f
                     setPadding(0, dp(DesignSpace.MD), 0, 0)
                 }
-                manageRow.addView(
+                utilityRow.addView(
+                    makeButton(
+                        label = "Listen (Surah)",
+                        bgColor = colors.surfaceElevated,
+                        textColor = colors.textPrimary,
+                        strokeColor = colors.borderSubtle,
+                        textSizeSp = 12f,
+                        horizontalPadDp = 8
+                    ) {
+                        onPlaySurah(activeCard.surahNumber)
+                    },
+                    LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.5f).apply {
+                        marginEnd = dp(DesignSpace.XS)
+                    }
+                )
+                utilityRow.addView(
                     makeButton(
                         label = "Reset",
                         bgColor = Color.TRANSPARENT,
                         textColor = colors.textSecondary,
-                        strokeColor = colors.borderSubtle
+                        strokeColor = colors.borderSubtle,
+                        textSizeSp = 12f,
+                        horizontalPadDp = 8
                     ) {
                         val resetCard = activeCard.copy(
                             state = MemorizationState.NEW,
@@ -478,20 +929,22 @@ object MemorizationController {
                             difficulty = 2
                         )
                         userDataStore.upsertMemorizationCard(resetCard)
-                        arabicHidden = true
+                        recallMode = RecallDisplayMode.HIDDEN
                         onToast("Card reset to New")
                         renderDynamicSections()
                     },
                     LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                        marginEnd = dp(DesignSpace.SM)
+                        marginEnd = dp(DesignSpace.XS)
                     }
                 )
-                manageRow.addView(
+                utilityRow.addView(
                     makeButton(
                         label = "Delete",
                         bgColor = colors.statusDangerBg,
                         textColor = colors.statusDanger,
-                        strokeColor = colors.statusDanger
+                        strokeColor = colors.borderSubtle,
+                        textSizeSp = 12f,
+                        horizontalPadDp = 8
                     ) {
                         AlertDialog.Builder(context)
                             .setTitle("Delete memorization card?")
@@ -499,7 +952,7 @@ object MemorizationController {
                             .setPositiveButton("Delete") { _, _ ->
                                 userDataStore.deleteMemorizationCard(activeCard.id)
                                 if (activeCardId == activeCard.id) activeCardId = null
-                                arabicHidden = true
+                                recallMode = RecallDisplayMode.HIDDEN
                                 onToast("Memorization card deleted")
                                 renderDynamicSections()
                             }
@@ -508,7 +961,7 @@ object MemorizationController {
                     },
                     LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                 )
-                pCard.addView(manageRow)
+                pCard.addView(utilityRow)
                 practiceContainer.addView(pCard)
             }
 
@@ -548,15 +1001,16 @@ object MemorizationController {
                         }
                     )
                     row.addView(info, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                    val isCurrent = card.id == activeCardId
                     row.addView(
                         makeButton(
-                            label = if (card.id == activeCardId) "Active" else "Open",
-                            bgColor = if (card.id == activeCardId) colors.surfaceSelected else colors.surfaceElevated,
-                            textColor = colors.textPrimary,
-                            strokeColor = colors.borderSubtle
+                            label = if (isCurrent) "Active" else "Open",
+                            bgColor = if (isCurrent) colors.surfaceSelected else colors.surfaceElevated,
+                            textColor = if (isCurrent) colors.accent else colors.textPrimary,
+                            strokeColor = if (isCurrent) colors.accent else colors.borderSubtle
                         ) {
                             activeCardId = card.id
-                            arabicHidden = true
+                            recallMode = RecallDisplayMode.HIDDEN
                             renderDynamicSections()
                         }
                     )
@@ -591,157 +1045,10 @@ object MemorizationController {
         // Dynamic Revision Queue
         addCard(queueContainer)
 
-        // Dynamic Active Practice Card
+        // Dynamic Active Practice 3-Mode Recall Flashcard
         addCard(practiceContainer)
 
-        // Static Start / Add Range Card
-        val addCardView = makeCard()
-        addCardView.addView(
-            TextView(context).apply {
-                text = "Start / Add Range"
-                setTextColor(colors.textPrimary)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            }
-        )
-        val rangeHint = TextView(context).apply {
-            setTextColor(colors.textMuted)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setPadding(0, dp(DesignSpace.XS), 0, dp(DesignSpace.SM))
-        }
-        addCardView.addView(rangeHint)
-
-        val surahSpinner = Spinner(context).apply {
-            background = roundedBg(colors.surfaceElevated, colors.borderSubtle, DesignRadius.SM)
-            minimumHeight = dp(48)
-            setPadding(dp(DesignSpace.SM), 0, dp(DesignSpace.SM), 0)
-            contentDescription = "Select Surah for memorization range"
-            adapter = object : ArrayAdapter<SurahSummary>(
-                context,
-                android.R.layout.simple_spinner_item,
-                surahSummaries
-            ) {
-                override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-                    val v = super.getView(position, convertView, parent) as TextView
-                    v.setTextColor(colors.textPrimary)
-                    v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-                    v.setPadding(dp(8), dp(12), dp(8), dp(12))
-                    return v
-                }
-
-                override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View {
-                    val v = super.getDropDownView(position, convertView, parent) as TextView
-                    v.setBackgroundColor(colors.surfaceCard)
-                    v.setTextColor(colors.textPrimary)
-                    v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-                    v.minimumHeight = dp(48)
-                    v.gravity = Gravity.CENTER_VERTICAL
-                    v.setPadding(dp(16), dp(10), dp(16), dp(10))
-                    return v
-                }
-            }
-        }
-        addCardView.addView(
-            surahSpinner,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply {
-                bottomMargin = dp(DesignSpace.SM)
-            }
-        )
-
-        val ayahInputsRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            weightSum = 2f
-        }
-        val startInput = EditText(context).apply {
-            hint = "Start ayah"
-            setHintTextColor(colors.textMuted)
-            setTextColor(colors.textPrimary)
-            inputType = InputType.TYPE_CLASS_NUMBER
-            background = roundedBg(colors.surfaceElevated, colors.borderSubtle, DesignRadius.SM)
-            minimumHeight = dp(48)
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            setText("1")
-        }
-        val endInput = EditText(context).apply {
-            hint = "End ayah"
-            setHintTextColor(colors.textMuted)
-            setTextColor(colors.textPrimary)
-            inputType = InputType.TYPE_CLASS_NUMBER
-            background = roundedBg(colors.surfaceElevated, colors.borderSubtle, DesignRadius.SM)
-            minimumHeight = dp(48)
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            setText("7")
-        }
-        ayahInputsRow.addView(
-            startInput,
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginEnd = dp(DesignSpace.SM)
-            }
-        )
-        ayahInputsRow.addView(
-            endInput,
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        )
-        addCardView.addView(
-            ayahInputsRow,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply {
-                bottomMargin = dp(DesignSpace.SM)
-            }
-        )
-
-        surahSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                val chosen = surahSummaries.getOrNull(position) ?: return
-                rangeHint.text = "Surah ${chosen.number} (${chosen.name}) has ${chosen.ayahCount} ayahs"
-                startInput.setText("1")
-                endInput.setText(chosen.ayahCount.coerceAtMost(7).toString())
-            }
-
-            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-        }
-
-        val addButton = makeButton(
-            label = "Add Range to Queue",
-            bgColor = colors.primary,
-            textColor = colors.onPrimary
-        ) {
-            val chosen = surahSummaries.getOrNull(surahSpinner.selectedItemPosition) ?: return@makeButton
-            val start = startInput.text.toString().trim().toIntOrNull()
-            val end = endInput.text.toString().trim().toIntOrNull()
-            if (start == null || end == null) {
-                onToast("Enter valid start and end ayah numbers.")
-                return@makeButton
-            }
-            if (start < 1 || end < start || end > chosen.ayahCount) {
-                onToast("Range must be between 1 and ${chosen.ayahCount} (start <= end).")
-                return@makeButton
-            }
-            val newCard = MemorizationCard(
-                id = "mem_${chosen.number}_${start}_${end}_${System.currentTimeMillis()}",
-                surahNumber = chosen.number,
-                startAyah = start,
-                endAyah = end,
-                state = MemorizationState.NEW
-            )
-            userDataStore.upsertMemorizationCard(newCard)
-            activeCardId = newCard.id
-            arabicHidden = true
-            onToast("Added ${chosen.name} ${chosen.number}:$start–$end")
-            renderDynamicSections()
-        }
-        addCardView.addView(
-            addButton,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        )
+        // Collapsible Start / Add Range Card
         addCard(addCardView)
 
         // All saved cards list

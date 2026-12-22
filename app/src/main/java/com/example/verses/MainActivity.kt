@@ -698,103 +698,280 @@ class MainActivity : Activity() {
             } else false
         }
 
-        // Daily Ayah card (API 26 compatible epoch day)
+        // Resolve Daily Ayah and Continue Reading state up front (API 26 compatible epoch day)
         val epochDay = System.currentTimeMillis() / 86_400_000L
         val dailyAyah = QuranDataRepository.dailyAyahForDay(ds.verses, epochDay)
+        val continueKey = preferences.getString("continue_reading_key", null) ?: preferences.getString("last_read_ayah_key", null)
+        val continueVerse = continueKey?.let { ds.versesByKey[it] }
+
+        fun addContinueReadingCard(topMarginDp: Int) {
+            val continueCard = homeSurface()
+            if (continueVerse != null) {
+                val surahTotal = ds.verses.count { it.chapterNumber == continueVerse.chapterNumber }.coerceAtLeast(1)
+                val pct = ((continueVerse.ayahNumber.toFloat() / surahTotal.toFloat()) * 100f).toInt().coerceIn(0, 100)
+                val headerRow = horizontalActions()
+                headerRow.addView(TextView(this).apply {
+                    text = "Continue reading"
+                    textSize = 13f
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    setTextColor(COLOR_ACCENT)
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                headerRow.addView(TextView(this).apply {
+                    text = "Juz ${continueVerse.juz} · Page ${continueVerse.page}"
+                    textSize = 12f
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    setTextColor(COLOR_SECONDARY)
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                })
+                continueCard.addView(headerRow)
+                continueCard.addView(TextView(this).apply {
+                    text = "${continueVerse.surahName} · ${continueVerse.chapterNumber}:${continueVerse.ayahNumber}"
+                    textSize = 17f
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    setTextColor(COLOR_TEXT)
+                    setPadding(0, dp(4), 0, dp(2))
+                })
+                continueCard.addView(caption("Surah ${continueVerse.chapterNumber} progress · ${continueVerse.ayahNumber}/$surahTotal ($pct%)"))
+                continueCard.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+                    max = 100
+                    progress = pct
+                    progressTintList = android.content.res.ColorStateList.valueOf(COLOR_ACCENT)
+                    progressBackgroundTintList = android.content.res.ColorStateList.valueOf(COLOR_BORDER)
+                    contentDescription = "Surah ${continueVerse.surahName} reading progress $pct percent"
+                }, LinearLayout.LayoutParams(-1, dp(6)).apply { topMargin = dp(6); bottomMargin = dp(6) })
+                continueCard.addView(TextView(this).apply {
+                    text = displayTranslation(continueVerse).take(140) + if (displayTranslation(continueVerse).length > 140) "…" else ""
+                    textSize = 13f
+                    maxLines = 2
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setTextColor(COLOR_SECONDARY)
+                    setLineSpacing(0f, 1.2f)
+                })
+                val resumeBtn = Button(this).apply {
+                    text = "Resume ${continueVerse.chapterNumber}:${continueVerse.ayahNumber}"
+                    isAllCaps = false
+                    textSize = 13f
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    gravity = Gravity.CENTER
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    setTextColor(COLOR_ON_PRIMARY)
+                    background = rippleRounded(COLOR_PRIMARY, 10, null, 0x33FFFFFF)
+                    minHeight = dp(48)
+                    minimumHeight = dp(48)
+                    stateListAnimator = null
+                    elevation = 0f
+                    setPadding(dp(14), 0, dp(14), 0)
+                    contentDescription = "Continue reading ${continueVerse.reference}"
+                    setOnClickListener { openReaderAt(continueVerse) }
+                }
+                continueCard.addView(resumeBtn, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(10) })
+            } else {
+                val starterRow = horizontalActions()
+                val copyCol = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(TextView(this@MainActivity).apply {
+                        text = "Continue reading"
+                        textSize = 15f
+                        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                        setTextColor(COLOR_TEXT)
+                    })
+                    addView(caption("Open the Qur’an when you are ready for one ayah."))
+                }
+                starterRow.addView(copyCol, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(10) })
+                starterRow.addView(Button(this).apply {
+                    text = "Open Qur’an"
+                    isAllCaps = false
+                    textSize = 12f
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    gravity = Gravity.CENTER
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    setTextColor(COLOR_ACCENT)
+                    background = rippleRounded(COLOR_SURFACE, 10, COLOR_BORDER, if (isDarkTheme) 0x332A6B5A else 0x222A6B5A)
+                    minHeight = dp(48)
+                    minimumHeight = dp(48)
+                    stateListAnimator = null
+                    elevation = 0f
+                    setPadding(dp(12), 0, dp(12), 0)
+                    contentDescription = "Open Qur’an reader"
+                    setOnClickListener { showTab(TAB_BROWSE) }
+                }, LinearLayout.LayoutParams(-2, dp(48)))
+                continueCard.addView(starterRow)
+            }
+            page.addView(continueCard, fullWidthParams().apply { topMargin = dp(topMarginDp) })
+        }
+
+        // Returning users see Continue Reading prominently near the top
+        if (continueVerse != null) {
+            addContinueReadingCard(topMarginDp = 10)
+        }
+
+        // Daily Ayah card — tappable verse body + single compact 4-button horizontal action strip
         val dailyCard = homeSurface()
-        dailyCard.addView(TextView(this).apply {
+        val dailyBody = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            isClickable = true
+            isFocusable = true
+            background = rippleRounded(Color.TRANSPARENT, 12, null, if (isDarkTheme) 0x332A6B5A else 0x1A123D35)
+            setPadding(dp(2), dp(2), dp(2), dp(10))
+            contentDescription = "Daily ayah ${dailyAyah.reference}. Tap to open in Reader."
+            setOnClickListener { openReaderAt(dailyAyah) }
+        }
+        val dailyHeaderRow = horizontalActions()
+        dailyHeaderRow.addView(TextView(this).apply {
             text = "Daily ayah"
             textSize = 13f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(COLOR_ACCENT)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        dailyHeaderRow.addView(TextView(this).apply {
+            text = "${dailyAyah.chapterNumber}:${dailyAyah.ayahNumber} · ${dailyAyah.surahName}"
+            textSize = 12f
+            setTextColor(COLOR_SECONDARY)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
         })
-        dailyCard.addView(TextView(this).apply {
+        dailyBody.addView(dailyHeaderRow)
+        dailyBody.addView(TextView(this).apply {
             text = dailyAyah.arabic
-            textSize = 23f
+            textSize = 24f
             textDirection = View.TEXT_DIRECTION_RTL
             gravity = Gravity.CENTER
             setTextColor(COLOR_TEXT)
-            setLineSpacing(0f, 1.3f)
-            setPadding(0, dp(8), 0, dp(8))
+            setLineSpacing(0f, 1.55f)
+            includeFontPadding = true
+            setPadding(0, dp(10), 0, dp(8))
         })
-        dailyCard.addView(TextView(this).apply {
+        dailyBody.addView(TextView(this).apply {
             text = displayTranslation(dailyAyah)
             textSize = 14f
             setTextColor(COLOR_TEXT)
-            setLineSpacing(0f, 1.22f)
+            setLineSpacing(0f, 1.25f)
         })
-        dailyCard.addView(caption(dailyAyah.reference))
-        val dailyActions1 = horizontalActions()
+        dailyCard.addView(dailyBody, fullWidthParams())
+        dailyCard.addView(View(this).apply {
+            setBackgroundColor(COLOR_BORDER)
+        }, LinearLayout.LayoutParams(-1, dp(1)).apply { bottomMargin = dp(8) })
+
+        fun compactActionButton(
+            label: String,
+            primary: Boolean = false,
+            active: Boolean = false,
+            contentDesc: String = label,
+            onClick: () -> Unit
+        ): Button = Button(this).apply {
+            text = label
+            isAllCaps = false
+            textSize = 12f
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            gravity = Gravity.CENTER
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            val fill = when {
+                primary -> COLOR_PRIMARY
+                active -> COLOR_SELECTED
+                else -> COLOR_SURFACE
+            }
+            val fg = when {
+                primary -> COLOR_ON_PRIMARY
+                active -> COLOR_ACCENT
+                else -> COLOR_TEXT
+            }
+            val stroke = if (primary) null else if (active) COLOR_ACCENT else COLOR_BORDER
+            setTextColor(fg)
+            background = rippleRounded(fill, 10, stroke, if (primary) 0x33FFFFFF else 0x222A6B5A)
+            minHeight = dp(48)
+            minimumHeight = dp(48)
+            minWidth = 0
+            minimumWidth = 0
+            stateListAnimator = null
+            elevation = 0f
+            setPadding(dp(4), 0, dp(4), 0)
+            contentDescription = contentDesc
+            setOnClickListener { onClick() }
+        }
+
+        val dailyActionStrip = horizontalActions()
+        val isSaved = dailyAyah.key in favoriteKeys()
         lateinit var dailyBookmarkBtn: Button
-        dailyBookmarkBtn = secondaryButton(if (dailyAyah.key in favoriteKeys()) "Saved" else "Bookmark") {
+        dailyBookmarkBtn = compactActionButton(
+            label = if (isSaved) "Saved" else "Save",
+            active = isSaved,
+            contentDesc = if (isSaved) "Remove ${dailyAyah.reference} from Library" else "Bookmark ${dailyAyah.reference}"
+        ) {
             val save = dailyAyah.key !in favoriteKeys()
             setFavorite(dailyAyah, save)
-            dailyBookmarkBtn.text = if (save) "Saved" else "Bookmark"
+            dailyBookmarkBtn.text = if (save) "Saved" else "Save"
+            dailyBookmarkBtn.setTextColor(if (save) COLOR_ACCENT else COLOR_TEXT)
+            dailyBookmarkBtn.background = rippleRounded(
+                if (save) COLOR_SELECTED else COLOR_SURFACE,
+                10,
+                if (save) COLOR_ACCENT else COLOR_BORDER,
+                0x222A6B5A
+            )
+            dailyBookmarkBtn.contentDescription = if (save) "Remove ${dailyAyah.reference} from Library" else "Bookmark ${dailyAyah.reference}"
             Toast.makeText(this, if (save) "Saved to Library." else "Removed from Library.", Toast.LENGTH_SHORT).show()
         }
-        dailyActions1.addView(dailyBookmarkBtn, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(6) })
-        dailyActions1.addView(secondaryButton("Share") {
-            shareText(dailyAyah.reference, "${dailyAyah.arabic}\n\n${displayTranslation(dailyAyah)}\n\n${dailyAyah.reference}")
-        }, LinearLayout.LayoutParams(0, dp(48), 1f))
-        dailyCard.addView(dailyActions1, fullWidthParams())
-        val dailyActions2 = horizontalActions()
-        dailyActions2.addView(textButton("Open in Reader") { openReaderAt(dailyAyah) }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(6) })
-        dailyActions2.addView(textButton("Listen Surah") { playSurahAndOpenAudio(dailyAyah.chapterNumber) }, LinearLayout.LayoutParams(0, dp(48), 1f))
-        dailyCard.addView(dailyActions2, fullWidthParams())
+        dailyActionStrip.addView(dailyBookmarkBtn, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(4) })
+        dailyActionStrip.addView(
+            compactActionButton("Listen", contentDesc = "Listen to Surah ${dailyAyah.surahName}") {
+                playSurahAndOpenAudio(dailyAyah.chapterNumber)
+            },
+            LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(4) }
+        )
+        dailyActionStrip.addView(
+            compactActionButton("Share", contentDesc = "Share ${dailyAyah.reference}") {
+                shareText(dailyAyah.reference, "${dailyAyah.arabic}\n\n${displayTranslation(dailyAyah)}\n\n${dailyAyah.reference}")
+            },
+            LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(4) }
+        )
+        dailyActionStrip.addView(
+            compactActionButton("Read", primary = true, contentDesc = "Open ${dailyAyah.reference} in Reader") {
+                openReaderAt(dailyAyah)
+            },
+            LinearLayout.LayoutParams(0, dp(48), 1f)
+        )
+        dailyCard.addView(dailyActionStrip, fullWidthParams())
         page.addView(dailyCard, fullWidthParams().apply { topMargin = dp(10) })
 
-        // Continue Reading card
-        val continueKey = preferences.getString("continue_reading_key", null) ?: preferences.getString("last_read_ayah_key", null)
-        val continueVerse = continueKey?.let { ds.versesByKey[it] }
-        val continueCard = homeSurface()
-        continueCard.addView(TextView(this).apply {
-            text = if (continueVerse == null) "Continue reading" else "Continue reading · ${continueVerse.reference}"
-            textSize = 15f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setTextColor(COLOR_TEXT)
-        })
-        if (continueVerse != null) {
-            val surahTotal = ds.verses.count { it.chapterNumber == continueVerse.chapterNumber }.coerceAtLeast(1)
-            val pct = ((continueVerse.ayahNumber.toFloat() / surahTotal.toFloat()) * 100f).toInt().coerceIn(0, 100)
-            continueCard.addView(caption("Surah ${continueVerse.chapterNumber} progress · ${continueVerse.ayahNumber}/$surahTotal ($pct%)"))
-            continueCard.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-                max = 100
-                progress = pct
-                progressTintList = android.content.res.ColorStateList.valueOf(COLOR_ACCENT)
-                progressBackgroundTintList = android.content.res.ColorStateList.valueOf(COLOR_BORDER)
-            }, LinearLayout.LayoutParams(-1, dp(6)).apply { topMargin = dp(4); bottomMargin = dp(6) })
-            continueCard.addView(TextView(this).apply {
-                text = displayTranslation(continueVerse).take(160)
-                textSize = 13f
-                setTextColor(COLOR_SECONDARY)
-                setLineSpacing(0f, 1.2f)
-            })
-        } else {
-            continueCard.addView(caption("Open the Qur’an when you are ready for one ayah."))
+        // New users see the compact Continue Reading starter card below Daily Ayah
+        if (continueVerse == null) {
+            addContinueReadingCard(topMarginDp = 8)
         }
-        continueCard.addView(textButton(if (continueVerse == null) "Open Qur’an" else "Continue at ${continueVerse.reference}") {
-            if (continueVerse == null) showTab(TAB_BROWSE) else openReaderAt(continueVerse)
-        }, fullWidthParams())
-        page.addView(continueCard, fullWidthParams().apply { topMargin = dp(8) })
 
-        // Daily Reflection card (Al-Mukhtasar EN Tafsir)
+        // Daily Reflection card (Al-Mukhtasar EN Tafsir) with subtle left accent bar
         val dailyTafsir = ds.tafsirEn[dailyAyah.key].orEmpty()
         if (dailyTafsir.isNotBlank()) {
             val reflectionCard = homeSurface()
-            reflectionCard.addView(TextView(this).apply {
-                text = "Daily reflection"
-                textSize = 15f
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                setTextColor(COLOR_TEXT)
-            })
-            reflectionCard.addView(caption("Ayah Tafsir — Al-Mukhtasar (Tafsir Center, CC BY 4.0) · ${dailyAyah.reference}"))
-            reflectionCard.addView(TextView(this).apply {
-                text = dailyTafsir.take(280) + if (dailyTafsir.length > 280) "…" else ""
-                textSize = 13f
-                setTextColor(COLOR_TEXT)
-                setLineSpacing(0f, 1.25f)
-                setPadding(0, dp(4), 0, dp(4))
-            })
+            val reflectionRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                isBaselineAligned = false
+            }
+            reflectionRow.addView(View(this).apply {
+                background = rounded(COLOR_GAME_GOLD, 2, null)
+                minimumHeight = dp(36)
+            }, LinearLayout.LayoutParams(dp(3), -1).apply { marginEnd = dp(12) })
+            val reflectionBody = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(TextView(this@MainActivity).apply {
+                    text = "Daily reflection"
+                    textSize = 15f
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    setTextColor(COLOR_TEXT)
+                })
+                addView(caption("Ayah Tafsir — Al-Mukhtasar (Tafsir Center, CC BY 4.0) · ${dailyAyah.reference}"))
+                addView(TextView(this@MainActivity).apply {
+                    text = dailyTafsir.take(280) + if (dailyTafsir.length > 280) "…" else ""
+                    textSize = 13f
+                    setTextColor(COLOR_TEXT)
+                    setLineSpacing(0f, 1.28f)
+                    setPadding(0, dp(4), 0, dp(2))
+                })
+            }
+            reflectionRow.addView(reflectionBody, LinearLayout.LayoutParams(0, -2, 1f))
+            reflectionCard.addView(reflectionRow, fullWidthParams())
             page.addView(reflectionCard, fullWidthParams().apply { topMargin = dp(8) })
         }
 
