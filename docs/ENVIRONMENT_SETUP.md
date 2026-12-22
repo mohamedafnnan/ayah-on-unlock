@@ -1,19 +1,19 @@
 # Environment Setup Audit — Ayah on Unlock
 
-**Audit date:** 2026-12-22  
+**Audit date:** 2026-12-22 (Updated post-Phase 1 Stage C)  
 **Repository:** `C:\Users\afnna\.gemini\antigravity\scratch\ayah-on-unlock`  
 **Active branch:** `feature/ayah-on-unlock-redesign`  
 **Rollback baseline (`main` HEAD):** `f30ece3ce67c8695c2960f69dc9fe2782042a3ce`  
 **OS / Shell:** Windows (PowerShell 5.1)  
-**Scope:** Read-only environment verification. No source files, Gradle configs, or SDK/JDK packages were installed or modified during this audit.
+**Scope:** Originally a read-only Phase 0 environment audit; updated in Phase 1 Stage C after installing portable JDK 17, Android SDK 34, and committing the Gradle 8.7 wrapper.
 
 ---
 
 ## 1. Summary
 
-**Local Android compilation, unit testing, instrumentation testing, and emulator execution are currently BLOCKED** on this workstation because there is no standalone JDK (`javac`), no Gradle installation (and no Gradle Wrapper in the repo), no Android SDK packages on disk, and no `adb`.
+**Local Android compilation (`assembleDebug`), JVM unit testing (`testDebugUnitTest`), Android Lint (`lintDebug`), and Python religious data integrity checks are now OPERATIONAL AND PASSING** on this workstation (passing `JAVA_HOME` and `ANDROID_HOME` in the shell session; `local.properties` is gitignored).
 
-`git` (with HTTPS remote access to GitHub), `python`, `node`, `npm`, and the newly installed **Android CLI** (`android.exe v1.1.17205650`) are available. Actual APK builds currently happen only in GitHub Actions (`.github/workflows/build.yml`).
+Still pending for later phases: `adb` emulator/device AVD testing (`platform-tools` is installed, no emulator image/device verified yet), `gh` CLI (optional), and adding `JAVA_HOME` / `ANDROID_HOME` / `android.exe` to permanent user `PATH`.
 
 ---
 
@@ -26,11 +26,10 @@
 | `node` | Installed | `C:\Program Files\nodejs\node.exe` (`v24.18.0`) | Available |
 | `npm` | Installed | `C:\Program Files\nodejs\npm.ps1` (`12.0.2`) | Available |
 | `android` CLI | Installed (not in `PATH`) | `C:\Users\afnna\AppData\AndroidCLI\android.exe` (`1.1.17205650`, launcher `1.1.17205650`, 5,008,024 bytes, `2026-12-22 01:46:09`) | Must be invoked by full path until added to `PATH` |
-| `java` | **Missing in `PATH`** | Not found in `PATH` or standard JDK folders | Only app-bundled JREs exist (see below); neither includes `javac` |
-| `javac` | **Missing** | Not found | **Hard blocker** for local Android/Gradle builds |
-| `gradle` | **Missing** | Not found | **Hard blocker** (repo also lacks `gradlew` / `gradlew.bat`) |
-| `adb` | **Missing** | Not found | Android SDK `platform-tools` not installed |
-| `sdkmanager` | **Missing** | Not found | Android SDK `cmdline-tools` not installed |
+| `java` / `javac` | **Installed (Phase 1)** | `C:\Users\afnna\AppData\Local\Programs\jdk-17` (Eclipse Temurin `17.0.21.1+2`) | Pass `$env:JAVA_HOME` per session (not yet in global `PATH`) |
+| `gradle` / `gradlew` | **Installed (Phase 1)** | Repo wrapper `gradlew` / `gradlew.bat` pinned to Gradle `8.7` | Committed in `b6cbbc0` |
+| Android SDK | **Installed (Phase 1)** | `C:\Users\afnna\AppData\Local\Android\Sdk` (`platform-tools` 37.0.3, `platforms/android-34` ext7 r03, `build-tools/34.0.0`) | Referenced via gitignored `local.properties` and `$env:ANDROID_HOME` |
+| `sdkmanager` | Installed via `android.exe sdk` | `C:\Users\afnna\AppData\AndroidCLI\android.exe` | Used for SDK package setup |
 | `kotlinc` | **Missing** | Not found | Not required if Gradle + AGP compiles Kotlin |
 | `gh` (GitHub CLI) | **Missing** | Not found | Cannot trigger/inspect Actions runs or PRs via `gh` |
 | `py` | Missing | Not found | `python`/`python3` work directly |
@@ -122,28 +121,39 @@ Both `C:\Users\afnna\.gemini\antigravity\skills\` and `C:\Users\afnna\.gemini\co
 
 ---
 
-## 6. Baseline Build & Test Attempts (Exact Output)
+## 6. Verified Build, Test & Lint Outputs
 
-Because JDK 17 (`javac`), Gradle/`gradlew`, and Android SDK 34 are absent, no build or test succeeded. Exact command outputs from `C:\Users\afnna\.gemini\antigravity\scratch\ayah-on-unlock`:
+### Phase 0 Baseline (Historical, pre-Phase 1)
+Before Phase 1 toolchain installation, `gradlew.bat`, `gradle`, `java`, `javac`, and `adb` were missing locally (recorded in commit `70d8612`).
 
-```text
---- .\gradlew.bat assembleDebug ---
-ERROR: The term '.\gradlew.bat' is not recognized as the name of a cmdlet, function, script file, or operable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try again.
+### Phase 1 Stage C Verified Run (2026-12-22)
 
---- gradle assembleDebug ---
-ERROR: The term 'gradle' is not recognized as the name of a cmdlet, function, script file, or operable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try again.
-
---- java -version ---
-ERROR: The term 'java' is not recognized as the name of a cmdlet, function, script file, or operable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try again.
-
---- javac -version ---
-ERROR: The term 'javac' is not recognized as the name of a cmdlet, function, script file, or operable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try again.
-
---- adb devices ---
-ERROR: The term 'adb' is not recognized as the name of a cmdlet, function, script file, or operable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try again.
+```powershell
+$env:JAVA_HOME = "C:\Users\afnna\AppData\Local\Programs\jdk-17"
+$env:ANDROID_HOME = "C:\Users\afnna\AppData\Local\Android\Sdk"
+.\gradlew.bat assembleDebug testDebugUnitTest lintDebug --no-daemon
 ```
 
-Also missing in the repository root: `gradlew`, `gradlew.bat`, `gradle/wrapper/gradle-wrapper.properties`, `local.properties`, `app/proguard-rules.pro`, `app/src/test/`, and `app/src/androidTest/`.
+- **Result:** `BUILD SUCCESSFUL in 1m 10s` (`51 actionable tasks: 26 executed, 25 up-to-date`)
+- **Debug APK:** `app\build\outputs\apk\debug\app-debug.apk` (`5,944,246` bytes; baseline unmodified Phase 1 Stage A APK was `5,625,983` bytes)
+- **JVM Unit Tests (`testDebugUnitTest`):** **16/16 PASSED** (`0` failures, `0` errors, `0` skipped)
+  - `DesignTokensTest`: `4/4` (`0.035s`)
+  - `PrayerDndLogicTest`: `5/5` (`0.004s`)
+  - `PrayerTimesCalculatorTest`: `5/5` (`0.012s`)
+  - `QiblaDirectionTest`: `2/2` (`0.007s`)
+- **Android Lint (`lintDebug`):** **`0 errors, 77 warnings`** (resolved all 11 initial errors: `styles.xml` `NewApi` x2, `PrayerDayDialView.kt` `WrongConstant` x2, `QiblaCompassView.kt` `WrongConstant` x2, `AndroidManifest.xml` missing `VIBRATE` permission x2, `VerseWallpaperService.kt` `WrongConstant` x1, `VerseService.kt` `ForegroundServiceType` x2)
+- **Religious Data & Attribution Integrity (`python scripts/verify_religious_data.py --check-attributions`):** **`ALL CHECKS PASSED`**
+  - Manifest SHA-256: `9/9` matched
+  - `verses.json`: `6236/6236` ayahs verified
+  - `malayalam_translation.json`: `114` chapters / `6236` ayahs verified
+  - `quran_structure.json`: `6236` keys (`604p / 30j / 60h / 556r`) verified
+  - `ayah_tafsir_mukhtasar_en.json`: `6236` keys verified
+  - `ayah_topics.json`: `2341` ayah keys verified
+  - `dua_catalog.json`: `18` entries verified
+  - Offline attributions in `MainActivity.kt`: `11/11` tokens verified
+- **Assets immutability (`git diff --name-only main -- app/src/main/assets/`):** `0` changes
+
+Still absent in the repository: `app/proguard-rules.pro` and `app/src/androidTest/` (deferred to later phases).
 
 ---
 

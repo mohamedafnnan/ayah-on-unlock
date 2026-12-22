@@ -18,7 +18,7 @@ jobs:
         with:
           gradle-version: 8.7
       - name: Verify religious data integrity
-        run: python3 scripts/verify_religious_data.py
+        run: python3 scripts/verify_religious_data.py --check-attributions
       - name: Build debug APK and run JVM unit tests
         run: |
           chmod +x ./gradlew
