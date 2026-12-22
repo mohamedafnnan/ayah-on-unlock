@@ -173,22 +173,6 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = currentTheme.colors.bgCanvas
         window.navigationBarColor = currentTheme.colors.surfaceCard
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val appearance = if (!currentTheme.isDark) {
-                android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                    android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-            } else 0
-            window.insetsController?.setSystemBarsAppearance(
-                appearance,
-                android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                    android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-            )
-        } else {
-            @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility = if (!currentTheme.isDark) {
-                View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-            } else View.SYSTEM_UI_FLAG_VISIBLE
-        }
 
         rootView = FrameLayout(this).apply { setBackgroundColor(COLOR_BACKGROUND) }
         val appContent = LinearLayout(this).apply {
@@ -212,6 +196,22 @@ class MainActivity : Activity() {
         appContent.addView(bottomNavigation, LinearLayout.LayoutParams(-1, navigationHeight() + dp(1)))
         rootView.addView(appContent, FrameLayout.LayoutParams(-1, -1))
         setContentView(rootView)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val appearance = if (!currentTheme.isDark) {
+                android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                    android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            } else 0
+            window.insetsController?.setSystemBarsAppearance(
+                appearance,
+                android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                    android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = if (!currentTheme.isDark) {
+                View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            } else View.SYSTEM_UI_FLAG_VISIBLE
+        }
         val launchTab = savedInstanceState?.getString("active_tab")
             ?: if (intent.getBooleanExtra("open_prayer_times", false)) TAB_PRAYER else TAB_HOME
         savedInstanceState?.getStringArrayList("nav_back_stack")?.let { savedStack ->
