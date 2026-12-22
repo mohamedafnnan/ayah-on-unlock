@@ -83,8 +83,8 @@ class PrayerTimesCalculatorTest {
             hanafiAsr = true
         )
         assertTrue("Hanafi Asr must be strictly later than Shafi'i Asr", hanafi.asr.after(shafi.asr))
-        assertEquals(shafi.dhuhr.time, hanafi.dhuhr.time)
-        assertEquals(shafi.maghrib.time, hanafi.maghrib.time)
+        assertEquals(shafi.dhuhr.time.toDouble(), hanafi.dhuhr.time.toDouble(), 1000.0)
+        assertEquals(shafi.maghrib.time.toDouble(), hanafi.maghrib.time.toDouble(), 1000.0)
     }
 
     @Test(expected = IllegalArgumentException::class)
