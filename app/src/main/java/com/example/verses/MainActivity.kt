@@ -1921,16 +1921,20 @@ class MainActivity : Activity() {
         controlsCard.addView(repeatCheck)
 
         controlsCard.addView(fieldLabel("Playback speed"))
-        val speedRow = horizontalActions()
+        val speedRow = horizontalActions().apply {
+            background = rounded(COLOR_SURFACE_ALT, DesignRadius.MD, null)
+            setPadding(dp(3), dp(3), dp(3), dp(3))
+        }
         val speedButtons = LinkedHashMap<Float, Button>()
         fun updateSpeedChips(activeSpeed: Float) {
             speedButtons.forEach { (speed, btn) ->
                 val selected = kotlin.math.abs(speed - activeSpeed) < 0.01f
-                btn.setTextColor(if (selected) COLOR_ON_PRIMARY else COLOR_TEXT)
+                btn.setTextColor(if (selected) COLOR_ON_PRIMARY else COLOR_SECONDARY)
+                btn.typeface = Typeface.create(if (selected) "sans-serif-medium" else "sans-serif", Typeface.NORMAL)
                 btn.background = rippleRounded(
-                    if (selected) COLOR_PRIMARY else COLOR_SURFACE_ALT,
+                    if (selected) COLOR_PRIMARY else Color.TRANSPARENT,
                     DesignRadius.SM,
-                    if (selected) COLOR_PRIMARY else COLOR_BORDER
+                    null
                 )
             }
         }
@@ -1939,6 +1943,8 @@ class MainActivity : Activity() {
                 text = "${speed}x"
                 isAllCaps = false
                 textSize = 12f
+                elevation = 0f
+                stateListAnimator = null
                 minHeight = dp(48)
                 minimumHeight = dp(48)
                 setOnClickListener {
@@ -1948,7 +1954,7 @@ class MainActivity : Activity() {
             }
             speedButtons[speed] = btn
             speedRow.addView(btn, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
-                if (idx > 0) marginStart = dp(6)
+                if (idx > 0) marginStart = dp(3)
             })
         }
         updateSpeedChips(AudioPlaybackService.currentSnapshot().playbackSpeed)
@@ -2173,12 +2179,12 @@ class MainActivity : Activity() {
 
         val qiblaCard = homeSurface().apply { setPadding(dp(12), dp(8), dp(12), dp(8)) }
         if (locationCoordinates == null) {
-            qiblaCard.addView(prayerSectionHeading("⌁", "Qibla", ""), fullWidthParams())
+            qiblaCard.addView(prayerSectionHeading(R.drawable.ic_home_prayer, "Qibla", ""), fullWidthParams())
             qiblaCard.addView(caption("Set a location to show the compass."))
         } else {
             qiblaBearing = QiblaDirection.bearingDegrees(locationCoordinates.first, locationCoordinates.second)
             qiblaDeclination = android.hardware.GeomagneticField(locationCoordinates.first.toFloat(), locationCoordinates.second.toFloat(), 0f, System.currentTimeMillis()).declination.toDouble()
-            qiblaCard.addView(prayerSectionHeading("⌁", "Qibla", String.format(Locale.US, "%.1f°", qiblaBearing)), fullWidthParams())
+            qiblaCard.addView(prayerSectionHeading(R.drawable.ic_home_prayer, "Qibla", String.format(Locale.US, "%.1f°", qiblaBearing)), fullWidthParams())
             qiblaCompassView = QiblaCompassView(this).apply {
                 contentDescription = "Compass arrow indicating Qibla direction"
                 applyTheme(
@@ -2196,7 +2202,7 @@ class MainActivity : Activity() {
         if (locationCoordinates != null) registerQiblaSensor()
 
         val prayerNavigation = horizontalActions()
-        prayerNavigation.addView(textButton("▣  Calendar") { showTab(TAB_CALENDAR) }, LinearLayout.LayoutParams(0, -2, 1f))
+        prayerNavigation.addView(textButton("Hijri calendar ›") { showTab(TAB_CALENDAR) }, LinearLayout.LayoutParams(0, -2, 1f))
         page.addView(prayerNavigation)
 
         val advancedSettings = LinearLayout(this).apply {
@@ -2315,7 +2321,7 @@ class MainActivity : Activity() {
         }, fullWidthParams())
 
         val reminderCard = homeSurface().apply { setPadding(dp(14), dp(10), dp(14), dp(12)) }
-        reminderCard.addView(prayerSectionHeading("◖", "Reminders", "Optional prayer notifications"), fullWidthParams())
+        reminderCard.addView(prayerSectionHeading(R.drawable.ic_notification, "Reminders", "Optional prayer notifications"), fullWidthParams())
         reminderCard.addView(caption("Tap a speaker to toggle; hold a prayer for its sound and lead-time settings."))
         val reminderEnabled = preferences.getBoolean("prayer_reminders_enabled", false)
         val reminderToggle = CheckBox(this).apply {
@@ -2414,7 +2420,7 @@ class MainActivity : Activity() {
         collapseSettingsDetails(jummahCard, 2)
 
         val scheduleCard = homeSurface().apply { setPadding(dp(14), dp(10), dp(14), dp(12)) }
-        scheduleCard.addView(prayerSectionHeading("◷", "Today", "Your prayer schedule"), fullWidthParams())
+        scheduleCard.addView(prayerSectionHeading(R.drawable.ic_home_calendar, "Today", "Your prayer schedule"), fullWidthParams())
         val coordinates = locationCoordinates
         if (coordinates == null) {
             scheduleCard.addView(caption("Set a location above to calculate prayer times."))
@@ -2472,15 +2478,14 @@ class MainActivity : Activity() {
         page.addView(advancedSettings)
     }
 
-    private fun prayerSectionHeading(icon: String, title: String, detail: String): LinearLayout = LinearLayout(this).apply {
+    private fun prayerSectionHeading(iconRes: Int, title: String, detail: String): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        addView(TextView(this@MainActivity).apply {
-            text = icon
-            textSize = 23f
-            gravity = Gravity.CENTER
-            setTextColor(COLOR_GREEN)
-        }, LinearLayout.LayoutParams(dp(36), dp(42)))
+        addView(ImageView(this@MainActivity).apply {
+            setImageResource(iconRes)
+            imageTintList = android.content.res.ColorStateList.valueOf(COLOR_ACCENT)
+            contentDescription = null
+        }, LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(10) })
         addView(LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
             addView(TextView(this@MainActivity).apply {
@@ -3851,9 +3856,11 @@ class MainActivity : Activity() {
         val search = EditText(this).apply {
             hint = "Search topics, tags, or ayah text"
             setSingleLine(true)
-            textSize = 15f
+            textSize = 14.5f
             setTextColor(COLOR_TEXT)
             setHintTextColor(COLOR_SECONDARY)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = rounded(COLOR_SURFACE, DesignRadius.SM, COLOR_BORDER)
             inputType = InputType.TYPE_CLASS_TEXT
             setText(preferences.getString("topics_query", "").orEmpty())
         }
@@ -3929,11 +3936,13 @@ class MainActivity : Activity() {
         val input = EditText(this).apply {
             hint = "Arabic, transliteration, or English"
             setSingleLine(true)
-            textSize = 15f
+            textSize = 14.5f
             inputType = InputType.TYPE_CLASS_TEXT
             imeOptions = EditorInfo.IME_ACTION_SEARCH
             setTextColor(COLOR_TEXT)
             setHintTextColor(COLOR_SECONDARY)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = rounded(COLOR_SURFACE, DesignRadius.SM, COLOR_BORDER)
             setText(preferences.getString("dictionary_query", "").orEmpty())
         }
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -4113,11 +4122,13 @@ class MainActivity : Activity() {
         val search = EditText(this).apply {
             hint = "Search duas"
             setSingleLine(true)
-            textSize = 15f
+            textSize = 14.5f
             inputType = InputType.TYPE_CLASS_TEXT
             imeOptions = EditorInfo.IME_ACTION_SEARCH
             setTextColor(COLOR_TEXT)
             setHintTextColor(COLOR_SECONDARY)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = rounded(COLOR_SURFACE, DesignRadius.SM, COLOR_BORDER)
             contentDescription = "Search Dua occasions, Arabic, transliteration, meaning, and sources"
             setText(preferences.getString("dua_search", "").orEmpty())
         }

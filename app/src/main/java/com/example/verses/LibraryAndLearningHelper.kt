@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
@@ -47,7 +48,7 @@ internal object LibraryAndLearningHelper {
                 context = context,
                 fill = if (quranic) colors.surfaceSelected else colors.surfaceElevated,
                 radiusDp = DesignRadius.FULL,
-                stroke = if (quranic) colors.accent else colors.accentWarm
+                stroke = null
             )
             setPadding(dp(context, 10), dp(context, 4), dp(context, 10), dp(context, 4))
         }
@@ -64,13 +65,17 @@ internal object LibraryAndLearningHelper {
         text = "$category · $count"
         isAllCaps = false
         textSize = 13f
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+        elevation = 0f
+        stateListAnimator = null
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         setTextColor(if (selected) colors.onPrimary else colors.textPrimary)
         background = rippleRounded(
             context = context,
             fill = if (selected) colors.primary else colors.surfaceElevated,
             radiusDp = DesignRadius.FULL,
-            stroke = if (selected) colors.primary else colors.borderSubtle
+            stroke = null
         )
         minHeight = dp(context, 48)
         minimumHeight = dp(context, 48)
@@ -92,7 +97,7 @@ internal object LibraryAndLearningHelper {
         val details = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
-            background = rounded(context, colors.surfaceElevated, DesignRadius.SM, colors.borderSubtle)
+            background = rounded(context, colors.surfaceElevated, DesignRadius.SM, null)
             setPadding(dp(context, 10), dp(context, 8), dp(context, 10), dp(context, 8))
         }
         details.addView(TextView(context).apply {
@@ -122,8 +127,12 @@ internal object LibraryAndLearningHelper {
                 text = "Open cited source"
                 isAllCaps = false
                 textSize = 12f
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                elevation = 0f
+                stateListAnimator = null
                 setTextColor(colors.accent)
-                background = rippleRounded(context, Color.TRANSPARENT, DesignRadius.SM, colors.borderSubtle)
+                background = rippleRounded(context, Color.TRANSPARENT, DesignRadius.SM, null)
                 minHeight = dp(context, 48)
                 minimumHeight = dp(context, 48)
                 setOnClickListener { onOpenSource() }
@@ -135,6 +144,10 @@ internal object LibraryAndLearningHelper {
             text = "Source & grading note ▾"
             isAllCaps = false
             textSize = 12f
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            elevation = 0f
+            stateListAnimator = null
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
             setTextColor(colors.accent)
             background = rippleRounded(context, Color.TRANSPARENT, DesignRadius.SM, null)
@@ -551,6 +564,10 @@ internal object LibraryAndLearningHelper {
             text = label
             isAllCaps = false
             textSize = 13f
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            elevation = 0f
+            stateListAnimator = null
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(colors.onPrimary)
             background = rippleRounded(context, colors.primary, DesignRadius.SM, null)
@@ -564,9 +581,13 @@ internal object LibraryAndLearningHelper {
             text = label
             isAllCaps = false
             textSize = 13f
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            elevation = 0f
+            stateListAnimator = null
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(colors.accent)
-            background = rippleRounded(context, colors.surfaceElevated, DesignRadius.SM, colors.borderSubtle)
+            background = rippleRounded(context, colors.surfaceElevated, DesignRadius.SM, null)
             minHeight = dp(context, 48)
             minimumHeight = dp(context, 48)
             setOnClickListener { onClick() }
