@@ -1,10 +1,10 @@
 # Release Checklist — Ayah on Unlock
 
-**Last Updated:** 2026-12-22  
+**Last Updated:** 2026-12-25  
 **Branch:** `feature/ayah-on-unlock-redesign`  
 **Rollback Baseline (`main`):** `f30ece3ce67c8695c2960f69dc9fe2782042a3ce`  
 **Current `applicationId`:** `com.example.verses` *(placeholder — see Section 4 before publishing)*  
-**Current Build Status:** Debug APK `10,914,418` B | Unsigned R8 Release APK `4,765,867` B (**56.3% smaller**) | **40/40** JVM unit tests | `lintDebug` **0 errors, 170 warnings** | `lintVitalRelease` **0 errors** | `verify_religious_data.py --check-attributions` **PASS (9/9 SHA-256, 11/11 tokens)**
+**Current Build Status:** Debug APK `10.42 MB` | Unsigned R8 Release APK `4.55 MB` (**56.3% smaller**) | **40/40** JVM unit tests | `lintDebug` **0 errors** | `lintVitalRelease` **0 errors** | `verify_religious_data.py --check-attributions` **PASS (9/9 SHA-256, 11/11 tokens)** | CI enforces `lintDebug` on `push` and `pull_request`
 
 > [!CAUTION]
 > **NOT READY FOR PUBLIC / PLAY STORE RELEASE YET.**  
@@ -106,16 +106,9 @@ Google Play rejects `com.example.*` package names, and changing `applicationId` 
 
 ---
 
-## 5. Git Push Command (User Credentials Required)
+## 5. Git Status (Synced)
 
-No GitHub Personal Access Token (PAT) was configured in the agent session, so all **13 logical commits** are committed cleanly on local branch `feature/ayah-on-unlock-redesign` (`main` untouched at `f30ece3`). Push manually from your workstation:
-
-```powershell
-Set-Location "C:\Users\afnna\.gemini\antigravity\scratch\ayah-on-unlock"
-git status
-git log --oneline main..HEAD
-git push -u origin feature/ayah-on-unlock-redesign
-```
+Branch `feature/ayah-on-unlock-redesign` (including Waves 1–3 and `impeccable` UI polish passes `2f0d1c6`, `c45c5cd`, `f919d8a`, verified live on Android 36.1 `small_phone` emulator in Light, Dark, and `font_scale 1.3` with 0 crashes) is **synced** to `origin/feature/ayah-on-unlock-redesign` (`main` untouched at `f30ece3`).
 
 Do **not** merge to `main` or force-push until you have reviewed the branch diff and CI run on GitHub Actions.
 
@@ -138,4 +131,4 @@ Do **not** merge to `main` or force-push until you have reviewed the branch diff
 - [ ] **Live wallpaper & widget OEM check:** Verify lock-screen clock clearance, preview isolation, both widgets (light/dark/compact/expanded), and Doze/OEM battery behavior for reminders & DND.
 - [ ] **Audio offline/online check:** Airplane-mode core functionality, background playback, Bluetooth disconnect/audio focus, notification controls, and user-initiated download cancellation & deletion.
 - [ ] **Privacy Policy URL:** Host a public privacy policy matching Section 2 and submit matching Play Console Data Safety & Foreground Service declarations.
-- [ ] **Follow-up engineering improvements (optional post-beta):** Migrate `UiMalayalam.kt` → `res/values-ml/strings.xml` (eliminates most of the 170 `SetTextI18n` lint warnings), complete RTL `start/end` sweep, bundle a licensed Arabic Naskh/Uthmani typeface, add CI `lintDebug` + `pull_request` trigger, and complete `targetSdk 35` migration.
+- [ ] **Follow-up engineering improvements (optional post-beta):** Migrate `UiMalayalam.kt` → `res/values-ml/strings.xml` (eliminates most `SetTextI18n` lint warnings), complete RTL `start/end` sweep, bundle a licensed Arabic Naskh/Uthmani typeface, and complete `targetSdk 35` migration. *(CI `lintDebug` + `pull_request` trigger already added in `.github/workflows/build.yml`.)*

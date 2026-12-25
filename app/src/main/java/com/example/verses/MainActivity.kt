@@ -3131,7 +3131,7 @@ class MainActivity : Activity() {
             else -> "All"
         }
         fun updateUnitChoices() {
-            val values = listOf<Int?>(null) + availableUnitValues(selectedUnitType).map { it as Int? }
+            val values = listOf<Int?>(null) + availableUnitValues(selectedUnitType)
             val labels = listOf(if (selectedUnitType == "all") "All ayahs" else "All ${unitOptions.first { it.first == selectedUnitType }.second}") +
                 values.drop(1).map { unitLabel(selectedUnitType, it!!) }
             unitNumberSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, labels).apply {
@@ -4983,7 +4983,8 @@ class MainActivity : Activity() {
             .build()
         runCatching {
             if (Build.VERSION.SDK_INT < 28) {
-                @Suppress("DEPRECATION") ringtone.streamType = android.media.AudioManager.STREAM_ALARM
+                @Suppress("DEPRECATION")
+                ringtone.streamType = android.media.AudioManager.STREAM_ALARM
             }
             ringtone.play()
             if (!ringtone.isPlaying) error("The selected tone did not start")
