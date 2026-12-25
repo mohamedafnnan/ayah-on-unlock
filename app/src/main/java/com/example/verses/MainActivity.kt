@@ -622,72 +622,53 @@ class MainActivity : Activity() {
         val gregorianLabel = SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(now)
         val hijriLabel = "${hijri.get(IslamicCalendar.DATE)} ${monthNames[hijri.get(IslamicCalendar.MONTH)]}, ${hijri.get(IslamicCalendar.YEAR)}"
 
-        // Header stacked cleanly so narrow 360dp screens never collide.
+        // Editorial masthead: greeting + single calm date line (no duplicate More button)
         val headerTop = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(10), 0, dp(4))
-        }
-        val greetingCol = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(TextView(this@MainActivity).apply {
-                text = "السلام عليكم"
-                textSize = 24f
-                textDirection = View.TEXT_DIRECTION_RTL
-                typeface = Typeface.create("serif", Typeface.NORMAL)
-                setTextColor(COLOR_TEXT)
-                contentDescription = "Assalamu alaikum"
-            })
-            addView(TextView(this@MainActivity).apply {
-                text = hijriLabel
-                textSize = 13f
-                setTextColor(COLOR_ACCENT)
-                setPadding(0, dp(2), 0, 0)
-            })
-            addView(TextView(this@MainActivity).apply {
-                text = gregorianLabel
-                textSize = 12f
-                setTextColor(COLOR_SECONDARY)
-            })
+            setPadding(0, dp(10), 0, dp(6))
         }
-        headerTop.addView(greetingCol, LinearLayout.LayoutParams(0, -2, 1f))
-        headerTop.addView(secondaryButton("More") { showTab(TAB_MORE) }.apply {
-            textSize = 13f
-            minHeight = dp(48)
-            minimumHeight = dp(48)
-            setPadding(dp(12), 0, dp(12), 0)
-            contentDescription = "Open Settings and More"
-        }, LinearLayout.LayoutParams(-2, dp(48)).apply { marginStart = dp(8) })
+        headerTop.addView(TextView(this@MainActivity).apply {
+            text = "السلام عليكم"
+            textSize = 24f
+            textDirection = View.TEXT_DIRECTION_RTL
+            typeface = Typeface.create("serif", Typeface.NORMAL)
+            setTextColor(COLOR_TEXT)
+            contentDescription = "Assalamu alaikum"
+        }, LinearLayout.LayoutParams(-2, -2))
+        headerTop.addView(TextView(this@MainActivity).apply {
+            text = "$hijriLabel · $gregorianLabel"
+            textSize = 12.5f
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setTextColor(COLOR_SECONDARY)
+            setPadding(0, dp(2), 0, 0)
+        }, fullWidthParams())
         page.addView(headerTop)
 
         val searchShell = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = rounded(COLOR_SURFACE_ALT, 14, null)
-            setPadding(dp(12), dp(6), dp(12), dp(6))
+            background = rounded(COLOR_SURFACE, DesignRadius.MD, COLOR_BORDER)
+            setPadding(dp(12), dp(2), dp(8), dp(2))
         }
         val searchInput = EditText(this).apply {
             hint = "Search Qur’an, duas, topics"
             setSingleLine(true)
-            textSize = 15f
+            textSize = 14.5f
             inputType = InputType.TYPE_CLASS_TEXT
             imeOptions = EditorInfo.IME_ACTION_SEARCH
             setTextColor(COLOR_TEXT)
             setHintTextColor(COLOR_SECONDARY)
-            setPadding(dp(10), 0, dp(10), 0)
+            setPadding(dp(4), 0, dp(8), 0)
             background = ColorDrawable(Color.TRANSPARENT)
             contentDescription = "Search the whole app"
         }
         val searchResults = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val searchRow = horizontalActions()
-        searchRow.addView(TextView(this).apply {
-            text = "⌕"
-            textSize = 24f
-            gravity = Gravity.CENTER
-            setTextColor(COLOR_GREEN)
-            contentDescription = null
-        }, LinearLayout.LayoutParams(dp(30), dp(48)))
         searchRow.addView(searchInput, LinearLayout.LayoutParams(0, dp(48), 1f))
-        searchRow.addView(textButton("Search") { renderHomeSearch(searchInput.text.toString(), searchResults) }, LinearLayout.LayoutParams(dp(74), dp(48)))
+        searchRow.addView(textButton("Search") { renderHomeSearch(searchInput.text.toString(), searchResults) }.apply {
+            minHeight = dp(48)
+            minimumHeight = dp(48)
+        }, LinearLayout.LayoutParams(-2, dp(48)))
         searchShell.addView(searchRow)
         searchShell.addView(searchResults)
         page.addView(searchShell, fullWidthParams().apply { topMargin = dp(8) })
@@ -808,21 +789,25 @@ class MainActivity : Activity() {
             addContinueReadingCard(topMarginDp = 10)
         }
 
-        // Daily Ayah card — tappable verse body + single compact 4-button horizontal action strip
-        val dailyCard = homeSurface()
+        // Daily Ayah editorial hero — generous Arabic breathing room + quiet unboxed action strip
+        val dailyCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(18), dp(18), dp(14))
+            background = rounded(COLOR_SURFACE, DesignRadius.LG, COLOR_BORDER)
+        }
         val dailyBody = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             isClickable = true
             isFocusable = true
             background = rippleRounded(Color.TRANSPARENT, 12, null, if (isDarkTheme) 0x332A6B5A else 0x1A123D35)
-            setPadding(dp(2), dp(2), dp(2), dp(10))
+            setPadding(dp(2), dp(2), dp(2), dp(14))
             contentDescription = "Daily ayah ${dailyAyah.reference}. Tap to open in Reader."
             setOnClickListener { openReaderAt(dailyAyah) }
         }
         val dailyHeaderRow = horizontalActions()
         dailyHeaderRow.addView(TextView(this).apply {
             text = "Daily ayah"
-            textSize = 13f
+            textSize = 12.5f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(COLOR_ACCENT)
         }, LinearLayout.LayoutParams(0, -2, 1f))
@@ -836,24 +821,24 @@ class MainActivity : Activity() {
         dailyBody.addView(dailyHeaderRow)
         dailyBody.addView(TextView(this).apply {
             text = dailyAyah.arabic
-            textSize = 24f
+            textSize = 26f
             textDirection = View.TEXT_DIRECTION_RTL
             gravity = Gravity.CENTER
             setTextColor(COLOR_TEXT)
-            setLineSpacing(0f, 1.55f)
+            setLineSpacing(0f, 1.7f)
             includeFontPadding = true
-            setPadding(0, dp(10), 0, dp(8))
+            setPadding(0, dp(14), 0, dp(14))
         })
         dailyBody.addView(TextView(this).apply {
             text = displayTranslation(dailyAyah)
-            textSize = 14f
+            textSize = 14.5f
             setTextColor(COLOR_TEXT)
-            setLineSpacing(0f, 1.25f)
+            setLineSpacing(0f, 1.35f)
         })
         dailyCard.addView(dailyBody, fullWidthParams())
         dailyCard.addView(View(this).apply {
             setBackgroundColor(COLOR_BORDER)
-        }, LinearLayout.LayoutParams(-1, dp(1)).apply { bottomMargin = dp(8) })
+        }, LinearLayout.LayoutParams(-1, dp(1)).apply { bottomMargin = dp(6) })
 
         fun compactActionButton(
             label: String,
@@ -864,24 +849,19 @@ class MainActivity : Activity() {
         ): Button = Button(this).apply {
             text = label
             isAllCaps = false
-            textSize = 12f
+            textSize = 12.5f
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
             gravity = Gravity.CENTER
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            val fill = when {
-                primary -> COLOR_PRIMARY
-                active -> COLOR_SELECTED
-                else -> COLOR_SURFACE
-            }
+            typeface = Typeface.create(if (primary || active) "sans-serif-medium" else "sans-serif", Typeface.NORMAL)
+            val fill = if (primary) COLOR_PRIMARY else Color.TRANSPARENT
             val fg = when {
                 primary -> COLOR_ON_PRIMARY
                 active -> COLOR_ACCENT
                 else -> COLOR_TEXT
             }
-            val stroke = if (primary) null else if (active) COLOR_ACCENT else COLOR_BORDER
             setTextColor(fg)
-            background = rippleRounded(fill, 10, stroke, if (primary) 0x33FFFFFF else 0x222A6B5A)
+            background = rippleRounded(fill, 10, null, if (primary) 0x33FFFFFF else 0x222A6B5A)
             minHeight = dp(48)
             minimumHeight = dp(48)
             minWidth = 0
@@ -905,12 +885,8 @@ class MainActivity : Activity() {
             setFavorite(dailyAyah, save)
             dailyBookmarkBtn.text = if (save) "Saved" else "Save"
             dailyBookmarkBtn.setTextColor(if (save) COLOR_ACCENT else COLOR_TEXT)
-            dailyBookmarkBtn.background = rippleRounded(
-                if (save) COLOR_SELECTED else COLOR_SURFACE,
-                10,
-                if (save) COLOR_ACCENT else COLOR_BORDER,
-                0x222A6B5A
-            )
+            dailyBookmarkBtn.typeface = Typeface.create(if (save) "sans-serif-medium" else "sans-serif", Typeface.NORMAL)
+            dailyBookmarkBtn.background = rippleRounded(Color.TRANSPARENT, 10, null, 0x222A6B5A)
             dailyBookmarkBtn.contentDescription = if (save) "Remove ${dailyAyah.reference} from Library" else "Bookmark ${dailyAyah.reference}"
             Toast.makeText(this, if (save) "Saved to Library." else "Removed from Library.", Toast.LENGTH_SHORT).show()
         }
@@ -934,50 +910,54 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0, dp(48), 1f)
         )
         dailyCard.addView(dailyActionStrip, fullWidthParams())
-        page.addView(dailyCard, fullWidthParams().apply { topMargin = dp(10) })
+        page.addView(dailyCard, fullWidthParams().apply { topMargin = dp(12) })
 
         // New users see the compact Continue Reading starter card below Daily Ayah
         if (continueVerse == null) {
-            addContinueReadingCard(topMarginDp = 8)
+            addContinueReadingCard(topMarginDp = 10)
         }
 
-        // Daily Reflection card (Al-Mukhtasar EN Tafsir) with subtle left accent bar
+        // Daily Reflection directly on canvas (no outer box, no left accent stripe)
         val dailyTafsir = ds.tafsirEn[dailyAyah.key].orEmpty()
         if (dailyTafsir.isNotBlank()) {
-            val reflectionCard = homeSurface()
-            val reflectionRow = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                isBaselineAligned = false
-            }
-            reflectionRow.addView(View(this).apply {
-                background = rounded(COLOR_GAME_GOLD, 2, null)
-                minimumHeight = dp(36)
-            }, LinearLayout.LayoutParams(dp(3), -1).apply { marginEnd = dp(12) })
-            val reflectionBody = LinearLayout(this).apply {
+            page.addView(View(this).apply {
+                setBackgroundColor(COLOR_BORDER)
+            }, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(18) })
+            val reflectionSection = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
+                setPadding(dp(2), dp(14), dp(2), dp(14))
                 addView(TextView(this@MainActivity).apply {
                     text = "Daily reflection"
-                    textSize = 15f
+                    textSize = 14f
                     typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                     setTextColor(COLOR_TEXT)
                 })
-                addView(caption("Ayah Tafsir — Al-Mukhtasar (Tafsir Center, CC BY 4.0) · ${dailyAyah.reference}"))
+                addView(TextView(this@MainActivity).apply {
+                    text = "Al-Mukhtasar · ${dailyAyah.reference}"
+                    textSize = 11.5f
+                    setTextColor(COLOR_SECONDARY)
+                    setPadding(0, dp(2), 0, dp(6))
+                })
                 addView(TextView(this@MainActivity).apply {
                     text = dailyTafsir.take(280) + if (dailyTafsir.length > 280) "…" else ""
-                    textSize = 13f
+                    textSize = 13.5f
                     setTextColor(COLOR_TEXT)
-                    setLineSpacing(0f, 1.28f)
-                    setPadding(0, dp(4), 0, dp(2))
+                    setLineSpacing(0f, 1.38f)
                 })
             }
-            reflectionRow.addView(reflectionBody, LinearLayout.LayoutParams(0, -2, 1f))
-            reflectionCard.addView(reflectionRow, fullWidthParams())
-            page.addView(reflectionCard, fullWidthParams().apply { topMargin = dp(8) })
+            page.addView(reflectionSection, fullWidthParams())
         }
 
-        // Compact Reading Goal card (hidden cleanly when hide_gamification is true)
+        // Compact clickable Reading Goal row (hidden cleanly when hide_gamification is true)
         if (!preferences.getBoolean(LibraryAndLearningHelper.PREF_HIDE_GAMIFICATION, false)) {
-            val goalCard = homeSurface()
+            val goalCard = homeSurface().apply {
+                isClickable = true
+                isFocusable = true
+                minimumHeight = dp(48)
+                background = rippleRounded(if (isDarkTheme) 0xFF142521.toInt() else COLOR_SURFACE_ALT, 16, null, if (isDarkTheme) 0x443C8C70 else 0x223C8C70)
+                contentDescription = "Open Journey"
+                setOnClickListener { showTab(TAB_STATS) }
+            }
             val dailyCount = dailyReadKeys().size
             val (streak, _) = readingStreaks()
             val goalTop = horizontalActions()
@@ -988,8 +968,14 @@ class MainActivity : Activity() {
                 setTextColor(COLOR_TEXT)
             }, LinearLayout.LayoutParams(0, -2, 1f))
             goalTop.addView(TextView(this).apply {
-                text = "${dailyCount.coerceAtMost(3)} / 3 today · ${streak}d streak"
+                text = "${dailyCount.coerceAtMost(3)} / 3 · ${streak}d  "
                 textSize = 12f
+                setTextColor(COLOR_SECONDARY)
+            })
+            goalTop.addView(TextView(this).apply {
+                text = "Journey ›"
+                textSize = 12.5f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setTextColor(COLOR_ACCENT)
             })
             goalCard.addView(goalTop)
@@ -998,9 +984,8 @@ class MainActivity : Activity() {
                 progress = dailyCount.coerceAtMost(3)
                 progressTintList = android.content.res.ColorStateList.valueOf(COLOR_ACCENT)
                 progressBackgroundTintList = android.content.res.ColorStateList.valueOf(COLOR_BORDER)
-            }, LinearLayout.LayoutParams(-1, dp(6)).apply { topMargin = dp(6); bottomMargin = dp(4) })
-            goalCard.addView(textButton("Open Journey") { showTab(TAB_STATS) }, fullWidthParams())
-            page.addView(goalCard, fullWidthParams().apply { topMargin = dp(8) })
+            }, LinearLayout.LayoutParams(-1, dp(5)).apply { topMargin = dp(8) })
+            page.addView(goalCard, fullWidthParams().apply { topMargin = dp(6) })
         }
 
         // Prayer schedule card with fixed Isha -> tomorrow's Fajr progress bar
@@ -1053,14 +1038,18 @@ class MainActivity : Activity() {
         }
         prayerSurface.addView(prayerLine, fullWidthParams())
         prayerSurface.addView(TextView(this).apply {
-            text = when {
-                next != null -> prayerCountdown(next.time)
-                events.isEmpty() -> "Set a location to calculate today’s prayers"
-                else -> "All calculated prayers have passed"
+            if (next != null) {
+                text = prayerCountdown(next.time)
+                textSize = 20f
+                typeface = Typeface.create("monospace", Typeface.BOLD)
+                setTextColor(COLOR_TEXT)
+            } else {
+                text = if (events.isEmpty()) "Set a location to calculate today’s prayers"
+                    else "All calculated prayers have passed"
+                textSize = 14f
+                typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                setTextColor(COLOR_SECONDARY)
             }
-            textSize = 22f
-            typeface = Typeface.create("monospace", Typeface.BOLD)
-            setTextColor(COLOR_TEXT)
             setPadding(0, dp(6), 0, dp(4))
         })
         prayerSurface.addView(TextView(this).apply {
@@ -1087,11 +1076,11 @@ class MainActivity : Activity() {
         tiles.chunked(2).forEach { chunk ->
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             chunk.forEach { (label, icon, action) ->
-                row.addView(homeExploreTile(label, icon, action), LinearLayout.LayoutParams(0, dp(88), 1f).apply {
+                row.addView(homeExploreTile(label, icon, action), LinearLayout.LayoutParams(0, dp(52), 1f).apply {
                     leftMargin = dp(3); rightMargin = dp(3); bottomMargin = dp(6)
                 })
             }
-            explore.addView(row, LinearLayout.LayoutParams(-1, dp(94)))
+            explore.addView(row, LinearLayout.LayoutParams(-1, dp(58)))
         }
         page.addView(explore, fullWidthParams())
     }
@@ -1099,37 +1088,40 @@ class MainActivity : Activity() {
     private fun homeSurface(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(16), dp(14), dp(16), dp(14))
-        background = rounded(if (isDarkTheme) 0xFF142521.toInt() else COLOR_SURFACE_ALT, 18, null)
+        background = rounded(if (isDarkTheme) 0xFF142521.toInt() else COLOR_SURFACE_ALT, 16, null)
     }
 
     private fun homeSectionLabel(label: String): TextView = TextView(this).apply {
         text = label
-        textSize = 14f
+        textSize = 13f
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         setTextColor(COLOR_SECONDARY)
-        setPadding(0, dp(14), 0, dp(8))
+        setPadding(dp(2), dp(18), 0, dp(8))
     }
 
     private fun homeExploreTile(label: String, icon: Int, onClick: () -> Unit): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.START
-        setPadding(dp(12), dp(10), dp(8), dp(8))
-        background = rippleRounded(if (isDarkTheme) 0xFF142521.toInt() else COLOR_SURFACE_ALT, 15, null, if (isDarkTheme) 0x443C8C70 else 0x223C8C70)
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = dp(48)
+        setPadding(dp(12), 0, dp(10), 0)
+        background = rippleRounded(COLOR_SURFACE, DesignRadius.SM, COLOR_BORDER, if (isDarkTheme) 0x443C8C70 else 0x223C8C70)
         isClickable = true
         isFocusable = true
         contentDescription = "Open $label"
         setOnClickListener { onClick() }
-        addView(TextView(this@MainActivity).apply {
-            text = label
-            textSize = 15f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setTextColor(COLOR_TEXT)
-        })
-        addView(View(this@MainActivity), LinearLayout.LayoutParams(1, 0, 1f))
         addView(ImageView(this@MainActivity).apply {
             setImageResource(icon)
             imageTintList = android.content.res.ColorStateList.valueOf(COLOR_ACCENT)
             contentDescription = null
-        }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { gravity = Gravity.END })
+        }, LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(10) })
+        addView(TextView(this@MainActivity).apply {
+            text = label
+            textSize = 13.5f
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(COLOR_TEXT)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
     }
 
     private fun renderHomeSearch(queryText: String, results: LinearLayout) {
@@ -2773,7 +2765,7 @@ class MainActivity : Activity() {
             textSize = 15f
             setTextColor(COLOR_TEXT)
             setPadding(dp(14), dp(8), dp(14), dp(8))
-            background = rounded(COLOR_SURFACE, 0, COLOR_BORDER)
+            background = rounded(COLOR_SURFACE, DesignRadius.SM, COLOR_BORDER)
         }
         val container = LinearLayout(this).apply {
             setPadding(dp(20), dp(4), dp(20), 0)
@@ -3030,7 +3022,7 @@ class MainActivity : Activity() {
             setTextColor(COLOR_TEXT)
             setHintTextColor(COLOR_SECONDARY)
             setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = rounded(COLOR_SURFACE, 0, COLOR_BORDER)
+            background = rounded(COLOR_SURFACE, DesignRadius.SM, COLOR_BORDER)
             contentDescription = "Search Quran references, Arabic, transliteration, English, and Malayalam"
             setText(preferences.getString("reader_query", "").orEmpty())
         }
@@ -5630,7 +5622,7 @@ class MainActivity : Activity() {
         val spinner = android.widget.Spinner(this).apply {
             minimumHeight = dp(48)
             setPadding(dp(12), 0, dp(12), 0)
-            background = rounded(COLOR_SURFACE, 0, COLOR_BORDER)
+            background = rounded(COLOR_SURFACE, DesignRadius.SM, COLOR_BORDER)
         }
         val visibleLabels = if (preferences.getString("interface_language", "en") == "ml") {
             labels.map { UiMalayalam.translate(it).toString() }
