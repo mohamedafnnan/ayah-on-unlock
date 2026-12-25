@@ -2,6 +2,10 @@
 
 [![Build APK](https://github.com/mohamedafnnan/ayah-on-unlock/actions/workflows/build.yml/badge.svg)](https://github.com/mohamedafnnan/ayah-on-unlock/actions/workflows/build.yml)
 [![Build iOS IPA](https://github.com/mohamedafnnan/ayah-on-unlock/actions/workflows/build-ios.yml/badge.svg)](https://github.com/mohamedafnnan/ayah-on-unlock/actions/workflows/build-ios.yml)
+[![Deploy GitHub Pages](https://github.com/mohamedafnnan/ayah-on-unlock/actions/workflows/deploy-pages.yml/badge.svg)](https://mohamedafnnan.github.io/ayah-on-unlock/)
+
+**[Visit the Website & Direct Downloads → mohamedafnnan.github.io/ayah-on-unlock](https://mohamedafnnan.github.io/ayah-on-unlock/)**  
+Direct 1-click links: **[Android `.apk`](https://github.com/mohamedafnnan/ayah-on-unlock/releases/download/latest/AyahOnUnlock-android.apk)** · **[iPhone `.ipa`](https://github.com/mohamedafnnan/ayah-on-unlock/releases/download/latest/AyahOnUnlock-ios-unsigned.ipa)** · **[Latest Release](https://github.com/mohamedafnnan/ayah-on-unlock/releases/tag/latest)**
 
 An offline-first Android & iOS Qur’an companion built around three pillars — **REMEMBER**, **READ**, and **LEARN** — featuring a live unlock wallpaper (Android), Lock Screen & Home Screen `WidgetKit` widgets (iOS), a full offline Qur’an reader with English and Malayalam translations, ayah-level Tafsir, word-by-word meanings, Surah-level audio recitation, local Hifz memorization with spaced repetition, and on-device prayer times & Qibla.
 

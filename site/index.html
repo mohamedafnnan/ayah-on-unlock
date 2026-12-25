@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ayah on Unlock — Offline Qur’an Companion for Android &amp; iOS</title>
+  <meta name="description" content="A calm, offline-first Qur’an companion for Android and iPhone. Live wallpaper, Lock Screen widgets, full 114-Surah reader with English and Malayalam translations, Tafsir, Memorization, Audio, and Prayer times." />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=Noto+Sans+Malayalam:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#top" class="brand" aria-label="Ayah on Unlock home">
+        <img src="icon.svg" alt="" width="34" height="34" class="brand-icon" />
+        <span class="brand-name">Ayah on Unlock</span>
+      </a>
+      <nav class="header-nav" aria-label="Primary">
+        <a href="#download">Download</a>
+        <a href="#pillars">Features</a>
+        <a href="#install">Install</a>
+        <a href="#sources">Sources</a>
+      </nav>
+      <div class="header-actions">
+        <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle light or dark theme" title="Toggle theme">
+          <svg id="themeIconSun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg id="themeIconMoon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+          </svg>
+        </button>
+        <a href="https://github.com/mohamedafnnan/ayah-on-unlock" class="icon-btn" target="_blank" rel="noopener noreferrer" aria-label="GitHub repository" title="View on GitHub">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+            <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/>
+          </svg>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <h1 class="display-title">One ayah, every time you unlock.</h1>
+          <p class="hero-lead">
+            A calm, offline-first Qur’an companion for Android and iPhone. Built around
+            <strong>Remember</strong>, <strong>Read</strong>, and <strong>Learn</strong> — with no accounts, no ads, and no tracking.
+          </p>
+
+          <div id="download" class="download-actions">
+            <a id="apkDownloadBtn" class="btn btn-primary" href="https://github.com/mohamedafnnan/ayah-on-unlock/releases/download/latest/AyahOnUnlock-android.apk">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"></path>
+              </svg>
+              <span>Download Android <strong>.apk</strong></span>
+            </a>
+            <a id="ipaDownloadBtn" class="btn btn-secondary" href="https://github.com/mohamedafnnan/ayah-on-unlock/releases/download/latest/AyahOnUnlock-ios-unsigned.ipa">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"></path>
+              </svg>
+              <span>Download iPhone <strong>.ipa</strong></span>
+            </a>
+          </div>
+
+          <p id="releaseMeta" class="release-meta">
+            Direct builds from GitHub Releases · <a href="https://github.com/mohamedafnnan/ayah-on-unlock/releases/tag/latest">All release files</a> · <a href="https://github.com/mohamedafnnan/ayah-on-unlock/actions">Build status</a>
+          </p>
+
+          <dl class="facts-strip">
+            <div>
+              <dt>114 Surahs</dt>
+              <dd>6,236 offline ayahs</dd>
+            </div>
+            <div>
+              <dt>EN &amp; ML</dt>
+              <dd>Translations + footnotes</dd>
+            </div>
+            <div>
+              <dt>Private</dt>
+              <dd>Zero ads or accounts</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="hero-preview" aria-label="Interactive wallpaper preview">
+          <div id="phoneScreen" class="phone-frame" data-preset="forest">
+            <div class="phone-status" aria-hidden="true">
+              <span>9:41</span>
+              <span class="phone-pill"></span>
+            </div>
+            <div class="phone-content">
+              <p class="preview-arabic" dir="rtl" lang="ar">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</p>
+              <p id="previewTranslation" class="preview-translation">In the name of Allah, the Entirely Merciful, the Especially Merciful.</p>
+              <p class="preview-ref">Al-Faatiha · 1:1</p>
+            </div>
+            <div class="phone-home-bar" aria-hidden="true"></div>
+          </div>
+
+          <div class="preview-controls">
+            <div class="swatch-row" role="group" aria-label="Wallpaper preset colors">
+              <button class="swatch is-active" type="button" data-preset="forest" style="--swatch:#123D35" aria-label="Forest preset" aria-pressed="true"></button>
+              <button class="swatch" type="button" data-preset="black" style="--swatch:#0B0D0C" aria-label="Black preset" aria-pressed="false"></button>
+              <button class="swatch" type="button" data-preset="navy" style="--swatch:#122238" aria-label="Navy preset" aria-pressed="false"></button>
+              <button class="swatch" type="button" data-preset="plum" style="--swatch:#3A1E35" aria-label="Plum preset" aria-pressed="false"></button>
+              <button class="swatch" type="button" data-preset="slate" style="--swatch:#263238" aria-label="Slate preset" aria-pressed="false"></button>
+              <button class="swatch" type="button" data-preset="sand" style="--swatch:#F2E5C6" aria-label="Sand preset" aria-pressed="false"></button>
+              <button class="swatch" type="button" data-preset="white" style="--swatch:#F7F8F5" aria-label="White preset" aria-pressed="false"></button>
+            </div>
+            <div class="lang-toggle" role="group" aria-label="Preview translation language">
+              <button class="lang-btn is-active" type="button" data-lang="en" aria-pressed="true">English</button>
+              <button class="lang-btn" type="button" data-lang="ml" aria-pressed="false">Malayalam</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="pillars" class="section section-rule">
+      <div class="container">
+        <div class="section-intro">
+          <h2 class="section-title">Three quiet pillars, one daily companion.</h2>
+          <p class="section-lead">Everything you need for daily Qur’an presence, reading, and study without clutter or distractions.</p>
+        </div>
+
+        <div class="pillar-list">
+          <article class="pillar-row">
+            <div class="pillar-heading">
+              <h3>Remember</h3>
+              <span class="pillar-note">Daily presence</span>
+            </div>
+            <div class="pillar-body">
+              <p>On <strong>Android</strong>, set a live unlock wallpaper with 7 high-contrast presets, optional Tafsir, word cards, minimal mode, clock numerals, and topic filters — plus light and dark home-screen widgets.</p>
+              <p>On <strong>iPhone</strong>, Apple restricts third-party live wallpapers, so Ayah on Unlock provides offline <strong>Lock Screen &amp; Home Screen WidgetKit widgets</strong> right under your clock and a <strong>Wallpaper Studio</strong> that saves 1290×2796 wallpapers to Photos.</p>
+            </div>
+          </article>
+
+          <article class="pillar-row">
+            <div class="pillar-heading">
+              <h3>Read</h3>
+              <span class="pillar-note">100% offline Qur’an</span>
+            </div>
+            <div class="pillar-body">
+              <p>Read all 114 Surahs and 6,236 ayahs offline with English and Malayalam translations (bundled <em>Noto Sans Malayalam</em> font and footnotes). Switch cleanly between <strong>Comfortable</strong>, <strong>Mushaf page</strong> (604-page metadata), and <strong>Focus</strong> modes.</p>
+              <p>Expandable <em>Tafsir</em>, <em>Word-by-Word</em>, <em>Footnotes</em>, and <em>Source</em> drawers stay tucked away until you tap them. Personal notes persist independently even if you remove a bookmark, with JSON backup export and import.</p>
+            </div>
+          </article>
+
+          <article class="pillar-row">
+            <div class="pillar-heading">
+              <h3>Learn</h3>
+              <span class="pillar-note">Steady practice</span>
+            </div>
+            <div class="pillar-body">
+              <p>Practice <strong>Memorization (Hifz)</strong> locally with <em>Hidden</em>, <em>First word</em>, and <em>Revealed</em> flashcards powered by SM-2 spaced repetition. Stream or selectively download <strong>Surah-level audio</strong> across 3 reciters (no fabricated ayah timestamps).</p>
+              <p>Includes a word-by-word <strong>Dictionary</strong> with recall flashcards, 18 sourced <strong>Duas &amp; Zikr</strong> with Qur’anic vs. Prophetic badges, topic browsing, offline <strong>Prayer times</strong>, <strong>Qibla compass</strong>, and Hijri calendar.</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="install" class="section section-rule">
+      <div class="container">
+        <div class="section-intro">
+          <h2 class="section-title">How to install</h2>
+          <p class="section-lead">Simple step-by-step instructions. No coding or Mac required.</p>
+        </div>
+
+        <div class="install-tabs" role="tablist" aria-label="Platform install instructions">
+          <button class="install-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="panel-android" data-platform="android">Android (.apk)</button>
+          <button class="install-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-ios" data-platform="ios">iPhone / iPad (.ipa)</button>
+        </div>
+
+        <div id="panel-android" class="install-panel is-active" role="tabpanel">
+          <ol class="step-list">
+            <li>
+              <strong>Tap "Download Android .apk" above.</strong>
+              <span>Your browser saves <code>AyahOnUnlock-android.apk</code> to your Downloads folder.</span>
+            </li>
+            <li>
+              <strong>Open the downloaded file.</strong>
+              <span>Go to your Files app → Downloads → tap <code>AyahOnUnlock-android.apk</code>.</span>
+            </li>
+            <li>
+              <strong>Allow install if Android asks.</strong>
+              <span>Tap <em>Settings</em> → turn on <em>Allow from this source</em> → go back and tap <em>Install</em>.</span>
+            </li>
+            <li>
+              <strong>Turn on Ayah on Unlock wallpaper.</strong>
+              <span>Open the app → tap <em>More</em> → <em>Wallpaper</em> → <em>Preview and set wallpaper</em> → <em>Set wallpaper</em>.</span>
+            </li>
+          </ol>
+        </div>
+
+        <div id="panel-ios" class="install-panel" role="tabpanel" hidden>
+          <ol class="step-list">
+            <li>
+              <strong>Tap "Download iPhone .ipa" above in Safari.</strong>
+              <span>Save <code>AyahOnUnlock-ios-unsigned.ipa</code> to your iPhone’s Files app.</span>
+            </li>
+            <li>
+              <strong>Install SideStore once (free Apple ID).</strong>
+              <span>Follow the short setup guide at <a href="https://sidestore.io" target="_blank" rel="noopener noreferrer">sidestore.io</a> from your Windows or Mac computer. Turn on <em>Settings → Privacy &amp; Security → Developer Mode</em> when asked.</span>
+            </li>
+            <li>
+              <strong>Add the .ipa inside SideStore.</strong>
+              <span>Open SideStore → tap <em>My Apps</em> → tap <strong>+</strong> → pick <code>AyahOnUnlock-unsigned.ipa</code> from Downloads.</span>
+            </li>
+            <li>
+              <strong>Trust the app &amp; add your Lock Screen widget.</strong>
+              <span>Open <em>Settings → General → VPN &amp; Device Management</em> → tap your Apple ID → <em>Trust</em>. Then press and hold your Lock Screen → <em>Customize</em> → add the <em>Ayah on Unlock</em> widget below your clock.</span>
+            </li>
+          </ol>
+          <p class="install-footnote">Free Apple ID tip: Open SideStore once a week and tap <em>Refresh All</em> so the app stays active.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="sources" class="section section-rule">
+      <div class="container info-grid">
+        <div>
+          <h2 class="section-title">Privacy &amp; offline promise</h2>
+          <p class="body-copy">
+            Core reading, live wallpaper, widgets, prayer calculations, Qibla compass, Hijri calendar, Duas, and memorization work completely offline.
+          </p>
+          <p class="body-copy">
+            Saved location coordinates stay strictly on your device (<code>allowBackup="false"</code> on Android). Internet is used only when you explicitly stream or download Surah audio recitations.
+          </p>
+          <p class="body-copy">
+            No user accounts. No ads. No analytics SDKs.
+          </p>
+        </div>
+
+        <div>
+          <h2 class="section-title">Bundled sources &amp; integrity</h2>
+          <ul class="source-list">
+            <li><strong>Arabic text:</strong> Tanzil Hafs (tanzil.net) · CC BY 3.0</li>
+            <li><strong>English translation:</strong> Saheeh International <em>(redistribution grant noted for review)</em></li>
+            <li><strong>Malayalam translation:</strong> QuranEnc v1.0.3 (Abdul Hamid Haidar &amp; Kunhi Muhammad) + footnotes</li>
+            <li><strong>Tafsir (English):</strong> Al-Mukhtasar · Tafsir Center (tafsir.net) · CC BY 4.0</li>
+            <li><strong>Structure &amp; topics:</strong> quran-meta v7.0.0 &amp; QSAC (CC BY 4.0)</li>
+            <li><strong>Font &amp; prayer math:</strong> Noto Sans Malayalam (SIL OFL 1.1) &amp; Adhan (MIT)</li>
+          </ul>
+          <p class="source-link">
+            <a href="https://github.com/mohamedafnnan/ayah-on-unlock/blob/main/docs/CONTENT_VERIFICATION_STATUS.md" target="_blank" rel="noopener noreferrer">Read full verification &amp; licensing status</a>
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="icon.svg" alt="" width="24" height="24" />
+        <span>Ayah on Unlock · Built by <a href="https://github.com/mohamedafnnan" target="_blank" rel="noopener noreferrer">Mohamed Afnnan</a></span>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/mohamedafnnan/ayah-on-unlock/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://github.com/mohamedafnnan/ayah-on-unlock/actions/workflows/build.yml" target="_blank" rel="noopener noreferrer">Android CI</a>
+        <a href="https://github.com/mohamedafnnan/ayah-on-unlock/actions/workflows/build-ios.yml" target="_blank" rel="noopener noreferrer">iOS CI</a>
+        <a href="https://github.com/mohamedafnnan/ayah-on-unlock" target="_blank" rel="noopener noreferrer">Source</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

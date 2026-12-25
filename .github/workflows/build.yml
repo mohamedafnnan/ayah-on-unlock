@@ -3,6 +3,8 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -24,7 +26,18 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew assembleDebug testDebugUnitTest lintDebug --no-daemon
+      - name: Prepare release asset name
+        run: cp app/build/outputs/apk/debug/app-debug.apk AyahOnUnlock-android.apk
       - uses: actions/upload-artifact@v4
         with:
           name: ayah-on-unlock-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Publish Android APK to latest GitHub Release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Latest Build (Android APK & iOS IPA)
+          body: Automatically built from `main` by GitHub Actions. Download `AyahOnUnlock-android.apk` for Android or `AyahOnUnlock-ios-unsigned.ipa` for iPhone/iPad (sideload via SideStore/AltStore).
+          files: AyahOnUnlock-android.apk
+          prerelease: false
