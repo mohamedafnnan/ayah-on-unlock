@@ -1377,7 +1377,66 @@ class MainActivity : Activity() {
         val color = AppearanceColors.wallpaperBackground(preferences)
         val contrast = AppearanceColors.primaryText(color)
 
-        val workspace = homeSurface().apply { setPadding(dp(14), dp(14), dp(14), dp(14)) }
+        val stateRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(2), dp(6), dp(2), dp(10))
+        }
+        stateRow.addView(View(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(if (wallpaperActive) COLOR_GREEN else COLOR_SECONDARY)
+            }
+        }, LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(8) })
+        stateRow.addView(TextView(this).apply {
+            text = if (wallpaperActive) "Wallpaper active" else "Ready to preview"
+            textSize = 13f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(if (wallpaperActive) COLOR_GREEN else COLOR_SECONDARY)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        page.addView(stateRow, fullWidthParams())
+
+        if (sample != null) page.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(20), dp(24), dp(20), dp(24))
+            background = rounded(color, DesignRadius.LG, COLOR_BORDER)
+            contentDescription = "Wallpaper preview"
+            addView(TextView(this@MainActivity).apply {
+                text = sample.arabic
+                textSize = 26f
+                gravity = Gravity.CENTER
+                textDirection = View.TEXT_DIRECTION_RTL
+                setTextColor(contrast)
+                setLineSpacing(0f, 1.6f)
+                includeFontPadding = true
+                setPadding(0, 0, 0, dp(12))
+            })
+            if (preferences.getBoolean("show_translation", true)) addView(TextView(this@MainActivity).apply {
+                text = displayTranslation(sample)
+                textSize = 15f
+                gravity = Gravity.CENTER
+                setTextColor(contrast)
+                setLineSpacing(0f, 1.3f)
+            })
+            if (preferences.getBoolean("show_reference", true)) addView(TextView(this@MainActivity).apply {
+                text = sample.reference
+                textSize = 12f
+                gravity = Gravity.CENTER
+                setTextColor(contrast)
+                setPadding(0, dp(10), 0, 0)
+            })
+        }, fullWidthParams().apply { bottomMargin = dp(12) })
+
+        page.addView(primaryButton(if (wallpaperActive) "Preview wallpaper" else "Preview and set wallpaper") { openWallpaperPreview() }, fullWidthParams())
+        page.addView(caption(if (wallpaperActive) "Android controls whether it appears on the home screen, lock screen, or both." else "Preview first, then confirm Set wallpaper in Android."), fullWidthParams().apply { topMargin = dp(4); bottomMargin = dp(14) })
+
+        // Grouped controls surface (single card, hairline dividers, zero nested cards)
+        val controlsGroup = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(COLOR_SURFACE, DesignRadius.LG, COLOR_BORDER)
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+        }
         var expandedWallpaperPanel: View? = null
         fun toggleWallpaperPanel(panel: View) {
             val shouldOpen = panel.visibility != View.VISIBLE
@@ -1385,53 +1444,16 @@ class MainActivity : Activity() {
             expandedWallpaperPanel = if (shouldOpen) panel else null
             panel.visibility = if (shouldOpen) View.VISIBLE else View.GONE
         }
-        val stateRow = horizontalActions()
-        stateRow.addView(TextView(this).apply {
-            text = if (wallpaperActive) "●  Wallpaper active" else "○  Ready to preview"
-            textSize = 13f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setTextColor(if (wallpaperActive) COLOR_GREEN else COLOR_SECONDARY)
-        }, LinearLayout.LayoutParams(0, -2, 1f))
-        stateRow.addView(ImageView(this).apply {
-            setImageResource(R.drawable.ic_app_icon_foreground)
-            imageTintList = android.content.res.ColorStateList.valueOf(COLOR_ACCENT)
-            contentDescription = null
-        }, LinearLayout.LayoutParams(dp(28), dp(28)))
-        workspace.addView(stateRow, fullWidthParams())
-        if (sample != null) workspace.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(18), dp(20), dp(18), dp(18))
-            background = rounded(color, 16, COLOR_BORDER)
-            contentDescription = "Wallpaper preview"
-            addView(TextView(this@MainActivity).apply {
-                text = sample.arabic
-                textSize = 25f
-                gravity = Gravity.CENTER
-                textDirection = View.TEXT_DIRECTION_RTL
-                setTextColor(contrast)
-                setLineSpacing(0f, 1.2f)
-                setPadding(0, 0, 0, dp(10))
+        fun addControlDivider() {
+            controlsGroup.addView(View(this).apply {
+                setBackgroundColor(COLOR_BORDER)
+            }, LinearLayout.LayoutParams(-1, dp(1)).apply {
+                marginStart = dp(10)
+                marginEnd = dp(10)
             })
-            if (preferences.getBoolean("show_translation", true)) addView(TextView(this@MainActivity).apply {
-                text = displayTranslation(sample)
-                textSize = 15f
-                gravity = Gravity.CENTER
-                setTextColor(contrast)
-                setLineSpacing(0f, 1.15f)
-            })
-            if (preferences.getBoolean("show_reference", true)) addView(TextView(this@MainActivity).apply {
-                text = sample.reference
-                textSize = 12f
-                gravity = Gravity.CENTER
-                setTextColor(contrast)
-                setPadding(0, dp(8), 0, 0)
-            })
-        }, fullWidthParams())
-        workspace.addView(primaryButton(if (wallpaperActive) "Preview wallpaper" else "Preview and set wallpaper") { openWallpaperPreview() }, fullWidthParams())
-        workspace.addView(caption(if (wallpaperActive) "Android controls whether it appears on the home screen, lock screen, or both." else "Preview first, then confirm Set wallpaper in Android."), fullWidthParams())
+        }
 
-        workspace.addView(wallpaperControlRow("↻", "Rotation", "Choose when a new ayah appears") {
+        controlsGroup.addView(wallpaperControlRow(R.drawable.ic_home_calendar, "Rotation", "Choose when a new ayah appears") {
             val options = listOf(0 to "On each screen wake", 1 to "Every minute", 5 to "Every 5 minutes", 15 to "Every 15 minutes", 30 to "Every 30 minutes", 60 to "Every hour", 360 to "Every 6 hours", 720 to "Every 12 hours", 1440 to "Once a day")
             val selected = options.indexOfFirst { it.first == preferences.getInt("refresh_interval_minutes", 0) }.coerceAtLeast(0)
             val selector = spinner(options.map { it.second }, selected)
@@ -1446,7 +1468,8 @@ class MainActivity : Activity() {
             showInlinePanel("Rotation", selector)
         })
 
-        val filterPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; setPadding(dp(12), dp(4), dp(12), dp(8)); background = rounded(COLOR_SURFACE_ALT, 10, null) }
+        addControlDivider()
+        val filterPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; setPadding(dp(10), dp(6), dp(10), dp(12)) }
         val topicOptions = listOf("all" to "All ayahs") + VerseTopicFilters.categories.map { it.id to it.label }
         val topicSpinner = spinner(topicOptions.map { it.second }, topicOptions.indexOfFirst { it.first == activeTopic() }.coerceAtLeast(0))
         val summary = caption("").apply { setTextColor(COLOR_GREEN) }
@@ -1464,11 +1487,10 @@ class MainActivity : Activity() {
         filterPanel.addView(fieldLabel("Topic")); filterPanel.addView(topicSpinner)
         filterPanel.addView(fieldLabel("Surahs")); filterPanel.addView(surahButton, fullWidthParams())
         filterPanel.addView(summary); filterPanel.addView(examples)
-        val filterRow = wallpaperControlRow("⌕", "Content filter", "Topics and Surahs") {
+        controlsGroup.addView(wallpaperControlRow(R.drawable.ic_home_topics, "Content filter", "Topics and Surahs") {
             toggleWallpaperPanel(filterPanel)
-        }
-        workspace.addView(filterRow, fullWidthParams())
-        workspace.addView(filterPanel, fullWidthParams())
+        }, fullWidthParams())
+        controlsGroup.addView(filterPanel, fullWidthParams())
         updateSelectionSummary(summary, examples)
         topicSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             private var first = true
@@ -1479,9 +1501,11 @@ class MainActivity : Activity() {
             }
         }
 
-        workspace.addView(wallpaperControlRow("♡", "Favorites", "${favoriteKeys().size} saved ayahs") { showTab(TAB_SAVED) })
+        addControlDivider()
+        controlsGroup.addView(wallpaperControlRow(R.drawable.ic_ayah_save, "Favorites", "${favoriteKeys().size} saved ayahs") { showTab(TAB_SAVED) })
 
-        val contentPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; setPadding(dp(12), dp(4), dp(12), dp(8)); background = rounded(COLOR_SURFACE_ALT, 10, null) }
+        addControlDivider()
+        val contentPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; setPadding(dp(10), dp(6), dp(10), dp(12)) }
         contentPanel.addView(settingToggle("Arabic verse", "show_arabic", true))
         contentPanel.addView(settingToggle("Ayah translation", "show_translation", true))
         contentPanel.addView(settingToggle("Word-by-word cards", "show_words", true))
@@ -1489,42 +1513,56 @@ class MainActivity : Activity() {
         contentPanel.addView(settingToggle("Surah and ayah reference", "show_reference", true))
         contentPanel.addView(settingToggle("Minimal layout", "minimal_layout", false))
         contentPanel.addView(settingToggle("Auto-page long translations", "ayah_carousel", true))
-        workspace.addView(wallpaperControlRow("◈", "Content", "Arabic, translation, tafsir, and reference") { toggleWallpaperPanel(contentPanel) })
-        workspace.addView(contentPanel, fullWidthParams())
+        controlsGroup.addView(wallpaperControlRow(R.drawable.ic_nav_quran, "Content", "Arabic, translation, tafsir, and reference") { toggleWallpaperPanel(contentPanel) })
+        controlsGroup.addView(contentPanel, fullWidthParams())
 
-        val appearancePanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; setPadding(dp(12), dp(4), dp(12), dp(8)); background = rounded(COLOR_SURFACE_ALT, 10, null) }
+        addControlDivider()
+        val appearancePanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; setPadding(dp(10), dp(6), dp(10), dp(12)) }
         addWallpaperColorControls(appearancePanel)
         appearancePanel.addView(fieldLabel("General app and Latin-text font"))
         addPreferenceSpinner(appearancePanel, listOf("sans" to "Sans-serif", "serif" to "Serif", "monospace" to "Monospace"), "general_font_family", "sans")
-        workspace.addView(wallpaperControlRow("✦", "Appearance", "Color, contrast, and font") { toggleWallpaperPanel(appearancePanel) })
-        workspace.addView(appearancePanel, fullWidthParams())
+        controlsGroup.addView(wallpaperControlRow(R.drawable.ic_nav_library, "Appearance", "Color, contrast, and font") { toggleWallpaperPanel(appearancePanel) })
+        controlsGroup.addView(appearancePanel, fullWidthParams())
 
-        val advancedPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; setPadding(dp(12), dp(4), dp(12), dp(8)); background = rounded(COLOR_SURFACE_ALT, 10, null) }
-        val clockCard = addCard(advancedPanel, "Clock", "Optional; Android controls its lock-screen clock.", showSubtitleInline = true)
-        clockCard.addView(settingToggle("Show time on wallpaper", "show_wallpaper_clock", false)); clockCard.addView(timeNumeralSpinner())
-        val accessibilityCard = addCard(advancedPanel, "Accessibility", "Text scale and motion.")
-        accessibilityCard.addView(wallpaperTextScaleSpinner()); accessibilityCard.addView(settingToggle("Stronger text contrast", "wallpaper_high_contrast", false)); accessibilityCard.addView(settingToggle("Reduced motion", "wallpaper_reduced_motion", false))
-        accessibilityCard.addView(secondaryButton("Preview readability") { openWallpaperPreview() }, fullWidthParams())
-        workspace.addView(wallpaperControlRow("⋯", "Advanced", "Clock and accessibility") { toggleWallpaperPanel(advancedPanel) })
-        workspace.addView(advancedPanel, fullWidthParams())
-        page.addView(workspace, fullWidthParams())
+        addControlDivider()
+        val advancedPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; setPadding(dp(10), dp(6), dp(10), dp(12)) }
+        advancedPanel.addView(fieldLabel("Clock"))
+        advancedPanel.addView(caption("Optional; Android controls its lock-screen clock."))
+        advancedPanel.addView(settingToggle("Show time on wallpaper", "show_wallpaper_clock", false))
+        advancedPanel.addView(timeNumeralSpinner())
+        advancedPanel.addView(View(this).apply { setBackgroundColor(COLOR_BORDER) },
+            LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(10); bottomMargin = dp(6) })
+        advancedPanel.addView(fieldLabel("Accessibility"))
+        advancedPanel.addView(caption("Text scale and motion."))
+        advancedPanel.addView(wallpaperTextScaleSpinner())
+        advancedPanel.addView(settingToggle("Stronger text contrast", "wallpaper_high_contrast", false))
+        advancedPanel.addView(settingToggle("Reduced motion", "wallpaper_reduced_motion", false))
+        advancedPanel.addView(secondaryButton("Preview readability") { openWallpaperPreview() }, fullWidthParams())
+        controlsGroup.addView(wallpaperControlRow(R.drawable.ic_nav_more, "Advanced", "Clock and accessibility") { toggleWallpaperPanel(advancedPanel) })
+        controlsGroup.addView(advancedPanel, fullWidthParams())
+
+        page.addView(controlsGroup, fullWidthParams())
     }
 
-    private fun wallpaperControlRow(icon: String, title: String, detail: String, onClick: () -> Unit): LinearLayout = LinearLayout(this).apply {
+    private fun wallpaperControlRow(iconRes: Int, title: String, detail: String, onClick: () -> Unit): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        minimumHeight = dp(62)
-        setPadding(dp(4), dp(6), dp(4), dp(6))
-        background = rippleRounded(Color.TRANSPARENT, 10, null, if (isDarkTheme) 0x332A6B5A else 0x222A6B5A)
+        minimumHeight = dp(60)
+        setPadding(dp(8), dp(8), dp(6), dp(8))
+        background = rippleRounded(Color.TRANSPARENT, DesignRadius.SM, null, if (isDarkTheme) 0x332A6B5A else 0x222A6B5A)
         isClickable = true; isFocusable = true
         contentDescription = "$title. $detail"
         setOnClickListener { onClick() }
-        addView(TextView(this@MainActivity).apply { text = icon; textSize = 22f; gravity = Gravity.CENTER; setTextColor(COLOR_GREEN) }, LinearLayout.LayoutParams(dp(36), dp(48)))
+        addView(ImageView(this@MainActivity).apply {
+            setImageResource(iconRes)
+            imageTintList = android.content.res.ColorStateList.valueOf(COLOR_ACCENT)
+            contentDescription = null
+        }, LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(12) })
         addView(LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL
             addView(TextView(this@MainActivity).apply { text = title; textSize = 15f; typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); setTextColor(COLOR_TEXT) })
             addView(TextView(this@MainActivity).apply { text = detail; textSize = 12f; setTextColor(COLOR_SECONDARY) })
         }, LinearLayout.LayoutParams(0, -2, 1f))
-        addView(TextView(this@MainActivity).apply { text = "›"; textSize = 24f; gravity = Gravity.CENTER; setTextColor(COLOR_SECONDARY) }, LinearLayout.LayoutParams(dp(28), dp(48)))
+        addView(TextView(this@MainActivity).apply { text = "›"; textSize = 22f; gravity = Gravity.CENTER; setTextColor(COLOR_SECONDARY) }, LinearLayout.LayoutParams(dp(24), dp(48)))
     }
 
     private fun showInlinePanel(title: String, panel: View) {
@@ -1632,7 +1670,11 @@ class MainActivity : Activity() {
         val appearanceCard = addCard(page, "Appearance", "Choose light or dark mode and reading palette.", showSubtitleInline = true)
         appearanceCard.addView(fieldLabel("Theme mode"))
         val activeMode = resolvedTheme.mode
-        val modeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val modeRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = rounded(COLOR_SURFACE_ALT, DesignRadius.MD, null)
+            setPadding(dp(3), dp(3), dp(3), dp(3))
+        }
         DesignTokens.AppThemeMode.values().forEachIndexed { index, mode ->
             val selected = activeMode == mode
             val chip = Button(this).apply {
@@ -1641,12 +1683,12 @@ class MainActivity : Activity() {
                 textSize = 13f
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                setTextColor(if (selected) COLOR_ON_PRIMARY else COLOR_TEXT)
+                typeface = Typeface.create(if (selected) "sans-serif-medium" else "sans-serif", Typeface.NORMAL)
+                setTextColor(if (selected) COLOR_ON_PRIMARY else COLOR_SECONDARY)
                 background = rippleRounded(
-                    if (selected) COLOR_PRIMARY else COLOR_SURFACE_ALT,
+                    if (selected) COLOR_PRIMARY else Color.TRANSPARENT,
                     DesignRadius.SM,
-                    if (selected) COLOR_PRIMARY else COLOR_BORDER
+                    null
                 )
                 minHeight = dp(48)
                 minimumHeight = dp(48)
@@ -1661,7 +1703,7 @@ class MainActivity : Activity() {
                 }
             }
             modeRow.addView(chip, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
-                if (index > 0) marginStart = dp(6)
+                if (index > 0) marginStart = dp(3)
             })
         }
         appearanceCard.addView(modeRow, fullWidthParams())
@@ -1679,12 +1721,12 @@ class MainActivity : Activity() {
                     textSize = 13f
                     maxLines = 1
                     ellipsize = android.text.TextUtils.TruncateAt.END
-                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    typeface = Typeface.create(if (selected) "sans-serif-medium" else "sans-serif", Typeface.NORMAL)
                     setTextColor(if (selected) COLOR_ON_PRIMARY else COLOR_TEXT)
                     background = rippleRounded(
                         if (selected) COLOR_PRIMARY else COLOR_SURFACE_ALT,
                         DesignRadius.SM,
-                        if (selected) COLOR_PRIMARY else COLOR_BORDER
+                        null
                     )
                     minHeight = dp(48)
                     minimumHeight = dp(48)
@@ -4709,18 +4751,28 @@ class MainActivity : Activity() {
         }
         val listTitle = if (openCollection == null) "Saved ayahs" else openCollection
         val listCard = addCard(page, listTitle, "${verses.size} ayahs")
-        listCard.addView(filterSpinner)
-        listCard.addView(sortSpinner, fullWidthParams())
+        val filterSortRow = horizontalActions()
+        filterSortRow.addView(filterSpinner, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
+        filterSortRow.addView(sortSpinner, LinearLayout.LayoutParams(0, -2, 1f))
+        listCard.addView(filterSortRow, fullWidthParams())
         if (verses.isEmpty()) {
             listCard.addView(caption(if (openCollection == null) "No saved ayahs yet. Save an ayah from the Qur’an reader." else "This collection is empty."))
+            if (openCollection == null) {
+                listCard.addView(secondaryButton("Open Qur’an") { showTab(TAB_BROWSE) }.apply {
+                    minHeight = dp(48)
+                    minimumHeight = dp(48)
+                }, fullWidthParams().apply { topMargin = dp(8) })
+            }
         } else {
             val search = EditText(this).apply {
                 hint = "Search references, translations, notes, or tags"
-                textSize = 15f
+                textSize = 14.5f
                 setSingleLine(true)
                 inputType = InputType.TYPE_CLASS_TEXT
                 setTextColor(COLOR_TEXT)
                 setHintTextColor(COLOR_SECONDARY)
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                background = rounded(COLOR_SURFACE, DesignRadius.SM, COLOR_BORDER)
                 setText(preferences.getString("library_query", "").orEmpty())
             }
             val searchRow = horizontalActions()
@@ -4752,9 +4804,13 @@ class MainActivity : Activity() {
                     orientation = LinearLayout.VERTICAL
                     visibility = View.GONE
                 }
-                card.addView(secondaryButton("More actions") {
-                    actionsPanel.visibility = if (actionsPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-                }, fullWidthParams())
+                lateinit var actionsToggle: Button
+                actionsToggle = textButton("Actions ▾") {
+                    val open = actionsPanel.visibility != View.VISIBLE
+                    actionsPanel.visibility = if (open) View.VISIBLE else View.GONE
+                    actionsToggle.text = if (open) "Actions ▴" else "Actions ▾"
+                }
+                card.addView(actionsToggle, LinearLayout.LayoutParams(-2, dp(48)))
                 actionsPanel.addView(secondaryButton(if (note.isBlank() && tags.isEmpty()) "Add note or tags" else "Edit note or tags") {
                     editFavoriteNote(verse)
                 }, fullWidthParams())
