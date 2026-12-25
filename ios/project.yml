@@ -9,6 +9,20 @@ packages:
   Adhan:
     url: https://github.com/batoulapps/adhan-swift
     from: 1.4.0
+schemes:
+  AyahOnUnlock:
+    build:
+      targets:
+        AyahOnUnlock: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - AyahOnUnlockTests
+        - AyahOnUnlockUITests
+    archive:
+      config: Release
 targets:
   AyahOnUnlock:
     type: application
@@ -100,3 +114,38 @@ targets:
         APPLICATION_EXTENSION_API_ONLY: YES
         SKIP_INSTALL: YES
         ENABLE_USER_SCRIPT_SANDBOXING: NO
+
+  AyahOnUnlockTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: AyahOnUnlockTests
+    dependencies:
+      - target: AyahOnUnlock
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mohamedafnnan.ayahonunlock.tests
+        SWIFT_VERSION: "5.9"
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/AyahOnUnlock.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/AyahOnUnlock"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+
+  AyahOnUnlockUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: AyahOnUnlockUITests
+    dependencies:
+      - target: AyahOnUnlock
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mohamedafnnan.ayahonunlock.uitests
+        SWIFT_VERSION: "5.9"
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        TEST_TARGET_NAME: AyahOnUnlock
