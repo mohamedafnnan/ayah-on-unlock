@@ -29,10 +29,10 @@ The unified `DesignTokens` system preserves the quiet editorial reading palette 
 ## Core Features (REMEMBER · READ · LEARN)
 
 ### 1. REMEMBER — Daily Presence, Live Wallpaper & Widgets
-- **Home Companion:** Stacked Hijri & Gregorian dates, global search, a tappable **Daily Ayah** card (consistent all day) with a compact 4-button strip (`Save`, `Listen`, `Share`, `Read`), **Continue Reading** with Surah/Juz/Page progress, warm left-accented **Daily Reflection** (`Ayah Tafsir — Al-Mukhtasar`, Tafsir Center CC BY 4.0), compact **Reading Goal**, Prayer Times summary, and Quick Access tiles.
+- **Home Companion:** Stacked Hijri & Gregorian date line below the greeting masthead, clean global search, a tappable **Daily Ayah** hero (`26sp` Arabic with `1.7×` leading, unboxed `Save` / `Listen` / `Share` actions, single primary `Read`), **Continue Reading** with Surah/Juz/Page progress, unboxed **Daily Reflection** (`Ayah Tafsir — Al-Mukhtasar`, Tafsir Center CC BY 4.0) directly on canvas under a hairline divider, compact clickable **Reading Goal** row, calm **Prayer Times** empty state, and sleek `52dp` 2×4 Quick Access rows.
 - **Live Wallpaper (`VerseWallpaperService`):**
   - Loads bundled datasets asynchronously via the shared `QuranDataRepository` singleton (zero main-thread JSON stall).
-  - Curated high-contrast presets: **Black, White, Forest, Navy, Plum, Sand, Slate**.
+  - Curated high-contrast presets: **Black, White, Forest, Navy, Plum, Sand, Slate**, presented in an unboxed preview hero above a single grouped vector-icon control card (zero nested cards).
   - Supports **English** or **Malayalam** (`Noto Sans Malayalam`), optional **Ayah Tafsir (English Mukhtasar)**, word-by-word cards, minimal mode, optional wallpaper clock with numeral styles (`TimeNumerals`), text scale (`0.85×–1.3×`), high-contrast mode, reduced motion, topic/Surah/favorites-only filters, and an optional filter to exclude `Divine Punishment`-only ayahs from gentle rotations.
   - Safe-area overflow drops optional blocks in priority order (`Tafsir → Words → Reference`) so primary Arabic and translation stay readable. Preview mode never overwrites persistent wallpaper state.
   - *Note:* Android’s system wallpaper preview — not the app — decides whether a live wallpaper applies to lock screen only, home screen, or both.
@@ -44,8 +44,8 @@ The unified `DesignTokens` system preserves the quiet editorial reading palette 
 - **Complete Offline Qur’an (114 Surahs · 6,236 Ayahs):**
   - Bundled Arabic text, Saheeh International English translation, QuranEnc Malayalam translation (`Abdul Hamid Haidar & Kunhi Muhammad`, v1.0.3 — including its **1,305 bundled footnotes**), **Al-Mukhtasar English Tafsir** (`Tafsir Center`, CC BY 4.0), **77,429 word-by-word tokens**, and **quran-meta v7.0.0** structure metadata (604 Mushaf pages, 30 Juz, 60 Hizb, 556 Ruku).
   - **3 Reading Modes:** **Comfortable**, **Mushaf page** (3-column hairline margin header `Juz | Page / 604 | Hizb` + page navigation), and **Focus mode** (single ayah with `‹ Previous` / `Next ›`).
-  - **Per-Ayah Study Drawers:** Collapsed by default behind rounded toggle pills (`Tafsir`, `Words`, `Footnotes` when Malayalam is active, and `Source & Verification Info`).
-  - **Verse Actions & Share Card:** Unified flat pill bar for Bookmark, Pin, Mark Read, Personal Note (stored independently in SQLite so deleting a bookmark never deletes your note), Collections/Tags, Copy, Share (rendered off-main-thread as PNG with Malayalam font support), and Listen Surah.
+  - **Per-Ayah Study Drawers:** Collapsed by default behind quiet unboxed text links (`Tafsir`, `Words`, `Footnotes` when Malayalam is active, and `Source & Verification Info`), gaining a subtle tonal highlight only when expanded, with unboxed `Juz · p.` margin metadata.
+  - **Verse Actions & Share Card:** Borderless horizontal action strip below a hairline divider for Bookmark, Pin, Mark Read, Personal Note (stored independently in SQLite so deleting a bookmark never deletes your note), Collections/Tags, Copy, Share (rendered off-main-thread as PNG with Malayalam font support), and Listen Surah.
 - **Library & Backup v2 (`UserDataStore` + `BackupManager`):**
   - Local SQLite persistence (`ayah_companion.db`) with idempotent migration from legacy `SharedPreferences`.
   - Schema-v2 JSON backups with **SHA-256 integrity verification**, process-death-safe file staging, an import **Preview** dialog, and explicit **Merge vs. Replace** selection (coordinates excluded; unencrypted local JSON).
@@ -54,13 +54,13 @@ The unified `DesignTokens` system preserves the quiet editorial reading palette 
 ### 3. LEARN — Memorization (Hifz), Audio, Vocabulary, Duas & Prayer
 - **Memorization / Hifz (`MemorizationController` + `SpacedRepetitionEngine`):**
   - Select any Surah & ayah range, practice with a **3-mode recall flashcard** (**Hidden** with `Tap to reveal`, **First word** opening-word cue per ayah, or **Revealed** with generous `1.8×` RTL line spacing), and rate recall (**Again / Hard / Good / Easy**) with live computed **SM-2** next-interval previews.
-  - Local-only revision queue and `New | Learning | Reviewing | Memorized` progress counters with neutral study framing (*recall ratings are personal study notes, not religious evaluation*).
+  - Local-only revision queue and a flat 4-column hairline stat strip (`New | Learning | Reviewing | Memorized`) with neutral study framing (*recall ratings are personal study notes, not religious evaluation*).
 - **Surah-Level Audio Recitation (`AudioPlaybackService` + `AudioDownloadManager`):**
-  - Built on **AndroidX Media3 (`ExoPlayer` + `MediaSessionService`)** with audio focus, becoming-noisy handling, background notification controls, repeat Surah, and playback speeds (`0.75×`, `1.0×`, `1.25×`, `1.5×`).
+  - Built on **AndroidX Media3 (`ExoPlayer` + `MediaSessionService`)** with audio focus, becoming-noisy handling, background notification controls, repeat Surah, and a tonal segmented playback speed track (`0.75×`, `1.0×`, `1.25×`, `1.5×`).
   - **Surah-level playback (`1–114`)** with selective, user-initiated per-Surah offline downloads, progress/cancel, and storage management. *No ayah timestamps are fabricated.*
 - **Dictionary & Vocabulary:** Search word-level Arabic, transliteration, and English glosses plus a Daily Vocabulary card, recall flashcard, and saved-words list (strictly from bundled word data; roots/lemmas are not auto-generated).
 - **Duas, Topics & Journey:**
-  - **Duas:** 18 sourced entries with clear **Qur’anic Supplication** vs. **Prophetic Supplication (Hadith)** badges, readable category chips with counts, and expandable citations/context notes.
+  - **Duas:** 18 sourced entries with clear borderless **Qur’anic Supplication** vs. **Prophetic Supplication (Hadith)** badges, tonal category chips with counts, and expandable citations/context notes.
   - **Topics:** Debounced thematic browsing (disclosed as QSAC suggestions, not tafsir).
   - **Journey:** Reading goals, weekly summaries, streaks, memorization counts, and a **Hide XP & gamification** opt-out toggle.
 - **Prayer Times, Qibla & Hijri Calendar:**
@@ -89,7 +89,7 @@ Four equal bottom-navigation destinations keep primary flows visible without cli
 
 ## Build, Test & Verify from Source
 
-The repository includes a committed **Gradle 8.7 wrapper**, **40 JVM unit tests**, **R8 release shrinking**, and a deterministic **Python religious-data integrity gate** (JDK 17, Android Gradle Plugin 8.5.2, Kotlin 1.9.24, compile/targetSdk 34, minSdk 26).
+The repository includes a committed **Gradle 8.7 wrapper**, **40 JVM unit tests**, **R8 release shrinking**, a deterministic **Python religious-data integrity gate**, and a **GitHub Actions CI workflow** (`.github/workflows/build.yml`) enforcing `assembleDebug`, `testDebugUnitTest`, `lintDebug`, and dataset checks on both `push` and `pull_request` (JDK 17, Android Gradle Plugin 8.5.2, Kotlin 1.9.24, compile/targetSdk 34, minSdk 26).
 
 ```bash
 # Build debug APK
