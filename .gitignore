@@ -6,3 +6,9 @@ local.properties
 
 # Local audit render workspace (harness copy + full-res renders, ~500MB)
 .audit/
+
+# iOS synced datasets & generated Xcode project
+ios/Resources/Synced/
+ios/AyahOnUnlock.xcodeproj/
+ios/build/
+*.ipa
