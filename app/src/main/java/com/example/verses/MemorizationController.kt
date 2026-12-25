@@ -475,11 +475,14 @@ object MemorizationController {
                 }
             }
 
-            // 1. Progress counts row (360dp-safe: dp(2) pad, 10.5sp, single-line ellipsize)
+            // 1. Flat 4-column typographic stat strip (zero nested boxes)
             statsContainer.removeAllViews()
             val countsRow = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
-                weightSum = 4f
+                gravity = Gravity.CENTER_VERTICAL
+                background = roundedBg(colors.surfaceCard, colors.borderSubtle, DesignRadius.MD)
+                elevation = 0f
+                setPadding(0, dp(12), 0, dp(12))
             }
             val stateCounts = listOf(
                 "New" to allCards.count { it.state == MemorizationState.NEW },
@@ -488,39 +491,39 @@ object MemorizationController {
                 "Memorized" to allCards.count { it.state == MemorizationState.MEMORIZED }
             )
             stateCounts.forEachIndexed { idx, (label, count) ->
-                val pill = LinearLayout(context).apply {
+                if (idx > 0) {
+                    countsRow.addView(
+                        View(context).apply { setBackgroundColor(colors.borderSubtle) },
+                        LinearLayout.LayoutParams(dp(1), dp(28))
+                    )
+                }
+                val col = LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
-                    background = roundedBg(colors.surfaceElevated, colors.borderSubtle, DesignRadius.SM)
-                    elevation = 0f
-                    setPadding(dp(2), dp(10), dp(2), dp(10))
+                    setPadding(dp(4), 0, dp(4), 0)
                 }
-                pill.addView(
+                col.addView(
                     TextView(context).apply {
                         text = count.toString()
                         setTextColor(colors.textPrimary)
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
                         typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                         gravity = Gravity.CENTER
                     }
                 )
-                pill.addView(
+                col.addView(
                     TextView(context).apply {
                         text = label
                         setTextColor(colors.textSecondary)
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
                         gravity = Gravity.CENTER
                         maxLines = 1
                         ellipsize = TextUtils.TruncateAt.END
+                        setPadding(0, dp(2), 0, 0)
                         applyTextStyle(this, label)
                     }
                 )
-                countsRow.addView(
-                    pill,
-                    LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                        if (idx < stateCounts.lastIndex) marginEnd = dp(DesignSpace.XS)
-                    }
-                )
+                countsRow.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             }
             statsContainer.addView(countsRow)
 
@@ -627,11 +630,11 @@ object MemorizationController {
                 )
                 pCard.addView(titleCol)
 
-                // 3-mode segmented selector: Hidden | First word | Revealed
+                // 3-mode segmented selector: Hidden | First word | Revealed (tonal, borderless)
                 val modeTrack = LinearLayout(context).apply {
                     orientation = LinearLayout.HORIZONTAL
                     weightSum = 3f
-                    background = roundedBg(colors.surfaceElevated, colors.borderSubtle, DesignRadius.SM)
+                    background = roundedBg(colors.surfaceElevated, null, DesignRadius.SM)
                     elevation = 0f
                     setPadding(dp(DesignSpace.XS), dp(DesignSpace.XS), dp(DesignSpace.XS), dp(DesignSpace.XS))
                 }
@@ -647,7 +650,7 @@ object MemorizationController {
                         )
                         setTextColor(if (selected) colors.textPrimary else colors.textSecondary)
                         background = if (selected) {
-                            roundedBg(colors.surfaceCard, colors.borderSubtle, DesignRadius.XS)
+                            roundedBg(colors.surfaceCard, null, DesignRadius.XS)
                         } else {
                             roundedBg(Color.TRANSPARENT, null, DesignRadius.XS)
                         }
@@ -689,10 +692,10 @@ object MemorizationController {
                     }
                 )
 
-                // Flashcard body surface (Hidden / First word / Revealed)
+                // Flashcard body surface (Hidden / First word / Revealed — flat tonal, no nested border)
                 val arabicBox = LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL
-                    background = roundedBg(colors.surfaceElevated, colors.borderSubtle, DesignRadius.MD)
+                    background = roundedBg(colors.surfaceElevated, null, DesignRadius.MD)
                     elevation = 0f
                     setPadding(dp(DesignSpace.LG), dp(DesignSpace.LG), dp(DesignSpace.LG), dp(DesignSpace.LG))
                 }
@@ -1020,27 +1023,17 @@ object MemorizationController {
             }
         }
 
-        // Static header card
-        val headerCard = makeCard()
-        headerCard.addView(
-            TextView(context).apply {
-                text = "Memorization (Hifz)"
-                setTextColor(colors.textPrimary)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
-                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            }
-        )
-        headerCard.addView(
+        // Calm framing note directly on canvas (no duplicate heading or outer box)
+        root.addView(
             TextView(context).apply {
                 text = NEUTRAL_FRAMING_NOTE
                 setTextColor(colors.textSecondary)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                setLineSpacing(dp(2).toFloat(), 1.2f)
-                setPadding(0, dp(DesignSpace.XS), 0, dp(DesignSpace.MD))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                setLineSpacing(dp(2).toFloat(), 1.25f)
+                setPadding(dp(2), 0, dp(2), dp(DesignSpace.MD))
             }
         )
-        headerCard.addView(statsContainer)
-        addCard(headerCard)
+        addCard(statsContainer)
 
         // Dynamic Revision Queue
         addCard(queueContainer)

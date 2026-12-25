@@ -30,7 +30,7 @@ internal object ReaderPanelHelper {
     const val MODE_FOCUS = "focus"
 
     private const val MUSHAF_TOTAL_PAGES = 604
-    private const val ARABIC_LINE_SPACING_MULTIPLIER = 1.75f
+    private const val ARABIC_LINE_SPACING_MULTIPLIER = 1.8f
 
     fun normalizeMode(raw: String?, legacyFocusFlag: Boolean): String = when (raw) {
         MODE_COMFORTABLE, MODE_MUSHAF, MODE_FOCUS -> raw
@@ -308,12 +308,12 @@ internal object ReaderPanelHelper {
                 val selected = openPanelKey == key
                 val baseLabel = chipLabels[key].orEmpty()
                 button.text = if (selected) "$baseLabel ▴" else baseLabel
-                button.setTextColor(if (selected) colors.onPrimary else colors.accent)
+                button.setTextColor(if (selected) colors.accent else colors.textSecondary)
                 button.background = rippleRounded(
                     context = context,
-                    fill = if (selected) colors.primary else colors.surfaceElevated,
-                    radiusDp = DesignRadius.FULL,
-                    stroke = if (selected) colors.primary else colors.borderSubtle,
+                    fill = if (selected) colors.surfaceSelected else Color.TRANSPARENT,
+                    radiusDp = DesignRadius.SM,
+                    stroke = null,
                     rippleColor = colors.accent
                 )
                 button.typeface = Typeface.create(
@@ -340,17 +340,6 @@ internal object ReaderPanelHelper {
                 orientation = LinearLayout.HORIZONTAL
                 elevation = 0f
                 background = rounded(context, colors.surfaceElevated, DesignRadius.MD, colors.borderSubtle)
-            }
-
-            // Subtle left accent rail for primary commentary drawers (Tafsir / Footnotes)
-            if (active == "tafsir" || active == "footnotes") {
-                drawerFrame.addView(View(context).apply {
-                    setBackgroundColor(colors.accent)
-                }, LinearLayout.LayoutParams(dp(context, 3), -1).apply {
-                    topMargin = dp(context, 10)
-                    bottomMargin = dp(context, 10)
-                    marginStart = dp(context, 1)
-                })
             }
 
             val box = LinearLayout(context).apply {
@@ -548,7 +537,9 @@ internal object ReaderPanelHelper {
                 typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 minHeight = dp(context, 48)
                 minimumHeight = dp(context, 48)
-                setPadding(dp(context, 14), 0, dp(context, 14), 0)
+                minWidth = 0
+                minimumWidth = 0
+                setPadding(dp(context, 10), 0, dp(context, 10), 0)
                 setOnClickListener {
                     openPanelKey = if (openPanelKey == key) null else key
                     renderActivePanel()
@@ -556,7 +547,7 @@ internal object ReaderPanelHelper {
             }
             chipButtons[key] = btn
             chipRow.addView(btn, LinearLayout.LayoutParams(-2, dp(context, 48)).apply {
-                if (idx > 0) marginStart = dp(context, 6)
+                if (idx > 0) marginStart = dp(context, 2)
             })
         }
         chipScroll.addView(chipRow)
@@ -603,14 +594,14 @@ internal object ReaderPanelHelper {
 
             val metaPill = TextView(context).apply {
                 text = "Juz ${verse.juz} · p.${verse.page}"
-                textSize = 11f
+                textSize = 11.5f
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
                 gravity = Gravity.CENTER
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                setTextColor(colors.textSecondary)
-                background = rounded(context, colors.surfaceElevated, DesignRadius.FULL, colors.borderSubtle)
-                setPadding(dp(context, 10), dp(context, 3), dp(context, 10), dp(context, 3))
+                typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                setTextColor(colors.textMuted)
+                background = null
+                setPadding(0, 0, 0, 0)
                 contentDescription = "Juz ${verse.juz}, Hizb ${verse.hizb}, Page ${verse.page}"
             }
             titleRow.addView(metaPill, LinearLayout.LayoutParams(-2, -2).apply {
@@ -647,8 +638,8 @@ internal object ReaderPanelHelper {
             lastChild.tag = "styled_action_pill_row"
             lastChild.elevation = 0f
             lastChild.gravity = Gravity.CENTER_VERTICAL
-            lastChild.background = rounded(context, colors.surfaceElevated, DesignRadius.FULL, colors.borderSubtle)
-            lastChild.setPadding(dp(context, DesignSpace.XS), dp(context, 2), dp(context, DesignSpace.XS), dp(context, 2))
+            lastChild.background = null
+            lastChild.setPadding(0, dp(context, 2), 0, dp(context, 2))
             for (j in 0 until lastChild.childCount) {
                 val action = lastChild.getChildAt(j) as? ImageButton ?: continue
                 action.elevation = 0f
