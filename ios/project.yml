@@ -1,0 +1,102 @@
+name: AyahOnUnlock
+options:
+  bundleIdPrefix: com.mohamedafnnan
+  deploymentTarget:
+    iOS: "17.0"
+  xcodeVersion: "16.0"
+  createIntermediateGroups: true
+packages:
+  Adhan:
+    url: https://github.com/batoulapps/adhan-swift
+    from: 1.4.0
+targets:
+  AyahOnUnlock:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: AyahOnUnlock
+      - path: Resources/Assets.xcassets
+      - path: Resources/Synced/verses.json
+        buildPhase: resources
+      - path: Resources/Synced/malayalam_translation.json
+        buildPhase: resources
+      - path: Resources/Synced/quran_structure.json
+        buildPhase: resources
+      - path: Resources/Synced/ayah_tafsir_mukhtasar_en.json
+        buildPhase: resources
+      - path: Resources/Synced/ayah_topics.json
+        buildPhase: resources
+      - path: Resources/Synced/dua_catalog.json
+        buildPhase: resources
+      - path: Resources/Synced/noto_sans_malayalam.ttf
+        buildPhase: resources
+    dependencies:
+      - package: Adhan
+      - target: AyahWidgetExtension
+        embed: true
+    info:
+      path: AyahOnUnlock/Info.plist
+      properties:
+        CFBundleDisplayName: Ayah on Unlock
+        CFBundleName: AyahOnUnlock
+        CFBundleShortVersionString: "2.0.0"
+        CFBundleVersion: "1"
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UIAppFonts:
+          - noto_sans_malayalam.ttf
+        UIBackgroundModes:
+          - audio
+        NSLocationWhenInUseUsageDescription: "Used locally on your device to calculate prayer times and Qibla direction. Coordinates are never uploaded."
+        NSPhotoLibraryAddUsageDescription: "Allows saving generated ayah wallpaper images to your Photos library."
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mohamedafnnan.ayahonunlock
+        SWIFT_VERSION: "5.9"
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+
+  AyahWidgetExtension:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: AyahWidget
+      - path: AyahOnUnlock/Data/DailyAyahLight.swift
+      - path: Resources/Synced/verses.json
+        buildPhase: resources
+    info:
+      path: AyahWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Ayah Widget
+        CFBundleName: AyahWidgetExtension
+        CFBundleShortVersionString: "2.0.0"
+        CFBundleVersion: "1"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mohamedafnnan.ayahonunlock.widget
+        SWIFT_VERSION: "5.9"
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        TARGETED_DEVICE_FAMILY: "1,2"
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        ENABLE_USER_SCRIPT_SANDBOXING: NO

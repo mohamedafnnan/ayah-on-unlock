@@ -1,0 +1,64 @@
+name: Build iOS IPA
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'ios/**'
+      - 'app/src/main/assets/**'
+      - 'app/src/main/res/font/noto_sans_malayalam.ttf'
+      - '.github/workflows/build-ios.yml'
+  pull_request:
+    paths:
+      - 'ios/**'
+      - '.github/workflows/build-ios.yml'
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode.app
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Sync shared Qur’an datasets & Malayalam font
+        run: bash ios/scripts/sync_assets.sh
+
+      - name: Generate Xcode project
+        run: xcodegen generate --spec ios/project.yml
+
+      - name: Archive unsigned Release build
+        run: |
+          xcodebuild archive \
+            -project ios/AyahOnUnlock.xcodeproj \
+            -scheme AyahOnUnlock \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/AyahOnUnlock.xcarchive" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p "$RUNNER_TEMP/Payload"
+          cp -R "$RUNNER_TEMP/AyahOnUnlock.xcarchive/Products/Applications/AyahOnUnlock.app" "$RUNNER_TEMP/Payload/"
+          cd "$RUNNER_TEMP"
+          zip -r "AyahOnUnlock-unsigned.ipa" Payload
+          rm -rf Payload
+          ls -lh "AyahOnUnlock-unsigned.ipa"
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ayah-on-unlock-ios-ipa
+          path: ${{ runner.temp }}/AyahOnUnlock-unsigned.ipa
+          retention-days: 30

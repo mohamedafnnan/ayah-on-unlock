@@ -14,13 +14,24 @@ The unified `DesignTokens` system preserves the quiet editorial reading palette 
 
 ---
 
-## Download & Install the APK
+## Download & Install (Android APK & iOS IPA)
 
+### Android (`.apk`)
 **[Download the APK from the latest successful build](https://github.com/mohamedafnnan/ayah-on-unlock/actions/workflows/build.yml)**
 
 1. Open the [Build APK workflow](https://github.com/mohamedafnnan/ayah-on-unlock/actions/workflows/build.yml) and choose its latest successful run.
 2. Scroll to **Artifacts**, download **ayah-on-unlock-apk**, and extract `app-debug.apk`.
 3. Open `app-debug.apk` on your Android device (Android 8.0 / API 26+) and allow **Install unknown apps** if prompted.
+
+### iPhone / iPad (`.ipa`, native SwiftUI + WidgetKit)
+**[Download the unsigned IPA from the latest successful build](https://github.com/mohamedafnnan/ayah-on-unlock/actions/workflows/build-ios.yml)**
+
+1. Open the [Build iOS IPA workflow](https://github.com/mohamedafnnan/ayah-on-unlock/actions/workflows/build-ios.yml) and choose its latest successful run.
+2. Scroll to **Artifacts**, download **ayah-on-unlock-ios-ipa**, and extract `AyahOnUnlock-unsigned.ipa`.
+3. Sideload onto your iPhone/iPad (iOS 17+) using **[SideStore](https://sidestore.io/)** or **[AltStore](https://altstore.io/)** with a free Apple ID (they automatically sign the `.ipa` on-device).
+4. *About “Ayah on Unlock” on iOS:* Apple does not allow third-party Android-style live wallpapers, so the iOS app includes **Lock Screen & Home Screen `WidgetKit` widgets** (daily ayah right below your clock) plus a **Wallpaper Studio** that exports crisp `1290×2796` ayah wallpaper images directly to Photos.
+
+The iOS app lives in `ios/` (generated via [XcodeGen](https://github.com/yonaskolb/XcodeGen) using [Adhan Swift](https://github.com/batoulapps/adhan-swift)) and syncs the exact same offline datasets & `Noto Sans Malayalam` font from `app/src/main/` at build time — zero duplication.
 
 > **Offline & Privacy Guarantee:** Qur’an text, English & Malayalam translations, Tafsir, word-by-word glosses, Duas, Topics, Memorization progress, Prayer calculations, Qibla, and Hijri calendar all work **100% offline**. Saved coordinates stay on-device (`android:allowBackup="false"` with explicit backup/data-extraction exclusion rules). `INTERNET` and `FOREGROUND_SERVICE_MEDIA_PLAYBACK` are used **only** when you explicitly stream or selectively download Surah audio. No user accounts, analytics, or ads.
 
