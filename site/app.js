@@ -30,19 +30,54 @@
     });
   });
 
-  const translations = {
-    en: "In the name of Allah, the Entirely Merciful, the Especially Merciful.",
-    ml: "പരമകാരുണികനും കരുണാനിധിയുമായ അല്ലാഹുവിന്റെ തിരുനാമത്തില്‍"
-  };
+  // Verified sample ayahs from bundled verses.json & malayalam_translation.json
+  const sampleAyahs = [
+    {
+      ref: "Al-Faatiha · 1:1",
+      ar: "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ",
+      en: "In the name of Allāh, the Entirely Merciful, the Especially Merciful.",
+      ml: "പരമകാരുണികനും കരുണാനിധിയുമായ അല്ലാഹുവിന്റെ തിരുനാമത്തില്‍"
+    },
+    {
+      ref: "Ash-Sharh · 94:5",
+      ar: "فَإِنَّ مَعَ ٱلْعُسْرِ يُسْرًا",
+      en: "For indeed, with hardship will be ease.",
+      ml: "എന്നാല്‍ തീര്‍ച്ചയായും ഞെരുക്കത്തിന്‍റെ കൂടെ ഒരു എളുപ്പമുണ്ടായിരിക്കും."
+    },
+    {
+      ref: "Ash-Sharh · 94:6",
+      ar: "إِنَّ مَعَ ٱلْعُسْرِ يُسْرًا",
+      en: "Indeed, with hardship will be ease.",
+      ml: "തീര്‍ച്ചയായും ഞെരുക്കത്തിന്‍റെ കൂടെ ഒരു എളുപ്പമുണ്ടായിരിക്കും."
+    },
+    {
+      ref: "Ar-Ra'd · 13:28",
+      ar: "ٱلَّذِينَ ءَامَنُوا۟ وَتَطْمَئِنُّ قُلُوبُهُم بِذِكْرِ ٱللَّهِ أَلَا بِذِكْرِ ٱللَّهِ تَطْمَئِنُّ ٱلْقُلُوبُ",
+      en: "Those who have believed and whose hearts are assured by the remembrance of Allāh. Unquestionably, by the remembrance of Allāh hearts are assured.",
+      ml: "അതായത് വിശ്വസിക്കുകയും അല്ലാഹുവെ പറ്റിയുള്ള ഓര്‍മ കൊണ്ട് മനസ്സുകള്‍ ശാന്തമായിത്തീരുകയും ചെയ്യുന്നവരെ. ശ്രദ്ധിക്കുക; അല്ലാഹുവെപ്പറ്റിയുള്ള ഓര്‍മ കൊണ്ടത്രെ മനസ്സുകള്‍ ശാന്തമായിത്തീരുന്നത്‌."
+    }
+  ];
+  let ayahIndex = 0;
+  let currentLang = "en";
+  const previewArabic = document.getElementById("previewArabic");
   const previewText = document.getElementById("previewTranslation");
+  const previewRef = document.getElementById("previewRef");
+
+  function renderPreviewAyah() {
+    const item = sampleAyahs[ayahIndex % sampleAyahs.length];
+    if (previewArabic) previewArabic.textContent = item.ar;
+    if (previewText) {
+      previewText.textContent = item[currentLang] || item.en;
+      previewText.classList.toggle("is-ml", currentLang === "ml");
+    }
+    if (previewRef) previewRef.textContent = item.ref;
+  }
+
   const langButtons = document.querySelectorAll(".lang-btn");
   langButtons.forEach((btn) => {
     btn.addEventListener("click", () => {
-      const lang = btn.getAttribute("data-lang") || "en";
-      if (previewText) {
-        previewText.textContent = translations[lang] || translations.en;
-        previewText.classList.toggle("is-ml", lang === "ml");
-      }
+      currentLang = btn.getAttribute("data-lang") || "en";
+      renderPreviewAyah();
       langButtons.forEach((b) => {
         const active = b === btn;
         b.classList.toggle("is-active", active);
@@ -50,6 +85,26 @@
       });
     });
   });
+
+  const nextAyahBtn = document.getElementById("nextAyahBtn");
+  if (nextAyahBtn) {
+    nextAyahBtn.addEventListener("click", () => {
+      ayahIndex = (ayahIndex + 1) % sampleAyahs.length;
+      renderPreviewAyah();
+    });
+  }
+
+  const refreshSelect = document.getElementById("refreshSelect");
+  if (refreshSelect) {
+    const savedInterval = localStorage.getItem("ayah-preview-interval");
+    if (savedInterval) refreshSelect.value = savedInterval;
+    refreshSelect.addEventListener("change", () => {
+      localStorage.setItem("ayah-preview-interval", refreshSelect.value);
+      ayahIndex = (ayahIndex + 1) % sampleAyahs.length;
+      renderPreviewAyah();
+    });
+  }
+  renderPreviewAyah();
 
   // Install guide tab switcher
   const installTabs = document.querySelectorAll(".install-tab");

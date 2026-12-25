@@ -11,11 +11,16 @@ struct WallpaperStudioView: View {
     @State private var showTranslation = true
     @State private var showReference = true
     @State private var textScale: Double = 1.0
+    @State private var refreshInterval: AyahRefreshInterval = {
+        let saved = UserDefaults.standard.string(forKey: "wallpaper_refresh_interval")
+        return AyahRefreshInterval(rawValue: saved ?? "") ?? .daily
+    }()
+    @State private var previewOffset: Int64 = 0
     @State private var statusMessage: String?
 
     var body: some View {
         let colors = theme.colors(systemColorScheme: systemScheme)
-        let ayah = repository.dataset?.dailyAyah()
+        let ayah = selectedPreviewAyah(dataset: repository.dataset)
 
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
@@ -38,32 +43,42 @@ struct WallpaperStudioView: View {
                             .strokeBorder(colors.borderSubtle, lineWidth: 1)
                     )
 
-                    Button("Save 1290×2796 Wallpaper to Photos") {
-                        Task {
-                            guard let img = WallpaperExporter.renderImage(
-                                ayah: ayah,
-                                language: userStore.translationLanguage,
-                                preset: preset,
-                                showArabic: showArabic,
-                                showTranslation: showTranslation,
-                                showReference: showReference,
-                                textScale: CGFloat(textScale)
-                            ) else {
-                                statusMessage = "Failed to render wallpaper."
-                                return
-                            }
-                            do {
-                                try await WallpaperExporter.saveToPhotos(img)
-                                statusMessage = "Saved to Photos! Set it in Settings → Wallpaper."
-                            } catch {
-                                statusMessage = error.localizedDescription
+                    HStack(spacing: 8) {
+                        Button("Next ayah") {
+                            previewOffset += 1
+                        }
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(colors.accent)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .background(RoundedRectangle(cornerRadius: 12).fill(colors.surfaceElevated))
+
+                        Button("Save to Photos") {
+                            Task {
+                                guard let img = WallpaperExporter.renderImage(
+                                    ayah: ayah,
+                                    language: userStore.translationLanguage,
+                                    preset: preset,
+                                    showArabic: showArabic,
+                                    showTranslation: showTranslation,
+                                    showReference: showReference,
+                                    textScale: CGFloat(textScale)
+                                ) else {
+                                    statusMessage = "Failed to render wallpaper."
+                                    return
+                                }
+                                do {
+                                    try await WallpaperExporter.saveToPhotos(img)
+                                    statusMessage = "Saved 1290×2796 wallpaper to Photos!"
+                                } catch {
+                                    statusMessage = error.localizedDescription
+                                }
                             }
                         }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(colors.onPrimary)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .background(RoundedRectangle(cornerRadius: 12).fill(colors.primary))
                     }
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(colors.onPrimary)
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .background(RoundedRectangle(cornerRadius: 12).fill(colors.primary))
 
                     if let statusMessage {
                         Text(statusMessage)
@@ -71,6 +86,27 @@ struct WallpaperStudioView: View {
                             .foregroundStyle(colors.accent)
                     }
                 }
+
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Refresh interval")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(colors.textSecondary)
+                    Picker("Refresh every", selection: $refreshInterval) {
+                        ForEach(AyahRefreshInterval.allCases) { item in
+                            Text(item.label).tag(item)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .onChange(of: refreshInterval) {
+                        UserDefaults.standard.set(refreshInterval.rawValue, forKey: "wallpaper_refresh_interval")
+                        previewOffset = 0
+                    }
+                    Text("Long-press the Ayah widget on your Lock Screen or Home Screen → Edit Widget → Refresh every to match this schedule.")
+                        .font(.caption2)
+                        .foregroundStyle(colors.textMuted)
+                }
+                .padding(16)
+                .editorialCard(colors: colors, radius: 18)
 
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Preset")
@@ -110,7 +146,7 @@ struct WallpaperStudioView: View {
                 .padding(16)
                 .editorialCard(colors: colors, radius: 18)
 
-                Text("iOS Lock Screen Widgets: Touch and hold your Lock Screen → Customize → Lock Screen → Add Widgets → Ayah on Unlock for an automatic Daily Ayah right below the clock.")
+                Text("iOS Lock Screen Widgets: Touch and hold your Lock Screen → Customize → Lock Screen → Add Widgets → Ayah on Unlock.")
                     .font(.caption)
                     .foregroundStyle(colors.textSecondary)
             }
@@ -118,5 +154,16 @@ struct WallpaperStudioView: View {
         }
         .background(colors.bgCanvas.ignoresSafeArea())
         .navigationTitle("Wallpaper Studio")
+    }
+
+    private func selectedPreviewAyah(dataset: QuranDataset?) -> Ayah? {
+        guard let dataset, !dataset.verses.isEmpty else { return nil }
+        let bucket = DailyAyahLight.bucket(for: .now, interval: refreshInterval) &+ previewOffset
+        var h = UInt64(bitPattern: bucket) &* 0x9E37_79B9_7F4A_7C15
+        h = (h ^ (h >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        h = (h ^ (h >> 27)) &* 0x94D0_49BB_1331_11EB
+        h = h ^ (h >> 31)
+        let idx = Int(h % UInt64(dataset.verses.count))
+        return dataset.verses[idx]
     }
 }

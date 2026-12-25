@@ -1453,20 +1453,87 @@ class MainActivity : Activity() {
             })
         }
 
-        controlsGroup.addView(wallpaperControlRow(R.drawable.ic_home_calendar, "Rotation", "Choose when a new ayah appears") {
-            val options = listOf(0 to "On each screen wake", 1 to "Every minute", 5 to "Every 5 minutes", 15 to "Every 15 minutes", 30 to "Every 30 minutes", 60 to "Every hour", 360 to "Every 6 hours", 720 to "Every 12 hours", 1440 to "Once a day")
-            val selected = options.indexOfFirst { it.first == preferences.getInt("refresh_interval_minutes", 0) }.coerceAtLeast(0)
-            val selector = spinner(options.map { it.second }, selected)
-            selector.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                private var first = true
-                override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                    if (first) { first = false; return }
-                    preferences.edit().putInt("refresh_interval_minutes", options[position].first).apply()
-                }
+        val rotationOptions = listOf(
+            0 to "On each screen wake",
+            5 to "Every 5 minutes",
+            15 to "Every 15 minutes",
+            30 to "Every 30 minutes",
+            60 to "Every hour",
+            180 to "Every 3 hours",
+            360 to "Every 6 hours",
+            720 to "Every 12 hours",
+            1440 to "Once a day",
+            10080 to "Once a week"
+        )
+        var currentInterval = preferences.getInt("refresh_interval_minutes", 0)
+        fun rotationLabel(minutes: Int): String =
+            rotationOptions.firstOrNull { it.first == minutes }?.second
+                ?: if (minutes == 1) "Every minute" else "Every $minutes minutes"
+
+        val rotationPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setPadding(dp(10), dp(6), dp(10), dp(12))
+        }
+        lateinit var rotationRow: LinearLayout
+        lateinit var rotationDetailView: TextView
+        val rotationButtons = LinkedHashMap<Int, Button>()
+        fun updateRotationChips() {
+            rotationButtons.forEach { (minutes, btn) ->
+                val selected = currentInterval == minutes
+                btn.setTextColor(if (selected) COLOR_ON_PRIMARY else COLOR_TEXT)
+                btn.typeface = Typeface.create(if (selected) "sans-serif-medium" else "sans-serif", Typeface.NORMAL)
+                btn.background = rippleRounded(
+                    if (selected) COLOR_PRIMARY else COLOR_SURFACE_ALT,
+                    DesignRadius.SM,
+                    null
+                )
+                btn.contentDescription = "Refresh ayah ${rotationOptions.first { it.first == minutes }.second}${if (selected) ", selected" else ""}"
             }
-            showInlinePanel("Rotation", selector)
+            rotationDetailView.text = rotationLabel(currentInterval)
+            rotationRow.contentDescription = "Rotation. ${rotationLabel(currentInterval)}"
+        }
+        rotationRow = wallpaperControlRow(R.drawable.ic_home_calendar, "Rotation", rotationLabel(currentInterval)) {
+            toggleWallpaperPanel(rotationPanel)
+        }
+        rotationDetailView = ((rotationRow.getChildAt(1) as LinearLayout).getChildAt(1) as TextView)
+        rotationPanel.addView(caption("Choose how often your wallpaper shows a new ayah.").apply {
+            setPadding(0, 0, 0, dp(8))
         })
+        rotationOptions.chunked(2).forEach { pair ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            pair.forEachIndexed { idx, (minutes, label) ->
+                val btn = Button(this).apply {
+                    text = label
+                    isAllCaps = false
+                    textSize = 12.5f
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    elevation = 0f
+                    stateListAnimator = null
+                    minHeight = dp(48)
+                    minimumHeight = dp(48)
+                    setPadding(dp(8), 0, dp(8), 0)
+                    setOnClickListener {
+                        currentInterval = minutes
+                        preferences.edit()
+                            .putInt("refresh_interval_minutes", minutes)
+                            .putBoolean("force_refresh", true)
+                            .apply()
+                        updateRotationChips()
+                        Toast.makeText(this@MainActivity, "Refresh set: $label", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                rotationButtons[minutes] = btn
+                row.addView(btn, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                    if (idx > 0) marginStart = dp(6)
+                })
+            }
+            rotationPanel.addView(row, fullWidthParams().apply { bottomMargin = dp(6) })
+        }
+        updateRotationChips()
+        controlsGroup.addView(rotationRow, fullWidthParams())
+        controlsGroup.addView(rotationPanel, fullWidthParams())
 
         addControlDivider()
         val filterPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; setPadding(dp(10), dp(6), dp(10), dp(12)) }
@@ -5465,7 +5532,7 @@ class MainActivity : Activity() {
                     }
                     key == "translation_language" -> { val value = settings.getString(key); require(value in setOf("english", "malayalam")); editor.putString(key, value) }
                     key == "topic_filter" -> { val value = settings.getString(key); require(value == "all" || VerseTopicFilters.category(value) != null); editor.putString(key, value) }
-                    key == "refresh_interval_minutes" -> { val v = settings.getInt(key); require(v in setOf(0, 1, 5, 15, 30, 60, 360, 720, 1440)); editor.putInt(key, v) }
+                    key == "refresh_interval_minutes" -> { val v = settings.getInt(key); require(v in setOf(0, 1, 5, 15, 30, 60, 180, 360, 720, 1440, 10080)); editor.putInt(key, v) }
                     key == "wallpaper_text_scale" -> { val v = settings.getDouble(key).toFloat(); require(v in 0.7f..1.5f); editor.putFloat(key, v) }
                     key == "prayer_alarm_volume_percent" -> { val v = settings.getInt(key); require(v in 1..100); editor.putInt(key, v) }
                     key == "prayer_widget_size" -> { val v = settings.getString(key); require(v in setOf("compact", "expanded")); editor.putString(key, v) }

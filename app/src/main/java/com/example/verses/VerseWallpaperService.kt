@@ -245,7 +245,7 @@ class VerseWallpaperService : WallpaperService() {
                 } else verses
             }
 
-            val intervalMinutes = preferences.getInt("refresh_interval_minutes", 0).coerceIn(0, 1440)
+            val intervalMinutes = preferences.getInt("refresh_interval_minutes", 0).coerceIn(0, 10080)
             val lastRefresh = preferences.getLong("last_ayah_refresh_ms", 0L)
             val requestedRefresh = !isPreview && preferences.getBoolean("force_refresh", false)
             val intervalDue = intervalMinutes > 0 && (lastRefresh <= 0L || now - lastRefresh >= intervalMinutes * 60_000L)
@@ -276,7 +276,7 @@ class VerseWallpaperService : WallpaperService() {
             handler.removeCallbacks(refreshRunnable)
             if (!visible || destroyed) return
             val preferences = wallpaperPreferences
-            val minutes = preferences.getInt("refresh_interval_minutes", 0).coerceIn(0, 1440)
+            val minutes = preferences.getInt("refresh_interval_minutes", 0).coerceIn(0, 10080)
             if (minutes > 0) {
                 val intervalMs = minutes.toLong() * 60_000L
                 val lastRefresh = preferences.getLong("last_ayah_refresh_ms", 0L)

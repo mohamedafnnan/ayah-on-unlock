@@ -39,6 +39,23 @@ final class AyahOnUnlockTests: XCTestCase {
         XCTAssertEqual(pool[0].cleanEnglish, "First")
     }
 
+    func testRefreshIntervalRotation() {
+        let pool = (1...20).map {
+            DailyAyahLight(ar: "أ\($0)", en: "Verse \($0)", ref: "Al-Baqara 2:\($0)")
+        }
+        let base = Date(timeIntervalSince1970: 1_700_000_000)
+        let sameHour = base.addingTimeInterval(300)
+        let nextHour = base.addingTimeInterval(3600)
+
+        let a = DailyAyahLight.pickAyah(from: pool, at: base, interval: .hourly)
+        let b = DailyAyahLight.pickAyah(from: pool, at: sameHour, interval: .hourly)
+        let c = DailyAyahLight.pickAyah(from: pool, at: nextHour, interval: .hourly)
+
+        XCTAssertEqual(a, b, "Same hourly bucket should return identical ayah")
+        XCTAssertNotEqual(a, c, "Next hourly bucket should rotate ayah")
+        XCTAssertEqual(AyahRefreshInterval.weekly.seconds, 604_800)
+    }
+
     func testSpacedRepetitionEngine() {
         let now: Int64 = 1_700_000_000_000
         let card = MemorizationCard(id: "c1", surahNumber: 1, startAyah: 1, endAyah: 7)

@@ -413,6 +413,39 @@ code {
   color: var(--text);
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.refresh-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.refresh-select,
+.next-ayah-btn {
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 7px 12px;
+  cursor: pointer;
+}
+
+.refresh-select:hover,
+.next-ayah-btn:hover {
+  border-color: var(--accent);
+}
+
 /* Sections */
 .section {
   padding: 64px 0;

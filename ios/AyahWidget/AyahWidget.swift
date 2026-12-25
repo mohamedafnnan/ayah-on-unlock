@@ -1,26 +1,89 @@
+import AppIntents
 import SwiftUI
 import WidgetKit
+
+enum AyahRefreshOption: String, AppEnum {
+    case every15Minutes
+    case every30Minutes
+    case hourly
+    case every3Hours
+    case every6Hours
+    case every12Hours
+    case daily
+    case weekly
+
+    static var typeDisplayRepresentation = TypeDisplayRepresentation(name: "Refresh Interval")
+
+    static var caseDisplayRepresentations: [AyahRefreshOption: DisplayRepresentation] = [
+        .every15Minutes: "Every 15 minutes",
+        .every30Minutes: "Every 30 minutes",
+        .hourly: "Every hour",
+        .every3Hours: "Every 3 hours",
+        .every6Hours: "Every 6 hours",
+        .every12Hours: "Every 12 hours",
+        .daily: "Once a day",
+        .weekly: "Once a week"
+    ]
+
+    var refreshInterval: AyahRefreshInterval {
+        switch self {
+        case .every15Minutes: .every15Minutes
+        case .every30Minutes: .every30Minutes
+        case .hourly: .hourly
+        case .every3Hours: .every3Hours
+        case .every6Hours: .every6Hours
+        case .every12Hours: .every12Hours
+        case .daily: .daily
+        case .weekly: .weekly
+        }
+    }
+}
+
+struct AyahWidgetConfigIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "Ayah Refresh Schedule"
+    static var description = IntentDescription("Choose how often the Lock Screen or Home Screen widget rotates to a new ayah.")
+
+    @Parameter(title: "Refresh every", default: .daily)
+    var interval: AyahRefreshOption
+}
 
 struct AyahEntry: TimelineEntry {
     let date: Date
     let ayah: DailyAyahLight
 }
 
-struct AyahTimelineProvider: TimelineProvider {
+struct AyahTimelineProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> AyahEntry {
         AyahEntry(date: .now, ayah: .fallback)
     }
 
-    func getSnapshot(in context: Context, completion: @escaping (AyahEntry) -> Void) {
-        completion(AyahEntry(date: .now, ayah: DailyAyahLight.loadBundledDailyAyah(for: .now)))
+    func snapshot(for configuration: AyahWidgetConfigIntent, in context: Context) async -> AyahEntry {
+        let interval = configuration.interval.refreshInterval
+        return AyahEntry(date: .now, ayah: DailyAyahLight.loadBundledAyah(for: .now, interval: interval))
     }
 
-    func getTimeline(in context: Context, completion: @escaping (Timeline<AyahEntry>) -> Void) {
+    func timeline(for configuration: AyahWidgetConfigIntent, in context: Context) async -> Timeline<AyahEntry> {
         let now = Date.now
-        let ayah = DailyAyahLight.loadBundledDailyAyah(for: now)
-        let nextDay = Calendar.current.startOfDay(for: Calendar.current.date(byAdding: .day, value: 1, to: now) ?? now.addingTimeInterval(86_400))
-        let entry = AyahEntry(date: now, ayah: ayah)
-        completion(Timeline(entries: [entry], policy: .after(nextDay)))
+        let interval = configuration.interval.refreshInterval
+        let stepSeconds = TimeInterval(interval.seconds)
+        let verses = DailyAyahLight.loadBundledVerses()
+
+        let entryCount: Int = switch interval {
+        case .every15Minutes, .every30Minutes, .hourly: 12
+        case .every3Hours, .every6Hours, .every12Hours: 8
+        case .daily, .weekly: 7
+        }
+
+        let currentBucket = DailyAyahLight.bucket(for: now, interval: interval)
+        let entries: [AyahEntry] = (0..<entryCount).map { offset in
+            let entryDate = offset == 0
+                ? now
+                : Date(timeIntervalSince1970: Double(currentBucket + Int64(offset)) * stepSeconds)
+            let ayah = DailyAyahLight.pickAyah(from: verses, at: entryDate, interval: interval)
+            return AyahEntry(date: entryDate, ayah: ayah)
+        }
+
+        return Timeline(entries: entries, policy: .atEnd)
     }
 }
 
@@ -71,7 +134,7 @@ struct AyahWidgetEntryView: View {
         default:
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text("Daily Ayah")
+                    Text("Ayah")
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(Color(red: 0.965, green: 0.804, blue: 0.447))
                     Spacer()
@@ -104,11 +167,15 @@ struct AyahWidget: Widget {
     let kind: String = "AyahWidget"
 
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: kind, provider: AyahTimelineProvider()) { entry in
+        AppIntentConfiguration(
+            kind: kind,
+            intent: AyahWidgetConfigIntent.self,
+            provider: AyahTimelineProvider()
+        ) { entry in
             AyahWidgetEntryView(entry: entry)
         }
-        .configurationDisplayName("Daily Ayah")
-        .description("Displays a verified daily Qur’anic verse offline on your Lock Screen or Home Screen.")
+        .configurationDisplayName("Ayah on Unlock")
+        .description("Displays a verified Qur’anic verse offline and refreshes on your chosen schedule.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
     }
 }

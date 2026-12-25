@@ -95,9 +95,9 @@
               <span class="phone-pill"></span>
             </div>
             <div class="phone-content">
-              <p class="preview-arabic" dir="rtl" lang="ar">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</p>
-              <p id="previewTranslation" class="preview-translation">In the name of Allah, the Entirely Merciful, the Especially Merciful.</p>
-              <p class="preview-ref">Al-Faatiha · 1:1</p>
+              <p id="previewArabic" class="preview-arabic" dir="rtl" lang="ar">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</p>
+              <p id="previewTranslation" class="preview-translation">In the name of Allāh, the Entirely Merciful, the Especially Merciful.</p>
+              <p id="previewRef" class="preview-ref">Al-Faatiha · 1:1</p>
             </div>
             <div class="phone-home-bar" aria-hidden="true"></div>
           </div>
@@ -115,6 +115,21 @@
             <div class="lang-toggle" role="group" aria-label="Preview translation language">
               <button class="lang-btn is-active" type="button" data-lang="en" aria-pressed="true">English</button>
               <button class="lang-btn" type="button" data-lang="ml" aria-pressed="false">Malayalam</button>
+            </div>
+            <div class="refresh-row">
+              <label class="sr-only" for="refreshSelect">Preview refresh interval</label>
+              <select id="refreshSelect" class="refresh-select" aria-label="Ayah refresh interval">
+                <option value="unlock">On every unlock</option>
+                <option value="15m">Every 15 minutes</option>
+                <option value="30m">Every 30 minutes</option>
+                <option value="1h">Every hour</option>
+                <option value="3h">Every 3 hours</option>
+                <option value="6h">Every 6 hours</option>
+                <option value="12h">Every 12 hours</option>
+                <option value="24h" selected>Once a day</option>
+                <option value="7d">Once a week</option>
+              </select>
+              <button id="nextAyahBtn" class="next-ayah-btn" type="button">Next ayah</button>
             </div>
           </div>
         </div>
@@ -135,8 +150,8 @@
               <span class="pillar-note">Daily presence</span>
             </div>
             <div class="pillar-body">
-              <p>On <strong>Android</strong>, set a live unlock wallpaper with 7 high-contrast presets, optional Tafsir, word cards, minimal mode, clock numerals, and topic filters — plus light and dark home-screen widgets.</p>
-              <p>On <strong>iPhone</strong>, Apple restricts third-party live wallpapers, so Ayah on Unlock provides offline <strong>Lock Screen &amp; Home Screen WidgetKit widgets</strong> right under your clock and a <strong>Wallpaper Studio</strong> that saves 1290×2796 wallpapers to Photos.</p>
+              <p>On <strong>Android</strong>, set a live unlock wallpaper with 7 high-contrast presets, customizable refresh schedules (on every unlock, 5 min, 15 min, 30 min, hourly, 3h, 6h, 12h, daily, or weekly), optional Tafsir, word cards, minimal mode, clock numerals, and topic filters — plus light and dark home-screen widgets.</p>
+              <p>On <strong>iPhone</strong>, Apple restricts third-party live wallpapers, so Ayah on Unlock provides offline <strong>Lock Screen &amp; Home Screen WidgetKit widgets</strong> with configurable refresh schedules (15 min, 30 min, hourly, 3h, 6h, 12h, daily, or weekly) right under your clock and a <strong>Wallpaper Studio</strong> that saves 1290×2796 wallpapers to Photos.</p>
             </div>
           </article>
 
