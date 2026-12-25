@@ -1,6 +1,9 @@
 # Ayah on Unlock
 
-An offline-first Android Qur’an companion built around three pillars — **REMEMBER**, **READ**, and **LEARN** — featuring a live unlock wallpaper, home-screen widgets, a full offline Qur’an reader with English and Malayalam translations, ayah-level Tafsir, word-by-word meanings, Surah-level audio recitation, local Hifz memorization with spaced repetition, and on-device prayer times & Qibla.
+[![Build APK](https://github.com/mohamedafnnan/ayah-on-unlock/actions/workflows/build.yml/badge.svg)](https://github.com/mohamedafnnan/ayah-on-unlock/actions/workflows/build.yml)
+[![Build iOS IPA](https://github.com/mohamedafnnan/ayah-on-unlock/actions/workflows/build-ios.yml/badge.svg)](https://github.com/mohamedafnnan/ayah-on-unlock/actions/workflows/build-ios.yml)
+
+An offline-first Android & iOS Qur’an companion built around three pillars — **REMEMBER**, **READ**, and **LEARN** — featuring a live unlock wallpaper (Android), Lock Screen & Home Screen `WidgetKit` widgets (iOS), a full offline Qur’an reader with English and Malayalam translations, ayah-level Tafsir, word-by-word meanings, Surah-level audio recitation, local Hifz memorization with spaced repetition, and on-device prayer times & Qibla.
 
 Built by [Mohamed Afnnan](https://github.com/mohamedafnnan).
 
@@ -27,11 +30,11 @@ The unified `DesignTokens` system preserves the quiet editorial reading palette 
 **[Download the unsigned IPA from the latest successful build](https://github.com/mohamedafnnan/ayah-on-unlock/actions/workflows/build-ios.yml)**
 
 1. Open the [Build iOS IPA workflow](https://github.com/mohamedafnnan/ayah-on-unlock/actions/workflows/build-ios.yml) and choose its latest successful run.
-2. Scroll to **Artifacts**, download **ayah-on-unlock-ios-ipa**, and extract `AyahOnUnlock-unsigned.ipa`.
+2. Scroll to **Artifacts**, download **ayah-on-unlock-ios-ipa**, and extract `AyahOnUnlock-unsigned.ipa` *(you can also download **ios-simulator-screenshots** from the same run to view automated iPhone Simulator captures)*.
 3. Sideload onto your iPhone/iPad (iOS 17+) using **[SideStore](https://sidestore.io/)** or **[AltStore](https://altstore.io/)** with a free Apple ID (they automatically sign the `.ipa` on-device).
 4. *About “Ayah on Unlock” on iOS:* Apple does not allow third-party Android-style live wallpapers, so the iOS app includes **Lock Screen & Home Screen `WidgetKit` widgets** (daily ayah right below your clock) plus a **Wallpaper Studio** that exports crisp `1290×2796` ayah wallpaper images directly to Photos.
 
-The iOS app lives in `ios/` (generated via [XcodeGen](https://github.com/yonaskolb/XcodeGen) using [Adhan Swift](https://github.com/batoulapps/adhan-swift)) and syncs the exact same offline datasets & `Noto Sans Malayalam` font from `app/src/main/` at build time — zero duplication.
+The iOS app lives in `ios/` (generated via [XcodeGen](https://github.com/yonaskolb/XcodeGen) using [Adhan Swift](https://github.com/batoulapps/adhan-swift)) and syncs the exact same offline datasets & `Noto Sans Malayalam` font from `app/src/main/` at build time — zero duplication. Every push touching `ios/` runs **`AyahOnUnlockTests`** (6,236-ayah dataset decode, Daily Ayah determinism, SM-2 math, Adhan prayer/Qibla calculation) and **`AyahOnUnlockUITests`** (live iPhone Simulator walkthrough across Home, Qur’an Reader, Tafsir, Library, More, Memorize, and Wallpaper Studio) on `macos-15` before packaging the unsigned `.ipa`.
 
 > **Offline & Privacy Guarantee:** Qur’an text, English & Malayalam translations, Tafsir, word-by-word glosses, Duas, Topics, Memorization progress, Prayer calculations, Qibla, and Hijri calendar all work **100% offline**. Saved coordinates stay on-device (`android:allowBackup="false"` with explicit backup/data-extraction exclusion rules). `INTERNET` and `FOREGROUND_SERVICE_MEDIA_PLAYBACK` are used **only** when you explicitly stream or selectively download Surah audio. No user accounts, analytics, or ads.
 
